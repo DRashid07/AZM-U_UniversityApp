@@ -1,0 +1,38 @@
+@page "/not-found"
+@page "/forbidden"
+@page "/Error"
+@inject NavigationManager Nav
+
+<PageTitle>@_title | AZMİU</PageTitle>
+
+<SiteHeader />
+
+<main class="az-page">
+    <BrandedState Code="@_code" Icon="@_icon" Variant="@_variant" Title="@_title" Description="@_description">
+        <Actions>
+            <a class="az-btn" href="/"><i class="fa-solid fa-house" aria-hidden="true"></i> Ana səhifə</a>
+            <a class="az-btn az-btn-ghost" href="/schedule">Cədvəl</a>
+        </Actions>
+    </BrandedState>
+</main>
+
+<SiteFooter />
+
+@code {
+    private string _code = "404";
+    private string _icon = "fa-solid fa-compass";
+    private string _variant = "info";
+    private string _title = "Səhifə tapılmadı";
+    private string _description = "Axtardığınız səhifə silinib və ya ünvan səhv yazılıb.";
+
+    protected override void OnInitialized()
+    {
+        var path = new Uri(Nav.Uri).AbsolutePath;
+        if (path.StartsWith("/forbidden", StringComparison.OrdinalIgnoreCase))
+            (_code, _icon, _variant, _title, _description) = ("403", "fa-solid fa-lock", "warning",
+                "Giriş icazəniz yoxdur", "Bu bölmə yalnız universitet əməkdaşları üçündür.");
+        else if (path.StartsWith("/Error", StringComparison.OrdinalIgnoreCase))
+            (_code, _icon, _variant, _title, _description) = ("500", "fa-solid fa-triangle-exclamation", "danger",
+                "Gözlənilməz xəta", "Sorğunu emal edərkən problem yarandı. Bir az sonra yenidən cəhd edin.");
+    }
+}

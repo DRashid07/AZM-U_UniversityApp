@@ -1,0 +1,149 @@
+/* ==================== AZMİU THEME (LIGHT + DARK) ====================
+ * Project V7 (Kursolog) dizayn tokenləri əsasında: bənövşəyi palitra,
+ * Source Serif 4 başlıqlar, Onest mətn (Azərbaycan hərfləri tam — fonts.css), hairline kartlar.
+ * `<html data-theme="dark">` → tünd rejim; FOUC qarşısını App.razor-dakı inline script alır.
+ * ==================================================================== */
+
+:root {
+    --kd-ink: #211B2E;
+    --kd-body: #5C566B;
+    --kd-muted: #6E6680;
+    --kd-nav: #4A4458;
+    --kd-line: #ECE9F5;
+    --kd-line-soft: #E4DFF2;
+    --kd-primary: #6D28D9;
+    --kd-primary-strong: #5B21B6;
+    --kd-primary-ink: #6D28D9;
+    --kd-primary-strong-ink: #5B21B6;
+    --kd-indigo: #4338CA;
+    --kd-deep: #4C1D95;
+    --kd-amber: #F59E0B;
+    --kd-amber-ink: #B45309;
+    --kd-tint: #F6F4FE;
+    --kd-tint-strong: #F3E8FF;
+    --kd-accent: #DB2777;
+    --kd-accent-tint: #FCE7F3;
+    --kd-accent-ink: #9D174D;
+    --kd-display: 'Source Serif 4', Georgia, 'Onest', serif;
+    --kd-sans: 'Onest', 'Segoe UI', system-ui, sans-serif;
+
+    --az-bg: #F6F4FE;
+    --az-surface: #FFFFFF;
+    --az-surface-soft: #F6F4FE;
+    --az-on-tint: #5B21B6;
+
+    --az-ok: #059669;
+    --az-ok-tint: #D1FAE5;
+    --az-ok-ink: #047857;
+    --az-warn: #F59E0B;
+    --az-warn-tint: #FEF3C7;
+    --az-warn-ink: #B45309;
+    --az-bad: #DC2626;
+    --az-bad-tint: #FEE2E2;
+    --az-bad-ink: #B91C1C;
+    --az-upper: #6D28D9;
+    --az-upper-tint: #EDE4FF;
+    --az-lower: #0E7490;
+    --az-lower-tint: #D5F3F8;
+
+    --az-shadow-soft: 0 1px 2px rgba(33, 27, 46, .04);
+    --az-shadow: 0 8px 24px rgba(33, 27, 46, .07);
+    --az-shadow-lg: 0 18px 42px rgba(33, 27, 46, .14);
+
+    --motion-fast: 120ms;
+    --motion-base: 180ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 22px;
+
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    --kd-ink: #E9E5F2;
+    --kd-body: #A9A2BD;
+    --kd-muted: #A9A2BD;
+    --kd-nav: #CFC7E0;
+    --kd-line: rgba(255, 255, 255, 0.1);
+    --kd-line-soft: rgba(255, 255, 255, 0.12);
+    --kd-tint: rgba(255, 255, 255, 0.05);
+    --kd-tint-strong: rgba(109, 40, 217, 0.22);
+    --kd-primary-ink: #A78BFA;
+    --kd-primary-strong-ink: #C4B5FD;
+    --kd-amber-ink: #FBBF24;
+    --kd-accent-tint: rgba(219, 39, 119, 0.18);
+    --kd-accent-ink: #F9A8D4;
+
+    --az-bg: #12101A;
+    --az-surface: #1C1826;
+    --az-surface-soft: rgba(255, 255, 255, .05);
+    --az-on-tint: #DDD6FE;
+
+    --az-ok: #34D399;
+    --az-ok-tint: rgba(52, 211, 153, .16);
+    --az-ok-ink: #6EE7B7;
+    --az-warn: #FBBF24;
+    --az-warn-tint: rgba(251, 191, 36, .14);
+    --az-warn-ink: #FCD34D;
+    --az-bad: #F87171;
+    --az-bad-tint: rgba(248, 113, 113, .16);
+    --az-bad-ink: #FCA5A5;
+    --az-upper: #A78BFA;
+    --az-upper-tint: rgba(139, 92, 246, .2);
+    --az-lower: #67E8F9;
+    --az-lower-tint: rgba(34, 211, 238, .14);
+
+    --az-shadow-soft: 0 1px 2px rgba(0, 0, 0, .3);
+    --az-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    --az-shadow-lg: 0 18px 42px rgba(0, 0, 0, .5);
+
+    color-scheme: dark;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+    font-family: var(--kd-sans);
+    background: var(--az-bg);
+    color: var(--kd-ink);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+h1, h2, h3 { font-family: var(--kd-display); letter-spacing: -.02em; line-height: 1.2; }
+
+:focus-visible { outline: 2px solid var(--kd-primary); outline-offset: 2px; }
+
+::selection { background: rgba(109, 40, 217, .2); }
+
+.az-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

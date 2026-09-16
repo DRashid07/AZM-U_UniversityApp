@@ -1,0 +1,42 @@
+<div class="az-lesson type-@Lesson.LessonType.ToString().ToLowerInvariant() @(Dimmed ? "is-dim" : null) @(IsNow ? "is-now" : null)">
+    <div class="az-lesson-time">
+        <b>@Format.Time(Lesson.StartTime)</b>
+        <span>@Format.Time(Lesson.EndTime)</span>
+        <em>@Format.Ordinal(Lesson.PairNumber) para</em>
+    </div>
+    <div class="az-lesson-body">
+        <div class="az-lesson-tags">
+            <span class="az-pill az-lesson-type">@Labels.Lesson(Lesson.LessonType)</span>
+            @if (Lesson.WeekType != WeekType.Both)
+            {
+                <span class="az-pill @(Lesson.WeekType == WeekType.Upper ? "upper" : "lower")">
+                    <i class="fa-solid @(Lesson.WeekType == WeekType.Upper ? "fa-arrow-up" : "fa-arrow-down")" aria-hidden="true"></i>
+                    @Labels.Week(Lesson.WeekType)
+                </span>
+            }
+            @if (IsNow)
+            {
+                <span class="az-pill ok"><i class="fa-solid fa-circle" aria-hidden="true"></i> İndi</span>
+            }
+        </div>
+        <b class="az-lesson-subject">@Lesson.Subject</b>
+        <div class="az-lesson-meta">
+            @if (!string.IsNullOrWhiteSpace(Lesson.Teacher))
+            {
+                <span><i class="fa-solid fa-user-tie" aria-hidden="true"></i> @Lesson.Teacher</span>
+            }
+            @if (!string.IsNullOrWhiteSpace(Lesson.Room))
+            {
+                <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> @Lesson.Room</span>
+            }
+        </div>
+    </div>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public LessonDto Lesson { get; set; } = default!;
+    [Parameter] public bool Dimmed { get; set; }
+    [Parameter] public bool IsNow { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

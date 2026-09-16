@@ -1,0 +1,297 @@
+(function () {
+    const root = document.documentElement;
+
+    function currentTheme() {
+        return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function applyTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        try { localStorage.setItem('az_theme', theme); } catch (e) { }
+    }
+
+    // Enhanced navigation <html> atributlarını serverdəki versiya ilə əvəz edə bilər — seçimi bərpa edirik.
+    function ensureThemeAttribute() {
+        let stored = null;
+        try { stored = localStorage.getItem('az_theme'); } catch (e) { }
+        const dark = stored === 'dark' ||
+            ((!stored || stored === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const want = dark ? 'dark' : 'light';
+        if (root.getAttribute('data-theme') !== want) root.setAttribute('data-theme', want);
+    }
+
+    let mnavReturnFocus = null;
+
+    function setMobileNav(open) {
+        const nav = document.getElementById('azMobileNav');
+        if (!nav) return;
+        root.classList.toggle('az-mnav-open', open);
+        document.querySelectorAll('[data-mnav-open]').forEach(function (b) {
+            b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        if (open) {
+            mnavReturnFocus = document.activeElement;
+            const first = nav.querySelector('a, button');
+            if (first) first.focus();
+        } else if (mnavReturnFocus && typeof mnavReturnFocus.focus === 'function') {
+            mnavReturnFocus.focus();
+            mnavReturnFocus = null;
+        }
+    }
+
+    function closeDropdowns(except) {
+        document.querySelectorAll('.az-dropdown.open').forEach(function (menu) {
+            if (menu === except) return;
+            menu.classList.remove('open');
+            const trigger = document.querySelector('[data-dropdown="#' + menu.id + '"]');
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        });
+    }
+
+    /* ---------- auth formaları: qeydiyyat, şifrə bərpası (V7 kursologAuth.js) ----------
+     * Server bütün yoxlamaları təkrarlayır; bu hissə yalnız formu göndərmədən səhvi göstərir. */
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const AZ_PHONE_RE = /^(\+994|0)(50|51|55|60|70|77|99)\d{7}$/;
+
+    function normalizePhone(value) {
+        return (value || '').replace(/[\s\-()]/g, '');
+    }
+
+    function formatPhone(value) {
+        const raw = normalizePhone(value);
+        let prefix = '';
+        let digits = raw;
+        if (raw.indexOf('+994') === 0) { prefix = '+994'; digits = raw.slice(4); }
+        else if (raw.indexOf('+') === 0) { prefix = '+'; digits = raw.slice(1); }
+        digits = digits.replace(/\D/g, '').slice(0, prefix === '+994' ? 9 : 10);
+        const parts = [];
+        if (prefix === '+994') {
+            if (digits.length > 0) parts.push(digits.slice(0, 2));
+            if (digits.length > 2) parts.push(digits.slice(2, 5));
+            if (digits.length > 5) parts.push(digits.slice(5, 7));
+            if (digits.length > 7) parts.push(digits.slice(7, 9));
+            return (prefix + ' ' + parts.join(' ')).trim();
+        }
+        if (digits.length > 0) parts.push(digits.slice(0, 3));
+        if (digits.length > 3) parts.push(digits.slice(3, 6));
+        if (digits.length > 6) parts.push(digits.slice(6, 8));
+        if (digits.length > 8) parts.push(digits.slice(8, 10));
+        return (prefix + parts.join(' ')).trim();
+    }
+
+    function passwordScore(value) {
+        let score = 0;
+        if (value.length >= 8) score++;
+        if (value.length >= 12) score++;
+        if (/[A-Z]/.test(value)) score++;
+        if (/[a-z]/.test(value)) score++;
+        if (/\d/.test(value)) score++;
+        if (/[^A-Za-z0-9]/.test(value)) score++;
+        return score;
+    }
+
+    function updateStrength(form, value) {
+        const meter = form.querySelector('[data-strength]');
+        if (!meter) return;
+        const score = passwordScore(value);
+        const level = !value ? '' : score <= 2 ? 'weak' : score <= 4 ? 'medium' : 'strong';
+        const labels = { '': 'Şifrə gücü', weak: 'Zəif', medium: 'Orta', strong: 'Güclü' };
+        if (level) meter.setAttribute('data-level', level); else meter.removeAttribute('data-level');
+        meter.querySelector('.az-strength-text').textContent = labels[level];
+    }
+
+    function showFormError(form, message) {
+        const slot = form.parentElement.querySelector('[data-form-error]');
+        if (!slot) return;
+        slot.querySelector('span').textContent = message || '';
+        slot.hidden = !message;
+        if (message) slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function passwordError(pass, confirm) {
+        if (pass.length < 8) return 'Şifrə ən azı 8 simvol olmalıdır.';
+        if (!/[A-Z]/.test(pass)) return 'Şifrədə ən azı bir böyük hərf (A-Z) olmalıdır.';
+        if (!/[a-z]/.test(pass)) return 'Şifrədə ən azı bir kiçik hərf (a-z) olmalıdır.';
+        if (!/[0-9]/.test(pass)) return 'Şifrədə ən azı bir rəqəm (0-9) olmalıdır.';
+        if (pass !== confirm) return 'Şifrələr uyğun gəlmir.';
+        return null;
+    }
+
+    const validators = {
+        register: function (value, form) {
+            if (value('fullName').trim().length < 3) return 'Ad ən azı 3 simvol olmalıdır.';
+            if (!EMAIL_RE.test(value('email').trim())) return 'Düzgün e-poçt daxil edin.';
+            if (!AZ_PHONE_RE.test(normalizePhone(value('phone')))) return 'Telefon +994 və ya 0 ilə başlayan Azərbaycan nömrəsi olmalıdır (50, 51, 55, 60, 70, 77, 99).';
+            if (!value('groupId')) return 'Qrupunuzu seçin.';
+            const pass = passwordError(value('password'), value('confirmPassword'));
+            if (pass) return pass;
+            if (!form.elements.terms || !form.elements.terms.checked) return 'İstifadə qaydalarını qəbul etməlisiniz.';
+            return null;
+        },
+        forgot: function (value) {
+            return EMAIL_RE.test(value('email').trim()) ? null : 'Düzgün e-poçt daxil edin.';
+        },
+        reset: function (value) {
+            if (!EMAIL_RE.test(value('email').trim())) return 'Düzgün e-poçt daxil edin.';
+            if (!/^\d{6}$/.test(value('code').trim())) return '6 rəqəmli kodu daxil edin.';
+            return passwordError(value('password'), value('confirmPassword'));
+        }
+    };
+
+    function validateAuthForm(form) {
+        const validate = validators[form.getAttribute('data-auth-form')];
+        if (!validate) return null;
+        const value = function (name) { return (form.elements[name] && form.elements[name].value) || ''; };
+        return validate(value, form);
+    }
+
+    function setBusy(form, busy) {
+        const btn = form.querySelector('button[type=submit]');
+        if (busy) {
+            form.dataset.busy = '1';
+            if (btn) {
+                btn.dataset.html = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Gözləyin...';
+            }
+        } else {
+            delete form.dataset.busy;
+            if (btn && btn.dataset.html) {
+                btn.disabled = false;
+                btn.innerHTML = btn.dataset.html;
+            }
+        }
+    }
+
+    // Girişdə yazılan e-poçt "Şifrəni unutdum?" linkinə ötürülür. Link kliklənəndə dəyişmək gec olur —
+    // Blazor-un enhanced navigation-ı ünvanı bizim handler-dən əvvəl oxuyur.
+    function syncForgotLink(form) {
+        const link = form.querySelector('[data-forgot-link]');
+        if (!link || !form.elements.email) return;
+        const email = form.elements.email.value.trim();
+        link.setAttribute('href', '/forgot-password' + (email ? '?email=' + encodeURIComponent(email) : ''));
+    }
+
+    document.addEventListener('change', function (e) {
+        if (e.target.form && e.target.name === 'email') syncForgotLink(e.target.form);
+    });
+
+    document.addEventListener('input', function (e) {
+        const form = e.target.form;
+        if (form && e.target.name === 'email') syncForgotLink(form);
+        if (!form || !form.hasAttribute('data-auth-form')) return;
+
+        if (e.target.name === 'phone') {
+            const atEnd = e.target.selectionStart === e.target.value.length;
+            e.target.value = formatPhone(e.target.value);
+            if (atEnd) e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+        } else if (e.target.name === 'code') {
+            const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+            if (digits !== e.target.value) e.target.value = digits;
+        } else if (e.target.name === 'password') {
+            updateStrength(form, e.target.value);
+        }
+    });
+
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form.hasAttribute || !form.hasAttribute('data-auth-form')) return;
+
+        if (form.dataset.busy) { e.preventDefault(); return; }
+
+        const error = validateAuthForm(form);
+        if (error) {
+            e.preventDefault();
+            showFormError(form, error);
+            return;
+        }
+
+        showFormError(form, '');
+        setBusy(form, true);
+    });
+
+    // Geri düyməsi ilə səhifə keşdən qayıdanda düymə "Gözləyin..." vəziyyətində qalmasın.
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-auth-form][data-busy]').forEach(function (form) { setBusy(form, false); });
+    });
+
+    document.addEventListener('click', function (e) {
+        const pwToggle = e.target.closest('[data-pw-toggle]');
+        if (pwToggle) {
+            e.preventDefault();
+            const input = pwToggle.parentElement.querySelector('input');
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            pwToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+            pwToggle.setAttribute('aria-label', show ? 'Şifrəni gizlət' : 'Şifrəni göstər');
+            pwToggle.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+            return;
+        }
+
+        if (e.target.closest('[data-theme-toggle]')) {
+            applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+            return;
+        }
+
+        if (e.target.closest('[data-mnav-open]')) {
+            setMobileNav(!root.classList.contains('az-mnav-open'));
+            return;
+        }
+
+        if (e.target.closest('[data-mnav-close]') || e.target.closest('.az-mnav a')) {
+            setMobileNav(false);
+            if (e.target.closest('[data-mnav-close]')) return;
+        }
+
+        const trigger = e.target.closest('[data-dropdown]');
+        if (trigger) {
+            const menu = document.querySelector(trigger.getAttribute('data-dropdown'));
+            if (menu) {
+                closeDropdowns(menu);
+                const open = menu.classList.toggle('open');
+                trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            return;
+        }
+
+        if (!e.target.closest('.az-dropdown')) closeDropdowns(null);
+
+        const dismiss = e.target.closest('#blazor-error-ui .dismiss');
+        if (dismiss) dismiss.parentElement.style.display = 'none';
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        closeDropdowns(null);
+        if (root.classList.contains('az-mnav-open')) setMobileNav(false);
+    });
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth > 960 && root.classList.contains('az-mnav-open')) setMobileNav(false);
+    });
+
+    function onPageChange() {
+        ensureThemeAttribute();
+        root.classList.remove('az-mnav-open');
+        closeDropdowns(null);
+    }
+
+    if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
+        window.Blazor.addEventListener('enhancedload', onPageChange);
+    }
+
+    window.azmiu = {
+        // İnteraktiv səhifələr filtr dəyişəndə ünvanı yeniləyir, amma router-i yenidən işə salmır.
+        replaceUrl: function (url) {
+            if (location.pathname + location.search !== url) history.replaceState(history.state, '', url);
+        },
+        scrollToId: function (id) {
+            const el = document.getElementById(id);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        confirm: function (message) {
+            return window.confirm(message);
+        }
+    };
+})();

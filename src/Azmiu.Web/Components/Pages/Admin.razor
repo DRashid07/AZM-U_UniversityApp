@@ -1,0 +1,640 @@
+@page "/admin"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Admin")]
+@inject AcademicApiClient AcademicApi
+@inject ScheduleApiClient ScheduleApi
+@inject AnnouncementApiClient AnnouncementApi
+@inject IJSRuntime JS
+
+<PageTitle>Admin paneli | AZMİU</PageTitle>
+
+<SiteHeader Section="admin" />
+
+<main class="az-page az-admin">
+    <aside class="az-admin-rail az-card">
+        <div class="az-admin-rail-h">
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> İdarəetmə
+        </div>
+        @foreach (var (tab, label, icon) in Tabs)
+        {
+            var value = tab;
+            <button type="button" class="az-admin-nav-item @(_tab == value ? "is-on" : null)"
+                    aria-current="@(_tab == value ? "page" : null)" @onclick="() => SelectTabAsync(value)">
+                <i class="@icon" aria-hidden="true"></i> @label
+            </button>
+        }
+    </aside>
+
+    <section class="az-admin-main">
+        @if (_notice is not null)
+        {
+            <div class="az-alert ok" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>@_notice</span></div>
+        }
+        @if (_error is not null)
+        {
+            <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+        }
+
+        @switch (_tab)
+        {
+            case AdminTab.Schedule:
+                <header class="az-admin-head">
+                    <div>
+                        <h1>Dərs cədvəli</h1>
+                        <p>Qrup seçin, dərsləri əlavə edin və ya dəyişin. Hər dərs üçün «hər həftə», «üst» və ya «alt» həftə təyin olunur.</p>
+                    </div>
+                    <div class="az-admin-head-tools">
+                        <select class="az-select" aria-label="Qrup" @onchange="OnScheduleGroupChangedAsync">
+                            @foreach (var faculty in _faculties)
+                            {
+                                <optgroup label="@faculty.Name">
+                                    @foreach (var group in faculty.Groups)
+                                    {
+                                        <option value="@group.Id" selected="@(group.Id == _groupId)">@group.Code (@group.LessonCount dərs)</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                        <button type="button" class="az-btn" disabled="@(_groupId is null)" @onclick="() => NewLesson(1)">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Dərs əlavə et
+                        </button>
+                    </div>
+                </header>
+
+                @if (_lessonForm is not null)
+                {
+                    <EditForm EditContext="_lessonContext" OnValidSubmit="SaveLessonAsync" class="az-card az-lesson-form">
+                        <DataAnnotationsValidator />
+                        <div class="az-card-h">
+                            <h2><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> @(_editingLessonId is null ? "Yeni dərs" : "Dərsi redaktə et")</h2>
+                            <button type="button" class="az-icon-btn" aria-label="Bağla" @onclick="CloseLessonForm"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                        </div>
+                        <div class="az-card-b az-form-grid">
+                            <label class="az-field">
+                                <span class="az-label">Gün</span>
+                                <InputSelect class="az-select" @bind-Value="_lessonForm.DayOfWeek">
+                                    @for (var d = 1; d <= 6; d++)
+                                    {
+                                        <option value="@d">@SemesterCalendar.DayName(d)</option>
+                                    }
+                                </InputSelect>
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Para</span>
+                                <InputSelect class="az-select" @bind-Value="_lessonForm.PairNumber" @bind-Value:after="ApplyBell">
+                                    @for (var p = 1; p <= SemesterCalendar.Bells.Length; p++)
+                                    {
+                                        <option value="@p">@Format.Ordinal(p) para (@Format.Time(SemesterCalendar.BellFor(p).Start))</option>
+                                    }
+                                </InputSelect>
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Başlayır</span>
+                                <input class="az-input" type="time" @bind="_lessonForm.StartTime" />
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Bitir</span>
+                                <input class="az-input" type="time" @bind="_lessonForm.EndTime" />
+                            </label>
+                            <label class="az-field az-span-2">
+                                <span class="az-label">Fənn</span>
+                                <InputText class="az-input" @bind-Value="_lessonForm.Subject" placeholder="Məs. Ali riyaziyyat" />
+                                <ValidationMessage For="() => _lessonForm.Subject" />
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Müəllim</span>
+                                <InputText class="az-input" @bind-Value="_lessonForm.Teacher" placeholder="dos. A. Məmmədov" />
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Otaq</span>
+                                <InputText class="az-input" @bind-Value="_lessonForm.Room" placeholder="III korpus, 214" />
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Növ</span>
+                                <InputSelect class="az-select" @bind-Value="_lessonForm.LessonType">
+                                    @foreach (var type in Enum.GetValues<LessonType>())
+                                    {
+                                        <option value="@type">@Labels.Lesson(type)</option>
+                                    }
+                                </InputSelect>
+                            </label>
+                            <div class="az-field az-span-3">
+                                <span class="az-label">Həftə</span>
+                                <div class="az-tabs">
+                                    @foreach (var week in new[] { WeekType.Both, WeekType.Upper, WeekType.Lower })
+                                    {
+                                        var value = week;
+                                        <button type="button" class="az-tab @(_lessonForm.WeekType == value ? "is-on" : null)"
+                                                aria-pressed="@(_lessonForm.WeekType == value ? "true" : "false")"
+                                                @onclick="() => _lessonForm.WeekType = value">
+                                            @Labels.Week(value)
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="az-card-f">
+                            <button type="button" class="az-btn az-btn-ghost" @onclick="CloseLessonForm">Ləğv et</button>
+                            <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
+                        </div>
+                    </EditForm>
+                }
+
+                @if (_schedule is null)
+                {
+                    <BrandedState Compact="true" Variant="neutral" Icon="fa-regular fa-calendar" Title="Qrup seçin" />
+                }
+                else
+                {
+                    <div class="az-admin-days">
+                        @for (var d = 1; d <= 6; d++)
+                        {
+                            var day = d;
+                            var lessons = _schedule.Lessons.Where(l => l.DayOfWeek == day).OrderBy(l => l.PairNumber).ThenBy(l => l.WeekType).ToList();
+                            <section class="az-card az-admin-day">
+                                <div class="az-card-h">
+                                    <h3>@SemesterCalendar.DayName(day) <span class="az-pill">@lessons.Count</span></h3>
+                                    <button type="button" class="az-link" @onclick="() => NewLesson(day)"><i class="fa-solid fa-plus" aria-hidden="true"></i> Əlavə et</button>
+                                </div>
+                                <div class="az-card-b">
+                                    @if (lessons.Count == 0)
+                                    {
+                                        <p class="az-hint">Dərs yoxdur.</p>
+                                    }
+                                    @foreach (var lesson in lessons)
+                                    {
+                                        var current = lesson;
+                                        <LessonItem Lesson="current">
+                                            <div class="az-lesson-actions">
+                                                <button type="button" class="az-icon-btn" aria-label="Redaktə et" @onclick="() => EditLesson(current)"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
+                                                <button type="button" class="az-icon-btn is-danger" aria-label="Sil" @onclick="() => DeleteLessonAsync(current)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                                            </div>
+                                        </LessonItem>
+                                    }
+                                </div>
+                            </section>
+                        }
+                    </div>
+                }
+                break;
+
+            case AdminTab.Groups:
+                <header class="az-admin-head">
+                    <div>
+                        <h1>Fakültələr və qruplar</h1>
+                        <p>Yeni qrup yaradın. Qrupu silmək onun bütün cədvəlini də silir.</p>
+                    </div>
+                </header>
+
+                <EditForm EditContext="_groupContext" OnValidSubmit="CreateGroupAsync" class="az-card az-group-form">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-b az-form-grid">
+                        <label class="az-field az-span-2">
+                            <span class="az-label">Fakültə</span>
+                            <InputSelect class="az-select" @bind-Value="_groupForm.FacultyId">
+                                <option value="0">Seçin…</option>
+                                @foreach (var faculty in _faculties)
+                                {
+                                    <option value="@faculty.Id">@faculty.Name</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => _groupForm.FacultyId" />
+                        </label>
+                        <label class="az-field">
+                            <span class="az-label">Qrup kodu</span>
+                            <InputText class="az-input" @bind-Value="_groupForm.Code" placeholder="İT-26-3" />
+                            <ValidationMessage For="() => _groupForm.Code" />
+                        </label>
+                        <label class="az-field">
+                            <span class="az-label">Kurs</span>
+                            <InputNumber class="az-input" @bind-Value="_groupForm.Course" min="1" max="6" />
+                        </label>
+                        <div class="az-field az-form-grid-submit">
+                            <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-plus" aria-hidden="true"></i> Qrup yarat</button>
+                        </div>
+                    </div>
+                </EditForm>
+
+                @foreach (var faculty in _faculties)
+                {
+                    <section class="az-card az-mt">
+                        <div class="az-card-h">
+                            <h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> @faculty.Name</h2>
+                            <span class="az-pill">@faculty.Groups.Count qrup</span>
+                        </div>
+                        <div class="az-table-wrap">
+                            <table class="az-table">
+                                <thead><tr><th>Qrup</th><th>Kurs</th><th>Dərs sayı</th><th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var group in faculty.Groups)
+                                    {
+                                        var current = group;
+                                        <tr>
+                                            <td><b>@group.Code</b></td>
+                                            <td>@Format.Ordinal(group.Course) kurs</td>
+                                            <td>@group.LessonCount</td>
+                                            <td class="az-table-actions">
+                                                <a class="az-btn az-btn-ghost az-btn-sm" href="/schedule?group=@group.Id">Cədvəl</a>
+                                                <button type="button" class="az-icon-btn is-danger" aria-label="Qrupu sil" @onclick="() => DeleteGroupAsync(current)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                }
+                break;
+
+            case AdminTab.Announcements:
+                <header class="az-admin-head">
+                    <div>
+                        <h1>Elanlar</h1>
+                        <p>Rəsmi elan yaradın, vacib elanları sancaqlayın, qaydaları pozan tələbə elanlarını silin.</p>
+                    </div>
+                    <a class="az-btn" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Rəsmi elan yarat</a>
+                </header>
+
+                <div class="az-card">
+                    <div class="az-table-wrap">
+                        <table class="az-table">
+                            <thead><tr><th>Elan</th><th>Növ</th><th>Müəllif</th><th>Tarix</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var item in _announcements?.Items ?? Array.Empty<AnnouncementDto>())
+                                {
+                                    var current = item;
+                                    <tr>
+                                        <td>
+                                            @if (item.IsPinned)
+                                            {
+                                                <i class="fa-solid fa-thumbtack az-pin-mark" title="Sancaqlanıb" aria-label="Sancaqlanıb"></i>
+                                            }
+                                            <a class="az-table-title" href="/announcements/@item.Id">@item.Title</a>
+                                            <small>@Labels.Category(item.Category)</small>
+                                        </td>
+                                        <td><span class="az-pill @(item.Source == AnnouncementSource.University ? "ok" : null)">@(item.Source == AnnouncementSource.University ? "Rəsmi" : "Tələbə")</span></td>
+                                        <td>@item.AuthorName</td>
+                                        <td>@Format.Ago(item.CreatedAt)</td>
+                                        <td class="az-table-actions">
+                                            <button type="button" class="az-icon-btn @(item.IsPinned ? "is-on" : null)" aria-label="@(item.IsPinned ? "Sancağı götür" : "Sancaqla")" @onclick="() => TogglePinAsync(current)"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>
+                                            <button type="button" class="az-icon-btn is-danger" aria-label="Sil" @onclick="() => DeleteAnnouncementAsync(current)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (_announcements is { TotalPages: > 1 })
+                    {
+                        <nav class="az-pager az-card-f" aria-label="Səhifələr">
+                            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_announcements.HasPrevious)" @onclick="() => LoadAnnouncementsAsync(_announcementPage - 1)">Əvvəlki</button>
+                            <span>Səhifə <b>@_announcements.Page</b> / @_announcements.TotalPages</span>
+                            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_announcements.HasNext)" @onclick="() => LoadAnnouncementsAsync(_announcementPage + 1)">Növbəti</button>
+                        </nav>
+                    }
+                </div>
+                break;
+
+            case AdminTab.Semester:
+                <header class="az-admin-head">
+                    <div>
+                        <h1>Semestr və həftələr</h1>
+                        <p>Semestrin başlama tarixi və ilk həftənin növü bütün üst/alt həftə hesablamalarını müəyyən edir.</p>
+                    </div>
+                </header>
+
+                @if (_semester is not null)
+                {
+                    <div class="az-semester">
+                        <EditForm EditContext="_semesterContext" OnValidSubmit="SaveSemesterAsync" class="az-card">
+                            <DataAnnotationsValidator />
+                            <div class="az-card-b az-form">
+                                <label class="az-field">
+                                    <span class="az-label">Semestr adı</span>
+                                    <InputText class="az-input" @bind-Value="_semester.Title" />
+                                    <ValidationMessage For="() => _semester.Title" />
+                                </label>
+                                <label class="az-field">
+                                    <span class="az-label">Başlama tarixi</span>
+                                    <InputDate class="az-input" @bind-Value="_semester.StartDate" />
+                                    <span class="az-hint">Bu tarixin düşdüyü həftə (bazar ertəsindən) semestrin 1-ci həftəsi sayılır.</span>
+                                </label>
+                                <div class="az-field">
+                                    <span class="az-label">İlk həftə</span>
+                                    <div class="az-tabs">
+                                        @foreach (var week in new[] { WeekType.Upper, WeekType.Lower })
+                                        {
+                                            var value = week;
+                                            <button type="button" class="az-tab @(_semester.FirstWeek == value ? "is-on" : null)"
+                                                    aria-pressed="@(_semester.FirstWeek == value ? "true" : "false")"
+                                                    @onclick="() => _semester.FirstWeek = value">
+                                                @Labels.Week(value)
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="az-card-f">
+                                <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
+                            </div>
+                        </EditForm>
+
+                        <section class="az-card">
+                            <div class="az-card-h"><h2><i class="fa-solid fa-timeline" aria-hidden="true"></i> Həftələr (önizləmə)</h2></div>
+                            <ol class="az-timeline">
+                                @foreach (var row in Timeline)
+                                {
+                                    <li class="@(row.Type == WeekType.Upper ? "is-upper" : "is-lower") @(row.IsCurrent ? "is-current" : null)">
+                                        <b>@Format.Ordinal(row.Number) həftə</b>
+                                        <span>@Format.Date(row.Start) – @Format.Date(row.Start.AddDays(6))</span>
+                                        <span class="az-pill @(row.Type == WeekType.Upper ? "upper" : "lower")">@Labels.Week(row.Type)</span>
+                                        @if (row.IsCurrent)
+                                        {
+                                            <span class="az-pill ok">bu həftə</span>
+                                        }
+                                    </li>
+                                }
+                            </ol>
+                        </section>
+                    </div>
+                }
+                break;
+        }
+    </section>
+</main>
+
+<SiteFooter />
+
+@code {
+    private enum AdminTab { Schedule, Groups, Announcements, Semester }
+
+    private static readonly (AdminTab Tab, string Label, string Icon)[] Tabs =
+    {
+        (AdminTab.Schedule, "Dərs cədvəli", "fa-regular fa-calendar"),
+        (AdminTab.Groups, "Qruplar", "fa-solid fa-users"),
+        (AdminTab.Announcements, "Elanlar", "fa-solid fa-bullhorn"),
+        (AdminTab.Semester, "Semestr", "fa-solid fa-sliders")
+    };
+
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+
+    private AdminTab _tab = AdminTab.Schedule;
+    private List<FacultyDto> _faculties = new();
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    private int? _groupId;
+    private GroupScheduleDto? _schedule;
+    private LessonUpsertRequest? _lessonForm;
+    private EditContext? _lessonContext;
+    private int? _editingLessonId;
+
+    private CreateGroupRequest _groupForm = new();
+    private EditContext _groupContext = default!;
+
+    private PagedResult<AnnouncementDto>? _announcements;
+    private int _announcementPage = 1;
+
+    private SemesterSettingsDto? _semester;
+    private EditContext? _semesterContext;
+
+    private sealed record WeekRow(int Number, DateOnly Start, WeekType Type, bool IsCurrent);
+
+    private IEnumerable<WeekRow> Timeline
+    {
+        get
+        {
+            if (_semester is null)
+                yield break;
+
+            var monday = SemesterCalendar.MondayOf(_semester.StartDate);
+            var today = AzClock.Today;
+            for (var i = 0; i < 16; i++)
+            {
+                var start = monday.AddDays(7 * i);
+                yield return new WeekRow(i + 1, start,
+                    SemesterCalendar.WeekTypeOn(_semester.StartDate, _semester.FirstWeek, start),
+                    today >= start && today <= start.AddDays(6));
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _groupContext = new EditContext(_groupForm);
+        _tab = TabQuery?.ToLowerInvariant() switch
+        {
+            "groups" => AdminTab.Groups,
+            "announcements" => AdminTab.Announcements,
+            "semester" => AdminTab.Semester,
+            _ => AdminTab.Schedule
+        };
+
+        _faculties = await AcademicApi.GetFacultiesAsync();
+        _groupId = _faculties.SelectMany(f => f.Groups).FirstOrDefault()?.Id;
+        await LoadTabAsync();
+    }
+
+    private async Task SelectTabAsync(AdminTab tab)
+    {
+        _tab = tab;
+        _notice = _error = null;
+        await LoadTabAsync();
+        await JS.InvokeVoidAsync("azmiu.replaceUrl", "/admin?tab=" + tab.ToString().ToLowerInvariant());
+    }
+
+    private async Task LoadTabAsync()
+    {
+        switch (_tab)
+        {
+            case AdminTab.Schedule:
+                await LoadScheduleAsync();
+                break;
+            case AdminTab.Announcements:
+                await LoadAnnouncementsAsync(_announcementPage);
+                break;
+            case AdminTab.Semester:
+                _semester = await AcademicApi.GetSemesterAsync();
+                _semesterContext = _semester is null ? null : new EditContext(_semester);
+                if (_semester is null)
+                    _error = "Semestr ayarları yüklənmədi.";
+                break;
+        }
+    }
+
+    // ===== cədvəl =====
+    private async Task LoadScheduleAsync() =>
+        _schedule = _groupId is int id ? await ScheduleApi.GetGroupScheduleAsync(id) : null;
+
+    private async Task OnScheduleGroupChangedAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var groupId))
+            return;
+
+        _groupId = groupId;
+        CloseLessonForm();
+        await LoadScheduleAsync();
+    }
+
+    private void NewLesson(int day)
+    {
+        if (_groupId is not int groupId)
+            return;
+
+        var (start, end) = SemesterCalendar.BellFor(1);
+        _lessonForm = new LessonUpsertRequest { GroupId = groupId, DayOfWeek = day, PairNumber = 1, StartTime = start, EndTime = end };
+        _lessonContext = new EditContext(_lessonForm);
+        _editingLessonId = null;
+        _notice = _error = null;
+    }
+
+    private void EditLesson(LessonDto lesson)
+    {
+        _lessonForm = new LessonUpsertRequest
+        {
+            GroupId = lesson.GroupId,
+            DayOfWeek = lesson.DayOfWeek,
+            PairNumber = lesson.PairNumber,
+            StartTime = lesson.StartTime,
+            EndTime = lesson.EndTime,
+            Subject = lesson.Subject,
+            Teacher = lesson.Teacher,
+            Room = lesson.Room,
+            LessonType = lesson.LessonType,
+            WeekType = lesson.WeekType
+        };
+        _lessonContext = new EditContext(_lessonForm);
+        _editingLessonId = lesson.Id;
+        _notice = _error = null;
+    }
+
+    private void CloseLessonForm()
+    {
+        _lessonForm = null;
+        _lessonContext = null;
+        _editingLessonId = null;
+    }
+
+    private void ApplyBell()
+    {
+        if (_lessonForm is null)
+            return;
+
+        (_lessonForm.StartTime, _lessonForm.EndTime) = SemesterCalendar.BellFor(_lessonForm.PairNumber);
+    }
+
+    private async Task SaveLessonAsync()
+    {
+        if (_lessonForm is null)
+            return;
+
+        _busy = true;
+        var result = _editingLessonId is int id
+            ? await ScheduleApi.UpdateLessonAsync(id, _lessonForm)
+            : await ScheduleApi.CreateLessonAsync(_lessonForm);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            _notice = null;
+            return;
+        }
+
+        _notice = _editingLessonId is null ? "Dərs əlavə olundu." : "Dərs yeniləndi.";
+        _error = null;
+        CloseLessonForm();
+        await LoadScheduleAsync();
+        _faculties = await AcademicApi.GetFacultiesAsync();
+    }
+
+    private async Task DeleteLessonAsync(LessonDto lesson)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{lesson.Subject}» dərsini silmək istəyirsiniz?"))
+            return;
+
+        var result = await ScheduleApi.DeleteLessonAsync(lesson.Id);
+        Report(result.Succeeded, "Dərs silindi.", result.Error);
+        await LoadScheduleAsync();
+        _faculties = await AcademicApi.GetFacultiesAsync();
+    }
+
+    // ===== qruplar =====
+    private async Task CreateGroupAsync()
+    {
+        _busy = true;
+        var result = await AcademicApi.CreateGroupAsync(_groupForm);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_notice, _error) = (null, result.Error);
+            return;
+        }
+
+        (_notice, _error) = ($"«{result.Value?.Code}» qrupu yaradıldı.", null);
+        _groupForm = new CreateGroupRequest { FacultyId = _groupForm.FacultyId, Course = _groupForm.Course };
+        _groupContext = new EditContext(_groupForm);
+        _faculties = await AcademicApi.GetFacultiesAsync();
+    }
+
+    private async Task DeleteGroupAsync(GroupDto group)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{group.Code}» qrupunu və onun {group.LessonCount} dərsini silmək istəyirsiniz?"))
+            return;
+
+        var result = await AcademicApi.DeleteGroupAsync(group.Id);
+        Report(result.Succeeded, $"«{group.Code}» qrupu silindi.", result.Error);
+        _faculties = await AcademicApi.GetFacultiesAsync();
+
+        if (_groupId == group.Id)
+        {
+            _groupId = _faculties.SelectMany(f => f.Groups).FirstOrDefault()?.Id;
+            _schedule = null;
+        }
+    }
+
+    // ===== elanlar =====
+    private async Task LoadAnnouncementsAsync(int page)
+    {
+        _announcementPage = Math.Max(1, page);
+        _announcements = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Page = _announcementPage, PageSize = 20 });
+    }
+
+    private async Task TogglePinAsync(AnnouncementDto item)
+    {
+        var result = await AnnouncementApi.TogglePinAsync(item.Id);
+        Report(result.Succeeded, result.Value ? "Elan sancaqlandı." : "Sancaq götürüldü.", result.Error);
+        await LoadAnnouncementsAsync(_announcementPage);
+    }
+
+    private async Task DeleteAnnouncementAsync(AnnouncementDto item)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{item.Title}» elanını silmək istəyirsiniz?"))
+            return;
+
+        var result = await AnnouncementApi.DeleteAsync(item.Id);
+        Report(result.Succeeded, "Elan silindi.", result.Error);
+        await LoadAnnouncementsAsync(_announcementPage);
+    }
+
+    private void Report(bool succeeded, string success, string? error)
+    {
+        _notice = succeeded ? success : null;
+        _error = succeeded ? null : error;
+    }
+
+    // ===== semestr =====
+    private async Task SaveSemesterAsync()
+    {
+        if (_semester is null)
+            return;
+
+        _busy = true;
+        var result = await AcademicApi.UpdateSemesterAsync(_semester);
+        _busy = false;
+
+        Report(result.Succeeded, "Semestr ayarları yadda saxlandı.", result.Error);
+    }
+}

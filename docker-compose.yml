@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: azmiu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: azmiu
+    ports:
+      - "5433:5432"
+    volumes:
+      - azmiu_pgdata:/var/lib/postgresql/data
+
+volumes:
+  azmiu_pgdata:

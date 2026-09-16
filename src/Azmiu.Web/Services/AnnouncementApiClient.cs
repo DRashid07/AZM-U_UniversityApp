@@ -1,0 +1,38 @@
+using Azmiu.Shared.Dtos;
+using Azmiu.Shared.Dtos.Announcements;
+using Azmiu.Web.Auth;
+
+namespace Azmiu.Web.Services;
+
+public class AnnouncementApiClient : ApiClientBase
+{
+    public AnnouncementApiClient(HttpClient http, BffTokenProvider tokens) : base(http, tokens)
+    {
+    }
+
+    public async Task<PagedResult<AnnouncementDto>?> ListAsync(AnnouncementListRequest request, CancellationToken ct = default)
+    {
+        var query = new List<string> { $"page={request.Page}", $"pageSize={request.PageSize}" };
+        if (request.Source is { } source) query.Add($"source={(int)source}");
+        if (request.Category is { } category) query.Add($"category={(int)category}");
+        if (request.Mine) query.Add("mine=true");
+        if (!string.IsNullOrWhiteSpace(request.Search)) query.Add("search=" + Uri.EscapeDataString(request.Search.Trim()));
+
+        return await GetOrDefaultAsync<PagedResult<AnnouncementDto>>("api/announcements?" + string.Join("&", query), ct);
+    }
+
+    public Task<AnnouncementOverviewDto?> GetOverviewAsync(CancellationToken ct = default) =>
+        GetOrDefaultAsync<AnnouncementOverviewDto>("api/announcements/overview", ct);
+
+    public Task<AnnouncementDto?> GetAsync(int id, CancellationToken ct = default) =>
+        GetOrDefaultAsync<AnnouncementDto>($"api/announcements/{id}", ct);
+
+    public Task<ApiResult<AnnouncementDto>> CreateAsync(CreateAnnouncementRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<AnnouncementDto>(HttpMethod.Post, "api/announcements", request, ct);
+
+    public Task<ApiResult<bool>> DeleteAsync(int id, CancellationToken ct = default) =>
+        SendForResultAsync<bool>(HttpMethod.Delete, $"api/announcements/{id}", null, ct);
+
+    public Task<ApiResult<bool>> TogglePinAsync(int id, CancellationToken ct = default) =>
+        SendForResultAsync<bool>(HttpMethod.Post, $"api/announcements/{id}/pin", null, ct);
+}

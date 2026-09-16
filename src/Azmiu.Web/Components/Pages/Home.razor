@@ -1,0 +1,156 @@
+@page "/"
+@inject ScheduleApiClient ScheduleApi
+@inject AnnouncementApiClient AnnouncementApi
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>AZMİU Tələbə Portalı</PageTitle>
+
+<SiteHeader Section="home" />
+
+<main class="az-page">
+    <section class="az-hero">
+        <div class="az-hero-text">
+            <span class="az-eyebrow">
+                <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Azərbaycan Memarlıq və İnşaat Universiteti
+            </span>
+            <h1>Cədvəlin, həftən və <em>elanların</em> bir yerdə</h1>
+            <p>
+                Bu həftənin üst və ya alt həftə olduğunu bir baxışda gör, qrupunun dərslərini izlə,
+                universitetin rəsmi elanlarını oxu və öz elanını yerləşdir.
+            </p>
+            <div class="az-hero-actions">
+                <a class="az-btn az-btn-lg" href="/schedule"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax</a>
+                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
+            </div>
+        </div>
+
+        <div class="az-hero-side">
+            @if (_week is not null)
+            {
+                <WeekCard Week="_week" />
+            }
+            else
+            {
+                <div class="az-alert warn">
+                    <i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i>
+                    <span>Serverə qoşulmaq alınmadı — həftə məlumatı hazırda göstərilmir.</span>
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (_schedule is not null && _week is not null)
+    {
+        <section class="az-card az-today">
+            <div class="az-card-h">
+                <h2><i class="fa-regular fa-clock" aria-hidden="true"></i> Bu günün dərsləri</h2>
+                <span class="az-today-sub">
+                    <span class="az-pill pri">@_schedule.Group.Code</span>
+                    @SemesterCalendar.DayName(SemesterCalendar.IsoDay(_week.Date)), @Format.Date(_week.Date)
+                </span>
+            </div>
+            <div class="az-card-b">
+                @if (_todayLessons.Count == 0)
+                {
+                    <BrandedState Compact="true" Variant="success" Icon="fa-solid fa-mug-hot"
+                                  Title="Bu gün dərs yoxdur"
+                                  Description="Həftənin qalan günlərinə cədvəldən baxa bilərsən." />
+                }
+                else
+                {
+                    <div class="az-today-list">
+                        @foreach (var lesson in _todayLessons)
+                        {
+                            <LessonItem Lesson="lesson" IsNow="IsNow(lesson)" />
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <div class="az-home-grid">
+        <section class="az-card">
+            <div class="az-card-h">
+                <h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet elanları</h2>
+                <a class="az-link" href="/announcements?tab=university">Hamısı</a>
+            </div>
+            <div class="az-card-b az-feed">
+                @if (_university.Count == 0)
+                {
+                    <BrandedState Compact="true" Variant="neutral" Icon="fa-regular fa-bell-slash" Title="Hələ elan yoxdur" />
+                }
+                @foreach (var item in _university)
+                {
+                    <AnnouncementCard Item="item" Compact="true" />
+                }
+            </div>
+        </section>
+
+        <section class="az-card">
+            <div class="az-card-h">
+                <h2><i class="fa-solid fa-user-group" aria-hidden="true"></i> Tələbə elanları</h2>
+                <a class="az-link" href="/announcements?tab=student">Hamısı</a>
+            </div>
+            <div class="az-card-b az-feed">
+                @if (_student.Count == 0)
+                {
+                    <BrandedState Compact="true" Variant="neutral" Icon="fa-regular fa-note-sticky" Title="Hələ elan yoxdur"
+                                  Description="İlk elanı sən yerləşdir." />
+                }
+                @foreach (var item in _student)
+                {
+                    <AnnouncementCard Item="item" Compact="true" />
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="az-cta">
+        <div>
+            <h2>İtirdiyin əşya, satdığın kitab, yeni dərnək?</h2>
+            <p>Tələbə elanı yerləşdir — bütün universitet görsün.</p>
+        </div>
+        <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+    </section>
+</main>
+
+<SiteFooter />
+
+@code {
+    private WeekInfoDto? _week;
+    private GroupScheduleDto? _schedule;
+    private List<LessonDto> _todayLessons = new();
+    private IReadOnlyList<AnnouncementDto> _university = Array.Empty<AnnouncementDto>();
+    private IReadOnlyList<AnnouncementDto> _student = Array.Empty<AnnouncementDto>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var weekTask = ScheduleApi.GetWeekAsync();
+        var universityTask = AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = AnnouncementSource.University, PageSize = 4 });
+        var studentTask = AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = AnnouncementSource.Student, PageSize = 4 });
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        if (int.TryParse(state.User.FindFirst(BffClaims.GroupId)?.Value, out var groupId))
+            _schedule = await ScheduleApi.GetGroupScheduleAsync(groupId);
+
+        _week = await weekTask;
+        _university = (await universityTask)?.Items ?? Array.Empty<AnnouncementDto>();
+        _student = (await studentTask)?.Items ?? Array.Empty<AnnouncementDto>();
+
+        if (_schedule is not null && _week is not null)
+        {
+            var today = SemesterCalendar.IsoDay(_week.Date);
+            _todayLessons = _schedule.Lessons
+                .Where(l => l.DayOfWeek == today && SemesterCalendar.OccursIn(l.WeekType, _week.WeekType))
+                .OrderBy(l => l.StartTime)
+                .ToList();
+        }
+    }
+
+    private static bool IsNow(LessonDto lesson)
+    {
+        var now = TimeOnly.FromDateTime(AzClock.Now);
+        return now >= lesson.StartTime && now < lesson.EndTime;
+    }
+}

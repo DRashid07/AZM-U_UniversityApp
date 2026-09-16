@@ -1,0 +1,27 @@
+<div class="az-state az-state-@Variant @(Compact ? "az-state-compact" : null)" role="@Role" aria-live="polite">
+    @if (!string.IsNullOrWhiteSpace(Code))
+    {
+        <span class="az-state-code">@Code</span>
+    }
+    <span class="az-state-icon" aria-hidden="true"><i class="@Icon"></i></span>
+    <h2 class="az-state-title">@Title</h2>
+    @if (!string.IsNullOrWhiteSpace(Description))
+    {
+        <p class="az-state-text">@Description</p>
+    }
+    @if (Actions is not null)
+    {
+        <div class="az-state-actions">@Actions</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string Icon { get; set; } = "fa-solid fa-circle-info";
+    [Parameter] public string? Code { get; set; }
+    [Parameter] public string Variant { get; set; } = "info";
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string Role { get; set; } = "status";
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

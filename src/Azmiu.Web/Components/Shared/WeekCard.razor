@@ -1,0 +1,35 @@
+@* Bu həftənin üst/alt olduğunu göstərən kart — ana səhifədə və cədvəldə eyni görünür. *@
+
+<div class="az-week @(Week.WeekType == WeekType.Lower ? "is-lower" : "is-upper") @(Compact ? "is-compact" : null)">
+    <div class="az-week-top">
+        <span class="az-week-kicker"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Bu həftə</span>
+        <span class="az-week-range">@Format.Date(Week.WeekStart) – @Format.Date(Week.WeekEnd)</span>
+    </div>
+
+    <div class="az-week-main">
+        <span class="az-week-glyph" aria-hidden="true">
+            <i class="fa-solid @(Week.WeekType == WeekType.Lower ? "fa-arrow-down" : "fa-arrow-up")"></i>
+        </span>
+        <div>
+            <b class="az-week-type">@Labels.Week(Week.WeekType)</b>
+            <span class="az-week-num">@WeekLine</span>
+        </div>
+    </div>
+
+    @if (!Compact)
+    {
+        <div class="az-week-foot">
+            <span>@Week.SemesterTitle</span>
+            <span>Gələn həftə: <b>@Labels.Week(SemesterCalendar.Opposite(Week.WeekType))</b></span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WeekInfoDto Week { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+
+    private string WeekLine => Week.WeekNumber >= 1
+        ? $"Semestrin {Format.Ordinal(Week.WeekNumber)} həftəsi"
+        : $"Semestr {Format.Date(Week.SemesterStart)} tarixində başlayır";
+}

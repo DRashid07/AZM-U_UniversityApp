@@ -1,0 +1,64 @@
+@page "/confirm-email"
+@inject AuthApiClient AuthApi
+
+<PageTitle>E-poçt təsdiqi | AZMİU</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex, nofollow" />
+</HeadContent>
+
+<SiteHeader />
+
+<main class="az-auth">
+    <div class="az-auth-card">
+        <div class="az-auth-head">
+            <span class="az-auth-icon"><i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i></span>
+            <h1>E-poçt təsdiqi</h1>
+            <p>@(_succeeded ? "Hesabın aktivləşdi" : "Təsdiq tamamlanmadı")</p>
+        </div>
+
+        @if (_succeeded)
+        {
+            <div class="az-alert ok" role="status">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <span>E-poçt ünvanın təsdiqləndi. İndi hesabına daxil olub qrupunun cədvəlinə baxa bilərsən.</span>
+            </div>
+            <a class="az-btn az-btn-lg az-btn-block" href="/login">
+                <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Daxil ol
+            </a>
+        }
+        else
+        {
+            <div class="az-alert" role="alert">
+                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                <span>@_error</span>
+            </div>
+            <a class="az-btn az-btn-ghost az-btn-lg az-btn-block" href="/login">
+                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Girişə qayıt
+            </a>
+            <p class="az-auth-alt">Linkin vaxtı bitibsə, e-poçt və şifrənlə daxil olmağa çalış — yeni təsdiq linki avtomatik göndəriləcək.</p>
+        }
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery] public Guid? UserId { get; set; }
+    [SupplyParameterFromQuery] public string? Token { get; set; }
+
+    private bool _succeeded;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (UserId is null || string.IsNullOrWhiteSpace(Token))
+        {
+            _error = "Təsdiq linki etibarsızdır.";
+            return;
+        }
+
+        var (ok, error) = await AuthApi.ConfirmEmailAsync(UserId.Value, Token);
+        _succeeded = ok;
+        _error = error ?? "Təsdiq alınmadı.";
+    }
+}

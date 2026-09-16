@@ -1,0 +1,214 @@
+@page "/announcements/new"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@inject AnnouncementApiClient AnnouncementApi
+@inject AcademicApiClient AcademicApi
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>Elan yarat | AZMİU</PageTitle>
+
+<SiteHeader Section="announcements" />
+
+<main class="az-page">
+    <a class="az-back" href="/announcements"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Elanlara qayıt</a>
+
+    <header class="az-form-hero">
+        <h1>Yeni elan</h1>
+        <p>@(_model.Official ? "Rəsmi elan bütün tələbələrə «Universitet elanları» bölməsində göstəriləcək." : "Elanın dərhal «Tələbə elanları» bölməsində görünəcək.")</p>
+    </header>
+
+    <div class="az-create">
+        <EditForm EditContext="_editContext" OnValidSubmit="SubmitAsync" class="az-card az-create-form">
+            <DataAnnotationsValidator />
+
+            <div class="az-card-b az-form">
+                @if (_error is not null)
+                {
+                    <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+                }
+
+                @if (_isAdmin)
+                {
+                    <label class="az-check az-official">
+                        <InputCheckbox @bind-Value="_model.Official" @bind-Value:after="OnOfficialChanged" />
+                        <span>
+                            <b>Rəsmi universitet elanı</b>
+                            <small>Admin kimi universitet adından dərc et</small>
+                        </span>
+                    </label>
+                }
+
+                <div class="az-field">
+                    <span class="az-label">Kateqoriya</span>
+                    <div class="az-chips" role="radiogroup" aria-label="Kateqoriya">
+                        @foreach (var category in Categories)
+                        {
+                            var value = category;
+                            <button type="button" role="radio" class="az-chip @(_model.Category == value ? "is-on" : null)"
+                                    aria-checked="@(_model.Category == value ? "true" : "false")"
+                                    @onclick="() => _model.Category = value">
+                                <i class="@Labels.CategoryIcon(value)" aria-hidden="true"></i> @Labels.Category(value)
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <label class="az-field">
+                    <span class="az-label">Başlıq</span>
+                    <input class="az-input @FieldCss(nameof(CreateAnnouncementRequest.Title))" maxlength="150"
+                           placeholder="Qısa və aydın: məs. «II korpusda açar dəsti tapılıb»"
+                           @bind="_model.Title" @bind:event="oninput" @bind:after="() => Touch(nameof(CreateAnnouncementRequest.Title))" />
+                    <span class="az-field-foot">
+                        <ValidationMessage For="() => _model.Title" />
+                        <span class="az-counter">@(_model.Title?.Length ?? 0)/150</span>
+                    </span>
+                </label>
+
+                <label class="az-field">
+                    <span class="az-label">Mətn</span>
+                    <textarea class="az-textarea @FieldCss(nameof(CreateAnnouncementRequest.Body))" maxlength="4000" rows="8"
+                              placeholder="Nə, harada, nə vaxt? Lazımi bütün detalları yazın. Abzas üçün boş sətir buraxın."
+                              @bind="_model.Body" @bind:event="oninput" @bind:after="() => Touch(nameof(CreateAnnouncementRequest.Body))"></textarea>
+                    <span class="az-field-foot">
+                        <ValidationMessage For="() => _model.Body" />
+                        <span class="az-counter">@(_model.Body?.Length ?? 0)/4000</span>
+                    </span>
+                </label>
+
+                @if (_model.Official)
+                {
+                    <label class="az-field">
+                        <span class="az-label">Hədəf fakültə</span>
+                        <InputSelect class="az-select" @bind-Value="_model.FacultyId">
+                            <option value="">Bütün tələbələr</option>
+                            @foreach (var faculty in _faculties)
+                            {
+                                <option value="@faculty.Id">@faculty.Name</option>
+                            }
+                        </InputSelect>
+                    </label>
+                }
+                else
+                {
+                    <label class="az-field">
+                        <span class="az-label">Əlaqə <small class="az-hint">(istəyə bağlı)</small></span>
+                        <input class="az-input" maxlength="120" placeholder="Məs. «Fasilədə III korpus, 214» və ya «Portal üzərindən yazın»"
+                               @bind="_model.ContactInfo" @bind:event="oninput" />
+                        <ValidationMessage For="() => _model.ContactInfo" />
+                        <span class="az-hint">Telefon nömrəsi yazsanız, elanı görən hər kəs onu görəcək.</span>
+                    </label>
+                }
+
+                <div class="az-create-actions">
+                    <a class="az-btn az-btn-ghost" href="/announcements">Ləğv et</a>
+                    <button type="submit" class="az-btn" disabled="@_saving">
+                        @if (_saving)
+                        {
+                            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> <span>Dərc olunur…</span>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <span>Dərc et</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </EditForm>
+
+        <aside class="az-create-side">
+            <section class="az-card">
+                <div class="az-card-h"><h2><i class="fa-regular fa-eye" aria-hidden="true"></i> Önizləmə</h2></div>
+                <div class="az-card-b az-preview" inert>
+                    <AnnouncementCard Item="Preview" />
+                </div>
+            </section>
+
+            <section class="az-card az-rules">
+                <div class="az-card-h"><h2><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Qaydalar</h2></div>
+                <ul class="az-card-b">
+                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Elan universitet həyatı ilə bağlı olmalıdır.</li>
+                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Başqasının şəxsi məlumatını paylaşmayın.</li>
+                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Reklam, spam və təhqir silinir.</li>
+                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Gündə ən çox 5 elan yerləşdirmək olar.</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    private readonly CreateAnnouncementRequest _model = new() { Category = AnnouncementCategory.LostFound };
+    private EditContext _editContext = default!;
+    private List<FacultyDto> _faculties = new();
+    private bool _isAdmin;
+    private bool _saving;
+    private string? _error;
+    private string _authorName = string.Empty;
+    private string? _authorGroup;
+
+    private AnnouncementCategory[] Categories => _model.Official ? Labels.UniversityCategories : Labels.StudentCategories;
+
+    private AnnouncementDto Preview => new()
+    {
+        Title = string.IsNullOrWhiteSpace(_model.Title) ? "Elanın başlığı burada görünəcək" : _model.Title,
+        Body = string.IsNullOrWhiteSpace(_model.Body) ? "Mətnin ilk sətirləri kartda qısa şəkildə göstərilir." : _model.Body,
+        Category = _model.Category,
+        Source = _model.Official ? AnnouncementSource.University : AnnouncementSource.Student,
+        FacultyName = _model.Official ? _faculties.FirstOrDefault(f => f.Id == _model.FacultyId)?.Name : null,
+        AuthorName = _authorName,
+        AuthorGroup = _model.Official ? null : _authorGroup,
+        CreatedAt = DateTime.UtcNow
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _editContext = new EditContext(_model);
+
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _isAdmin = state.User.IsInRole("Admin");
+        _authorName = state.User.Identity?.Name ?? "Siz";
+        _authorGroup = state.User.FindFirst(BffClaims.GroupCode)?.Value;
+
+        if (_isAdmin)
+        {
+            _model.Official = true;
+            _model.Category = AnnouncementCategory.General;
+            _faculties = await AcademicApi.GetFacultiesAsync();
+        }
+    }
+
+    private void OnOfficialChanged()
+    {
+        if (!Categories.Contains(_model.Category))
+            _model.Category = Categories[0];
+        if (!_model.Official)
+            _model.FacultyId = null;
+    }
+
+    private void Touch(string field) => _editContext.NotifyFieldChanged(new FieldIdentifier(_model, field));
+
+    private string? FieldCss(string field) =>
+        _editContext.GetValidationMessages(new FieldIdentifier(_model, field)).Any() ? "invalid" : null;
+
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+
+        var result = await AnnouncementApi.CreateAsync(_model);
+        if (result.Succeeded && result.Value is not null)
+        {
+            Nav.NavigateTo($"/announcements/{result.Value.Id}?created=1");
+            return;
+        }
+
+        _error = result.Error;
+        _saving = false;
+    }
+}

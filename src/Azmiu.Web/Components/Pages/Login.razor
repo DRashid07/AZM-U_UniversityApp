@@ -1,0 +1,85 @@
+@page "/login"
+@using Azmiu.Web.Endpoints
+@inject IWebHostEnvironment Env
+
+<PageTitle>Daxil ol | AZMİU</PageTitle>
+
+<SiteHeader />
+
+<main class="az-auth">
+    <div class="az-auth-card">
+        <div class="az-auth-head">
+            <span class="az-auth-icon"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i></span>
+            <h1>Xoş gəldin!</h1>
+            <p>Cədvəlinə və elanlara davam etmək üçün hesabına daxil ol</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@Error</span></div>
+        }
+        else if (NoticeText is not null)
+        {
+            <div class="az-alert ok" role="status"><i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i><span>@NoticeText</span></div>
+        }
+
+        <form method="post" action="/account/login" class="az-form">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+
+            <label class="az-field">
+                <span class="az-label">E-poçt</span>
+                <span class="az-input-wrap">
+                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                    <input class="az-input" type="email" name="email" value="@Email" autocomplete="email" placeholder="ad@azmiu.edu.az" required />
+                </span>
+            </label>
+
+            <div class="az-field">
+                <div class="az-label-row">
+                    <label class="az-label" for="loginPassword">Şifrə</label>
+                    <a class="az-label-link" href="@ForgotHref" data-forgot-link>Şifrəni unutdum?</a>
+                </div>
+                <span class="az-input-wrap">
+                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                    <input id="loginPassword" class="az-input has-toggle" type="password" name="password" autocomplete="current-password" placeholder="Şifrən" required />
+                    <button type="button" class="az-pw-toggle" data-pw-toggle aria-label="Şifrəni göstər" aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                </span>
+            </div>
+
+            <button type="submit" class="az-btn az-btn-lg az-btn-block">
+                <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Daxil ol
+            </button>
+        </form>
+
+        <p class="az-auth-alt">Hesabın yoxdur? <a href="/register">Qeydiyyatdan keç</a></p>
+
+        @if (Env.IsDevelopment())
+        {
+            <div class="az-alert info az-auth-demo">
+                <i class="fa-solid fa-flask" aria-hidden="true"></i>
+                <span>
+                    <b>Demo hesablar (yalnız inkişaf mühiti):</b><br />
+                    Tələbə — telebe@azmiu.edu.az / Telebe12345<br />
+                    Admin — admin@azmiu.edu.az / Admin12345<br />
+                    SMTP qoşulmayıbsa, təsdiq məktubu API konsoluna yazılır.
+                </span>
+            </div>
+        }
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Notice { get; set; }
+
+    private string? NoticeText => AccountEndpoints.NoticeText(Notice);
+
+    private string ForgotHref => string.IsNullOrWhiteSpace(Email)
+        ? "/forgot-password"
+        : "/forgot-password?email=" + Uri.EscapeDataString(Email);
+    [SupplyParameterFromQuery] public string? Email { get; set; }
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+}

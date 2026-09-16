@@ -1,0 +1,280 @@
+@page "/schedule"
+@rendermode InteractiveServer
+@inject AcademicApiClient AcademicApi
+@inject ScheduleApiClient ScheduleApi
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime JS
+
+<PageTitle>@(_schedule is null ? "Dərs cədvəli" : $"{_schedule.Group.Code} — dərs cədvəli") | AZMİU</PageTitle>
+
+<SiteHeader Section="schedule" />
+
+<main class="az-page">
+    @if (Welcome == 1)
+    {
+        <div class="az-alert ok az-mb" role="status">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span>Qeydiyyat tamamlandı! Aşağıda qrupunun cədvəli açıqdır — üst və alt həftəni yuxarıdakı seçimlə dəyişə bilərsən.</span>
+        </div>
+    }
+
+    <header class="az-sched-hero">
+        <div class="az-sched-title">
+            <span class="az-eyebrow"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Dərs cədvəli</span>
+            <h1>@(_schedule?.Group.Code ?? "Cədvəl")</h1>
+            @if (_schedule is not null)
+            {
+                <p>@_schedule.Group.FacultyName · @Format.Ordinal(_schedule.Group.Course) kurs</p>
+                <div class="az-sched-stats">
+                    <div><b>@VisibleLessons.Count()</b><span>para @WeekScopeLabel</span></div>
+                    <div><b>@VisibleLessons.Select(l => l.DayOfWeek).Distinct().Count()</b><span>dərs günü</span></div>
+                    <div><b>@(VisibleLessons.Count() * 2)</b><span>akademik saat</span></div>
+                </div>
+            }
+        </div>
+        @if (_week is not null)
+        {
+            <WeekCard Week="_week" />
+        }
+    </header>
+
+    <div class="az-sched-tools az-card">
+        <label class="az-field">
+            <span class="az-label">Fakültə</span>
+            <select class="az-select" @onchange="OnFacultyChangedAsync" aria-label="Fakültə">
+                @foreach (var faculty in _faculties)
+                {
+                    <option value="@faculty.Id" selected="@(faculty.Id == CurrentFacultyId)">@faculty.Name</option>
+                }
+            </select>
+        </label>
+
+        <label class="az-field">
+            <span class="az-label">Qrup</span>
+            <select class="az-select" @onchange="OnGroupChangedAsync" aria-label="Qrup">
+                @foreach (var group in CurrentFaculty?.Groups ?? new List<GroupDto>())
+                {
+                    <option value="@group.Id" selected="@(group.Id == _groupId)">@group.Code — @Format.Ordinal(group.Course) kurs</option>
+                }
+            </select>
+        </label>
+
+        <div class="az-field">
+            <span class="az-label">Həftə</span>
+            <div class="az-tabs az-week-tabs" role="group" aria-label="Həftə seçimi">
+                @foreach (var option in WeekOptions)
+                {
+                    var value = option;
+                    <button type="button" class="az-tab @(_selected == value ? "is-on" : null)"
+                            aria-pressed="@(_selected == value ? "true" : "false")"
+                            @onclick="() => SelectWeekAsync(value)">
+                        @(value == WeekType.Both ? "Hamısı" : Labels.Week(value))
+                        @if (_week is not null && value == _week.WeekType)
+                        {
+                            <em>bu həftə</em>
+                        }
+                    </button>
+                }
+            </div>
+        </div>
+
+        @if (_myGroupId is int myGroup && myGroup != _groupId)
+        {
+            <button type="button" class="az-btn az-btn-ghost az-sched-mine" @onclick="() => SelectGroupAsync(myGroup)">
+                <i class="fa-solid fa-user-graduate" aria-hidden="true"></i> Mənim qrupum
+            </button>
+        }
+    </div>
+
+    @if (_loading && _schedule is null)
+    {
+        <div class="az-days" aria-busy="true">
+            @for (var i = 0; i < 6; i++)
+            {
+                <div class="az-skel az-skel-day" aria-hidden="true"></div>
+            }
+        </div>
+    }
+    else if (_schedule is null)
+    {
+        <BrandedState Icon="fa-solid fa-calendar-xmark" Variant="warning"
+                      Title="Cədvəl yüklənmədi"
+                      Description="@(_faculties.Count == 0 ? "Serverə qoşulmaq alınmadı. Bir az sonra yenidən yoxlayın." : "Seçilmiş qrup tapılmadı.")" />
+    }
+    else if (!_schedule.Lessons.Any())
+    {
+        <BrandedState Icon="fa-regular fa-calendar" Variant="neutral"
+                      Title="Bu qrup üçün cədvəl hələ daxil edilməyib"
+                      Description="Cədvəl dekanlıq tərəfindən əlavə olunduqdan sonra burada görünəcək." />
+    }
+    else
+    {
+        <div class="az-days @(_loading ? "is-loading" : null)">
+            @foreach (var day in Days)
+            {
+                var lessons = LessonsFor(day).ToList();
+                var date = DateFor(day);
+                var isToday = date is not null && date == _week?.Date;
+                <section class="az-day @(isToday ? "is-today" : null) @(lessons.Count == 0 ? "is-empty" : null)" aria-label="@SemesterCalendar.DayName(day)">
+                    <header class="az-day-h">
+                        <div>
+                            <b>@SemesterCalendar.DayName(day)</b>
+                            @if (date is { } d)
+                            {
+                                <span>@Format.Date(d)</span>
+                            }
+                        </div>
+                        @if (isToday)
+                        {
+                            <span class="az-pill ok">Bu gün</span>
+                        }
+                        else
+                        {
+                            <em>@lessons.Count para</em>
+                        }
+                    </header>
+                    <div class="az-day-b">
+                        @if (lessons.Count == 0)
+                        {
+                            <p class="az-day-empty"><i class="fa-solid fa-mug-hot" aria-hidden="true"></i> Dərs yoxdur</p>
+                        }
+                        @foreach (var lesson in lessons)
+                        {
+                            <LessonItem Lesson="lesson" IsNow="isToday && IsNow(lesson)" />
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        <div class="az-legend">
+            <span><i class="az-legend-dot type-lecture"></i> Mühazirə</span>
+            <span><i class="az-legend-dot type-seminar"></i> Məşğələ</span>
+            <span><i class="az-legend-dot type-laboratory"></i> Laboratoriya</span>
+            <span class="az-pill upper"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> yalnız üst həftə</span>
+            <span class="az-pill lower"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> yalnız alt həftə</span>
+        </div>
+    }
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery(Name = "group")] public int? GroupQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "week")] public string? WeekQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "welcome")] public int? Welcome { get; set; }
+
+    private static readonly WeekType[] WeekOptions = { WeekType.Upper, WeekType.Lower, WeekType.Both };
+
+    private List<FacultyDto> _faculties = new();
+    private WeekInfoDto? _week;
+    private GroupScheduleDto? _schedule;
+    private int? _groupId;
+    private int? _myGroupId;
+    private WeekType _selected = WeekType.Upper;
+    private bool _loading = true;
+
+    private FacultyDto? CurrentFaculty => _faculties.FirstOrDefault(f => f.Groups.Any(g => g.Id == _groupId)) ?? _faculties.FirstOrDefault();
+    private int? CurrentFacultyId => CurrentFaculty?.Id;
+
+    private IEnumerable<LessonDto> VisibleLessons =>
+        _schedule?.Lessons.Where(l => SemesterCalendar.OccursIn(l.WeekType, _selected)) ?? Enumerable.Empty<LessonDto>();
+
+    private string WeekScopeLabel => _selected switch
+    {
+        WeekType.Upper => "üst həftədə",
+        WeekType.Lower => "alt həftədə",
+        _ => "cəmi"
+    };
+
+    private IEnumerable<int> Days =>
+        Enumerable.Range(1, 5).Concat(_schedule?.Lessons.Any(l => l.DayOfWeek == 6) == true ? new[] { 6 } : Array.Empty<int>());
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _myGroupId = int.TryParse(state.User.FindFirst(BffClaims.GroupId)?.Value, out var mine) ? mine : null;
+
+        var facultiesTask = AcademicApi.GetFacultiesAsync();
+        _week = await ScheduleApi.GetWeekAsync();
+        _faculties = await facultiesTask;
+
+        var allGroups = _faculties.SelectMany(f => f.Groups).ToList();
+        _groupId = GroupQuery is int requested && allGroups.Any(g => g.Id == requested)
+            ? requested
+            : _myGroupId is int my && allGroups.Any(g => g.Id == my) ? my : allGroups.FirstOrDefault()?.Id;
+
+        _selected = WeekQuery?.ToLowerInvariant() switch
+        {
+            "ust" => WeekType.Upper,
+            "alt" => WeekType.Lower,
+            "hamisi" => WeekType.Both,
+            _ => _week?.WeekType ?? WeekType.Upper
+        };
+
+        await LoadScheduleAsync();
+    }
+
+    private async Task LoadScheduleAsync()
+    {
+        _loading = true;
+        _schedule = _groupId is int id ? await ScheduleApi.GetGroupScheduleAsync(id) : null;
+        if (_schedule is not null)
+            _week = _schedule.Week;
+        _loading = false;
+    }
+
+    private async Task OnFacultyChangedAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var facultyId))
+            return;
+
+        var first = _faculties.FirstOrDefault(f => f.Id == facultyId)?.Groups.FirstOrDefault();
+        if (first is not null)
+            await SelectGroupAsync(first.Id);
+    }
+
+    private async Task OnGroupChangedAsync(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var groupId))
+            await SelectGroupAsync(groupId);
+    }
+
+    private async Task SelectGroupAsync(int groupId)
+    {
+        _groupId = groupId;
+        await LoadScheduleAsync();
+        await SyncUrlAsync();
+    }
+
+    private async Task SelectWeekAsync(WeekType week)
+    {
+        _selected = week;
+        await SyncUrlAsync();
+    }
+
+    private async Task SyncUrlAsync()
+    {
+        var weekKey = _selected switch { WeekType.Upper => "ust", WeekType.Lower => "alt", _ => "hamisi" };
+        await JS.InvokeVoidAsync("azmiu.replaceUrl", $"/schedule?group={_groupId}&week={weekKey}");
+    }
+
+    private IEnumerable<LessonDto> LessonsFor(int day) =>
+        VisibleLessons.Where(l => l.DayOfWeek == day).OrderBy(l => l.StartTime).ThenBy(l => l.WeekType);
+
+    /// <summary>Seçilmiş həftə bu həftədirsə bu həftənin, qarşı həftədirsə gələn həftənin tarixləri.</summary>
+    private DateOnly? DateFor(int day)
+    {
+        if (_week is null || _selected == WeekType.Both)
+            return null;
+
+        var start = _selected == _week.WeekType ? _week.WeekStart : _week.WeekStart.AddDays(7);
+        return start.AddDays(day - 1);
+    }
+
+    private static bool IsNow(LessonDto lesson)
+    {
+        var now = TimeOnly.FromDateTime(AzClock.Now);
+        return now >= lesson.StartTime && now < lesson.EndTime;
+    }
+}

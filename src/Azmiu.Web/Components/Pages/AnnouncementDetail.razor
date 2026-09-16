@@ -1,0 +1,213 @@
+@page "/announcements/{Id:int}"
+@rendermode InteractiveServer
+@inject AnnouncementApiClient AnnouncementApi
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(_item?.Title ?? "Elan") | AZMİU</PageTitle>
+
+<SiteHeader Section="announcements" />
+
+<main class="az-page">
+    <a class="az-back" href="@BackHref"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Elanlara qayıt</a>
+
+    @if (_loading)
+    {
+        <div class="az-skel az-skel-article" aria-hidden="true"></div>
+    }
+    else if (_item is null)
+    {
+        <BrandedState Code="404" Icon="fa-regular fa-folder-open" Title="Elan tapılmadı"
+                      Description="Elan silinib və ya ünvan səhvdir.">
+            <Actions>
+                <a class="az-btn" href="/announcements">Bütün elanlar</a>
+            </Actions>
+        </BrandedState>
+    }
+    else
+    {
+        @if (Created == 1)
+        {
+            <div class="az-alert ok az-mb" role="status">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <span>Elanın dərc olundu və artıq hamı üçün görünür.</span>
+            </div>
+        }
+        @if (_error is not null)
+        {
+            <div class="az-alert az-mb" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+        }
+
+        <div class="az-detail">
+            <article class="az-card az-article">
+                <div class="az-article-band tone-@Labels.CategoryTone(_item.Category)">
+                    <span class="az-article-icon" aria-hidden="true"><i class="@Labels.CategoryIcon(_item.Category)"></i></span>
+                </div>
+
+                <div class="az-article-body">
+                    <div class="az-ann-tags">
+                        @if (_item.IsPinned)
+                        {
+                            <span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span>
+                        }
+                        <span class="az-pill @(_item.Source == AnnouncementSource.University ? "ok" : null)">
+                            <i class="fa-solid @(_item.Source == AnnouncementSource.University ? "fa-building-columns" : "fa-user-group")" aria-hidden="true"></i>
+                            @(_item.Source == AnnouncementSource.University ? "Rəsmi universitet elanı" : "Tələbə elanı")
+                        </span>
+                        <span class="az-pill tone-@Labels.CategoryTone(_item.Category)">@Labels.Category(_item.Category)</span>
+                        @if (!string.IsNullOrWhiteSpace(_item.FacultyName))
+                        {
+                            <span class="az-pill">@_item.FacultyName</span>
+                        }
+                    </div>
+
+                    <h1>@_item.Title</h1>
+
+                    <div class="az-article-author">
+                        <span class="az-av" aria-hidden="true">@Format.Initials(_item.AuthorName)</span>
+                        <div>
+                            <b>@_item.AuthorName</b>
+                            <span>
+                                @if (!string.IsNullOrWhiteSpace(_item.AuthorGroup))
+                                {
+                                    @(_item.AuthorGroup + " · ")
+                                }
+                                <time datetime="@_item.CreatedAt.ToString("O")">@Format.DateTime(_item.CreatedAt)</time>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="az-article-text">
+                        @foreach (var paragraph in Paragraphs(_item.Body))
+                        {
+                            <p>
+                                @for (var i = 0; i < paragraph.Length; i++)
+                                {
+                                    @paragraph[i]
+                                    @if (i < paragraph.Length - 1)
+                                    {
+                                        <br />
+                                    }
+                                }
+                            </p>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(_item.ContactInfo))
+                    {
+                        <div class="az-article-contact">
+                            <i class="fa-solid fa-address-card" aria-hidden="true"></i>
+                            <div>
+                                <span>Əlaqə</span>
+                                <b>@_item.ContactInfo</b>
+                            </div>
+                        </div>
+                    }
+
+                    @if (_item.CanDelete || _isAdmin)
+                    {
+                        <div class="az-article-actions">
+                            @if (_isAdmin)
+                            {
+                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="TogglePinAsync">
+                                    <i class="fa-solid fa-thumbtack" aria-hidden="true"></i> @(_item.IsPinned ? "Sancağı götür" : "Sancaqla")
+                                </button>
+                            }
+                            @if (_item.CanDelete)
+                            {
+                                <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@_busy" @onclick="DeleteAsync">
+                                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Elanı sil
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            </article>
+
+            <aside class="az-detail-side">
+                <section class="az-card">
+                    <div class="az-card-h">
+                        <h2><i class="fa-regular fa-newspaper" aria-hidden="true"></i> Digər elanlar</h2>
+                    </div>
+                    <div class="az-card-b az-feed">
+                        @if (_related.Count == 0)
+                        {
+                            <p class="az-hint">Başqa elan yoxdur.</p>
+                        }
+                        @foreach (var related in _related)
+                        {
+                            <AnnouncementCard Item="related" Compact="true" />
+                        }
+                    </div>
+                </section>
+            </aside>
+        </div>
+    }
+</main>
+
+<SiteFooter />
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery(Name = "created")] public int? Created { get; set; }
+
+    private AnnouncementDto? _item;
+    private List<AnnouncementDto> _related = new();
+    private bool _loading = true;
+    private bool _busy;
+    private bool _isAdmin;
+    private string? _error;
+
+    private string BackHref => _item?.Source == AnnouncementSource.Student ? "/announcements?tab=student" : "/announcements";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _isAdmin = state.User.IsInRole("Admin");
+
+        _loading = true;
+        _item = await AnnouncementApi.GetAsync(Id);
+        if (_item is not null)
+        {
+            var related = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = _item.Source, PageSize = 5 });
+            _related = related?.Items.Where(a => a.Id != _item.Id).Take(4).ToList() ?? new();
+        }
+        _loading = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_item is null || !await JS.InvokeAsync<bool>("azmiu.confirm", "Bu elanı silmək istədiyinizə əminsiniz? Bu əməliyyat geri qaytarılmır."))
+            return;
+
+        _busy = true;
+        var result = await AnnouncementApi.DeleteAsync(_item.Id);
+        _busy = false;
+
+        if (result.Succeeded)
+            Nav.NavigateTo(_isAdmin ? "/announcements" : "/announcements?tab=mine");
+        else
+            _error = result.Error;
+    }
+
+    private async Task TogglePinAsync()
+    {
+        if (_item is null)
+            return;
+
+        _busy = true;
+        var result = await AnnouncementApi.TogglePinAsync(_item.Id);
+        _busy = false;
+
+        if (result.Succeeded)
+            _item.IsPinned = result.Value;
+        else
+            _error = result.Error;
+    }
+
+    private static IEnumerable<string[]> Paragraphs(string body) =>
+        body.Replace("\r\n", "\n")
+            .Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p.Split('\n'));
+}

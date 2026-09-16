@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Azmiu.Api/Azmiu.Api.csproj" />
+    <Project Path="src/Azmiu.Shared/Azmiu.Shared.csproj" />
+    <Project Path="src/Azmiu.Web/Azmiu.Web.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,29 @@
+## .NET / Visual Studio
+bin/
+obj/
+out/
+*.user
+*.suo
+.vs/
+
+## Rider / VS Code
+.idea/
+.vscode/
+
+## ASP.NET secrets / local config
+appsettings.*.local.json
+appsettings.local.json
+secrets.json
+.env
+
+## Lokal SQLite bazası (inkişaf)
+*.db
+*.db-shm
+*.db-wal
+
+## OS files
+.DS_Store
+Thumbs.db
+
+## Claude Code şəxsi ayarları
+.claude/settings.local.json

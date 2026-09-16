@@ -1,0 +1,31 @@
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.StatusPages)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <SiteHeader />
+                    <main class="az-page">
+                        <BrandedState Code="403" Icon="fa-solid fa-lock" Variant="warning"
+                                      Title="Bu bölməyə giriş icazəniz yoxdur"
+                                      Description="Səhifə yalnız universitet əməkdaşları üçün nəzərdə tutulub.">
+                            <Actions>
+                                <a class="az-btn" href="/">Ana səhifə</a>
+                            </Actions>
+                        </BrandedState>
+                    </main>
+                }
+                else
+                {
+                    <RedirectToLogin />
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <main class="az-page">
+                    <BrandedState Icon="fa-solid fa-shield-halved" Variant="neutral" Compact="true"
+                                  Title="Giriş yoxlanılır" Description="Hesab məlumatlarınız təsdiqlənir." />
+                </main>
+            </Authorizing>
+        </AuthorizeRouteView>
+    </Found>
+</Router>

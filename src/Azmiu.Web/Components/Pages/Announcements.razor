@@ -1,0 +1,262 @@
+@page "/announcements"
+@rendermode InteractiveServer
+@inject AnnouncementApiClient AnnouncementApi
+@inject AuthenticationStateProvider AuthState
+@inject IJSRuntime JS
+
+<PageTitle>Elanlar | AZMİU</PageTitle>
+
+<SiteHeader Section="announcements" />
+
+<main class="az-page">
+    <header class="az-list-hero">
+        <div>
+            <span class="az-eyebrow"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar lövhəsi</span>
+            <h1>Elanlar</h1>
+            <p>Universitetin rəsmi elanlarını izlə, tələbələrin elanlarına bax və öz elanını paylaş.</p>
+        </div>
+        <div class="az-list-hero-side">
+            @if (_overview is not null)
+            {
+                <div class="az-stats">
+                    <div><b>@_overview.University</b><span>rəsmi elan</span></div>
+                    <div><b>@_overview.Student</b><span>tələbə elanı</span></div>
+                    @if (_isAuthenticated)
+                    {
+                        <div><b>@_overview.Mine</b><span>mənim</span></div>
+                    }
+                </div>
+            }
+            <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+        </div>
+    </header>
+
+    <div class="az-list-tools">
+        <div class="az-list-tools-row">
+            <div class="az-tabs" role="tablist" aria-label="Elan növü">
+                <button type="button" role="tab" class="az-tab @(_tab == Tab.University ? "is-on" : null)" aria-selected="@(_tab == Tab.University ? "true" : "false")" @onclick="() => SetTabAsync(Tab.University)">
+                    <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet
+                    @if (_overview is not null) { <em>@_overview.University</em> }
+                </button>
+                <button type="button" role="tab" class="az-tab @(_tab == Tab.Student ? "is-on" : null)" aria-selected="@(_tab == Tab.Student ? "true" : "false")" @onclick="() => SetTabAsync(Tab.Student)">
+                    <i class="fa-solid fa-user-group" aria-hidden="true"></i> Tələbələr
+                    @if (_overview is not null) { <em>@_overview.Student</em> }
+                </button>
+                <button type="button" role="tab" class="az-tab @(_tab == Tab.Mine ? "is-on" : null)" aria-selected="@(_tab == Tab.Mine ? "true" : "false")" @onclick="() => SetTabAsync(Tab.Mine)">
+                    <i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Mənim elanlarım
+                    @if (_overview is not null && _isAuthenticated) { <em>@_overview.Mine</em> }
+                </button>
+            </div>
+
+            <form class="az-search" role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" placeholder="Başlıq və ya mətndə axtar…" aria-label="Elanlarda axtar"
+                       @bind="_searchDraft" @bind:event="oninput" />
+                <button type="submit" class="az-btn az-btn-sm">Axtar</button>
+            </form>
+        </div>
+
+        @if (_tab != Tab.Mine)
+        {
+            <div class="az-chips" role="group" aria-label="Kateqoriya">
+                <button type="button" class="az-chip @(_category is null ? "is-on" : null)" aria-pressed="@(_category is null ? "true" : "false")" @onclick="() => SetCategoryAsync(null)">
+                    Hamısı
+                </button>
+                @foreach (var category in _tab == Tab.University ? Labels.UniversityCategories : Labels.StudentCategories)
+                {
+                    var value = category;
+                    <button type="button" class="az-chip @(_category == value ? "is-on" : null)" aria-pressed="@(_category == value ? "true" : "false")" @onclick="() => SetCategoryAsync(value)">
+                        <i class="@Labels.CategoryIcon(value)" aria-hidden="true"></i> @Labels.Category(value)
+                    </button>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_search))
+        {
+            <div class="az-list-filter">
+                <span><b>@(_result?.TotalCount ?? 0)</b> nəticə: “@_search”</span>
+                <button type="button" class="az-link" @onclick="ClearSearchAsync">Axtarışı sil</button>
+            </div>
+        }
+    </div>
+
+    @if (_tab == Tab.Mine && !_isAuthenticated)
+    {
+        <BrandedState Icon="fa-solid fa-right-to-bracket" Title="Elanlarını görmək üçün daxil ol"
+                      Description="Yerləşdirdiyin elanlar burada toplanır — istədiyin vaxt silə bilərsən.">
+            <Actions>
+                <a class="az-btn" href="/login?returnUrl=%2Fannouncements%3Ftab%3Dmine">Daxil ol</a>
+                <a class="az-btn az-btn-ghost" href="/register">Qeydiyyat</a>
+            </Actions>
+        </BrandedState>
+    }
+    else if (_loading && _result is null)
+    {
+        <div class="az-feed" aria-busy="true">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="az-skel az-skel-ann" aria-hidden="true"></div>
+            }
+        </div>
+    }
+    else if (_result is null)
+    {
+        <BrandedState Icon="fa-solid fa-triangle-exclamation" Variant="warning" Title="Elanlar yüklənmədi"
+                      Description="Serverə qoşulmaq alınmadı. Bir az sonra yenidən yoxlayın." />
+    }
+    else if (_result.Items.Count == 0)
+    {
+        <BrandedState Icon="fa-regular fa-folder-open" Variant="neutral"
+                      Title="@(_tab == Tab.Mine ? "Hələ elan yerləşdirməmisən" : "Uyğun elan tapılmadı")"
+                      Description="@(_tab == Tab.Mine ? "İlk elanını yarat — itirilmiş əşya, kitab, dərnək və s." : "Başqa kateqoriya seçin və ya axtarışı dəyişin.")">
+            <Actions>
+                @if (_tab != Tab.University)
+                {
+                    <a class="az-btn" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+                }
+            </Actions>
+        </BrandedState>
+    }
+    else
+    {
+        <div class="az-feed @(_loading ? "is-loading" : null)">
+            @foreach (var item in _result.Items)
+            {
+                <AnnouncementCard Item="item" />
+            }
+        </div>
+
+        @if (_result.TotalPages > 1)
+        {
+            <nav class="az-pager" aria-label="Səhifələr">
+                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_result.HasPrevious)" @onclick="() => SetPageAsync(_page - 1)">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Əvvəlki
+                </button>
+                <span>Səhifə <b>@_result.Page</b> / @_result.TotalPages</span>
+                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_result.HasNext)" @onclick="() => SetPageAsync(_page + 1)">
+                    Növbəti <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
+        }
+    }
+</main>
+
+<SiteFooter />
+
+@code {
+    private enum Tab { University, Student, Mine }
+
+    private const int PageSize = 10;
+
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "category")] public int? CategoryQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? SearchQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public int? PageQuery { get; set; }
+
+    private Tab _tab = Tab.University;
+    private AnnouncementCategory? _category;
+    private string? _search;
+    private string? _searchDraft;
+    private int _page = 1;
+    private bool _isAuthenticated;
+    private bool _loading = true;
+    private PagedResult<AnnouncementDto>? _result;
+    private AnnouncementOverviewDto? _overview;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+
+        _tab = TabQuery?.ToLowerInvariant() switch
+        {
+            "student" => Tab.Student,
+            "mine" => Tab.Mine,
+            _ => Tab.University
+        };
+        _category = CategoryQuery is int c && Enum.IsDefined(typeof(AnnouncementCategory), c) ? (AnnouncementCategory)c : null;
+        _search = string.IsNullOrWhiteSpace(SearchQuery) ? null : SearchQuery.Trim();
+        _searchDraft = _search;
+        _page = Math.Max(1, PageQuery ?? 1);
+
+        var overviewTask = AnnouncementApi.GetOverviewAsync();
+        await LoadAsync();
+        _overview = await overviewTask;
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_tab == Tab.Mine && !_isAuthenticated)
+        {
+            _loading = false;
+            return;
+        }
+
+        _loading = true;
+        _result = await AnnouncementApi.ListAsync(new AnnouncementListRequest
+        {
+            Source = _tab switch
+            {
+                Tab.University => AnnouncementSource.University,
+                Tab.Student => AnnouncementSource.Student,
+                _ => null
+            },
+            Category = _tab == Tab.Mine ? null : _category,
+            Mine = _tab == Tab.Mine,
+            Search = _search,
+            Page = _page,
+            PageSize = PageSize
+        });
+        _loading = false;
+    }
+
+    private async Task SetTabAsync(Tab tab)
+    {
+        if (_tab == tab)
+            return;
+
+        _tab = tab;
+        _category = null;
+        _page = 1;
+        await ReloadAsync();
+    }
+
+    private async Task SetCategoryAsync(AnnouncementCategory? category)
+    {
+        _category = category;
+        _page = 1;
+        await ReloadAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        _search = string.IsNullOrWhiteSpace(_searchDraft) ? null : _searchDraft.Trim();
+        _page = 1;
+        await ReloadAsync();
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _searchDraft = null;
+        await SearchAsync();
+    }
+
+    private async Task SetPageAsync(int page)
+    {
+        _page = Math.Max(1, page);
+        await ReloadAsync();
+        await JS.InvokeVoidAsync("scrollTo", 0, 0);
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+
+        var query = new List<string> { "tab=" + _tab.ToString().ToLowerInvariant() };
+        if (_category is { } category) query.Add($"category={(int)category}");
+        if (_search is not null) query.Add("q=" + Uri.EscapeDataString(_search));
+        if (_page > 1) query.Add($"page={_page}");
+        await JS.InvokeVoidAsync("azmiu.replaceUrl", "/announcements?" + string.Join("&", query));
+    }
+}

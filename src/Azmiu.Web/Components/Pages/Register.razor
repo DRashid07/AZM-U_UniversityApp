@@ -1,0 +1,128 @@
+@page "/register"
+@inject AcademicApiClient AcademicApi
+@inject Azmiu.Web.Security.FormTimestamp FormTimestamp
+
+<PageTitle>Qeydiyyat | AZMİU</PageTitle>
+
+<SiteHeader />
+
+<main class="az-auth">
+    <div class="az-auth-card is-wide">
+        <div class="az-auth-head">
+            <span class="az-auth-icon"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span>
+            <h1>Tələbə hesabı yarat</h1>
+            <p>Qrupunu seç — cədvəlin avtomatik açılacaq</p>
+        </div>
+
+        @* Server xətası burada göstərilir; eyni blok brauzerdəki yoxlamaların mesajı üçün də istifadə olunur. *@
+        <div class="az-alert" role="alert" data-form-error hidden="@string.IsNullOrEmpty(Error)">
+            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@Error</span>
+        </div>
+
+        <form method="post" action="/account/register" class="az-form" data-auth-form="register">
+            <AntiforgeryToken />
+            <input type="hidden" name="form_loaded_at" value="@FormTimestamp.Issue()" />
+
+            @* Honeypot: insanlar görmür, botlar doldurur. *@
+            <div class="az-hp" aria-hidden="true">
+                <label>Vebsayt <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+
+            <label class="az-field">
+                <span class="az-label">Ad və soyad</span>
+                <span class="az-input-wrap">
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                    <input class="az-input" name="fullName" value="@FullName" autocomplete="name" placeholder="Məs. Aysel Məmmədova" minlength="3" maxlength="100" required />
+                </span>
+            </label>
+
+            <label class="az-field">
+                <span class="az-label">E-poçt</span>
+                <span class="az-input-wrap">
+                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                    <input class="az-input" type="email" name="email" value="@Email" autocomplete="email" placeholder="ad@azmiu.edu.az" maxlength="254" required />
+                </span>
+            </label>
+
+            <label class="az-field">
+                <span class="az-label">Telefon</span>
+                <span class="az-input-wrap">
+                    <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                    <input class="az-input" type="tel" name="phone" value="@Phone" autocomplete="tel" inputmode="tel" placeholder="+994 50 123 45 67" maxlength="20" aria-describedby="regPhoneHint" required />
+                </span>
+                <span class="az-hint" id="regPhoneHint">+994 və ya 0 ilə başlayan Azərbaycan nömrəsi (50, 51, 55, 60, 70, 77, 99)</span>
+            </label>
+
+            <label class="az-field">
+                <span class="az-label">Fakültə və qrup</span>
+                <select class="az-select" name="groupId" required>
+                    <option value="">Qrupunu seç…</option>
+                    @foreach (var faculty in _faculties)
+                    {
+                        <optgroup label="@faculty.Name">
+                            @foreach (var group in faculty.Groups)
+                            {
+                                <option value="@group.Id" selected="@(group.Id == GroupId)">@group.Code — @Format.Ordinal(group.Course) kurs</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+                @if (_faculties.Count == 0)
+                {
+                    <span class="az-hint">Qrup siyahısı yüklənmədi. Səhifəni bir az sonra yeniləyin.</span>
+                }
+            </label>
+
+            <div class="az-form-row">
+                <label class="az-field">
+                    <span class="az-label">Şifrə</span>
+                    <span class="az-input-wrap">
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <input class="az-input has-toggle" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="100" required />
+                        <button type="button" class="az-pw-toggle" data-pw-toggle aria-label="Şifrəni göstər" aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                    </span>
+                </label>
+                <label class="az-field">
+                    <span class="az-label">Şifrə təkrar</span>
+                    <span class="az-input-wrap">
+                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                        <input class="az-input has-toggle" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" maxlength="100" required />
+                        <button type="button" class="az-pw-toggle" data-pw-toggle aria-label="Şifrəni göstər" aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                    </span>
+                </label>
+            </div>
+
+            <div class="az-strength" data-strength>
+                <span class="az-strength-bar"><span class="az-strength-fill"></span></span>
+                <span class="az-strength-text" aria-live="polite">Şifrə gücü</span>
+            </div>
+            <span class="az-hint">Ən azı 8 simvol: böyük hərf, kiçik hərf və rəqəm olmalıdır.</span>
+
+            <label class="az-check">
+                <input type="checkbox" name="terms" />
+                <span>İstifadə <a href="/terms" target="_blank" rel="noopener">qaydalarını və məxfilik siyasətini</a> qəbul edirəm</span>
+            </label>
+
+            <button type="submit" class="az-btn az-btn-lg az-btn-block">
+                <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Qeydiyyatdan keç
+            </button>
+        </form>
+
+        <p class="az-auth-alt">Artıq hesabın var? <a href="/login">Daxil ol</a></p>
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? FullName { get; set; }
+    [SupplyParameterFromQuery] public string? Email { get; set; }
+    [SupplyParameterFromQuery] public string? Phone { get; set; }
+    [SupplyParameterFromQuery] public int? GroupId { get; set; }
+
+    private List<FacultyDto> _faculties = new();
+
+    protected override async Task OnInitializedAsync() =>
+        _faculties = await AcademicApi.GetFacultiesAsync();
+}
