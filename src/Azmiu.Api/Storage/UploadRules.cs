@@ -1,0 +1,81 @@
+using Azmiu.Shared.Dtos.Cloud;
+
+namespace Azmiu.Api.Storage;
+
+public sealed record UploadCheck(bool Succeeded, string? Error, string Extension = "", string ContentType = "", string FileName = "")
+{
+    public static UploadCheck Fail(string error) => new(false, error);
+
+    public static UploadCheck Ok(string extension, string contentType, string fileName) =>
+        new(true, null, extension, contentType, fileName);
+}
+
+/// <summary>
+/// Yüklənən faylın yoxlanması: uzantı, ölçü və faylın ilk baytları. Uzantıya inanmaq kifayət deyil —
+/// .exe faylı .pdf adlandırıla bilər, ona görə imza da yoxlanılır və content type uzantıdan təyin olunur
+/// (brauzerin göndərdiyi content type saxlanılmır).
+/// </summary>
+public static class UploadRules
+{
+    public const int SignatureLength = 8;
+
+    private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [".pdf"] = "application/pdf",
+        [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    };
+
+    public static UploadCheck Validate(string? fileName, long size, ReadOnlySpan<byte> head, IReadOnlyList<string> allowedExtensions, long maxBytes)
+    {
+        if (size <= 0)
+            return UploadCheck.Fail("Fayl boşdur.");
+
+        if (size > maxBytes)
+            return UploadCheck.Fail($"Fayl {CloudLimits.Size(maxBytes)} həddini aşır ({CloudLimits.Size(size)}).");
+
+        var safeName = SafeFileName(fileName);
+        if (safeName is null)
+            return UploadCheck.Fail("Faylın adı oxunmadı.");
+
+        var extension = Path.GetExtension(safeName).ToLowerInvariant();
+        if (!allowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            return UploadCheck.Fail($"Yalnız bu formatlar qəbul olunur: {string.Join(", ", allowedExtensions)}.");
+
+        if (!SignatureMatches(extension, head))
+            return UploadCheck.Fail("Faylın içindəkilər uzantısına uyğun gəlmir.");
+
+        return UploadCheck.Ok(extension, ContentTypes[extension], safeName);
+    }
+
+    /// <summary>Yol hissələri atılır, qalan ad təhlükəsiz simvollara endirilir və 200 simvola qədər kəsilir.</summary>
+    public static string? SafeFileName(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return null;
+
+        var name = Path.GetFileName(fileName.Replace('\\', '/')).Trim();
+        if (name.Length == 0)
+            return null;
+
+        var cleaned = new string(name.Select(c => char.IsControl(c) || Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray());
+        if (cleaned.Length > 200)
+        {
+            var extension = Path.GetExtension(cleaned);
+            cleaned = cleaned[..(200 - extension.Length)] + extension;
+        }
+
+        return cleaned.Trim('.', ' ').Length == 0 ? null : cleaned;
+    }
+
+    private static bool SignatureMatches(string extension, ReadOnlySpan<byte> head) => extension switch
+    {
+        ".pdf" => StartsWith(head, 0x25, 0x50, 0x44, 0x46),
+        // docx və pptx ZIP konteynerdir.
+        ".docx" or ".pptx" => StartsWith(head, 0x50, 0x4B, 0x03, 0x04),
+        _ => false
+    };
+
+    private static bool StartsWith(ReadOnlySpan<byte> head, params byte[] signature) =>
+        head.Length >= signature.Length && head[..signature.Length].SequenceEqual(signature);
+}

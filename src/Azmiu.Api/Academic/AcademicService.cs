@@ -2,6 +2,7 @@ using Azmiu.Api.Audit;
 using Azmiu.Api.Common;
 using Azmiu.Api.Data;
 using Azmiu.Api.Entities;
+using Azmiu.Api.Storage;
 using Azmiu.Shared.Dtos.Academic;
 using Azmiu.Shared.Dtos.Admin;
 using Microsoft.EntityFrameworkCore;
@@ -22,11 +23,15 @@ public class AcademicService : IAcademicService
 {
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
+    private readonly IFileStorage _storage;
+    private readonly ILogger<AcademicService> _logger;
 
-    public AcademicService(AppDbContext db, IAuditService audit)
+    public AcademicService(AppDbContext db, IAuditService audit, IFileStorage storage, ILogger<AcademicService> logger)
     {
         _db = db;
         _audit = audit;
+        _storage = storage;
+        _logger = logger;
     }
 
     public async Task<List<FacultyDto>> GetFacultiesAsync(CancellationToken ct = default)
@@ -146,8 +151,23 @@ public class AcademicService : IAcademicService
         if (group is null)
             return ServiceResult<bool>.NotFound("Qrup tapılmadı.");
 
+        // Qrupla birlikdə onun fənləri də silinir (cascade) — həmin fənlərin faylları anbarda qalmasın.
+        var courseIds = await _db.Courses.Where(c => c.GroupId == id).Select(c => c.Id).ToListAsync(ct);
+
         _db.Groups.Remove(group);
         await _db.SaveChangesAsync(ct);
+
+        foreach (var courseId in courseIds)
+        {
+            try
+            {
+                await _storage.DeletePrefixAsync(StoragePaths.Course(courseId), ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Silinən qrupun fənn faylları qaldı: {CourseId}", courseId);
+            }
+        }
 
         await _audit.LogAsync(AuditActions.GroupDeleted, "StudyGroup", id.ToString(), group.Code, ct);
         return ServiceResult<bool>.Ok(true);

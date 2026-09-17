@@ -1,0 +1,576 @@
+@* Müəllimin bulud görünüşü: fənlər, PDF materiallar, sərbəst iş tapşırıqları və gələn işlər. *@
+@inject CloudApiClient CloudApi
+@inject AcademicApiClient AcademicApi
+
+<div class="az-admin az-cloud">
+    <aside class="az-admin-rail az-card">
+        <div class="az-admin-rail-h"><i class="fa-solid fa-book" aria-hidden="true"></i> Fənlərim</div>
+
+        @if (_courses.Count == 0)
+        {
+            <p class="az-cloud-rail-empty">Hələ fənniniz yoxdur.</p>
+        }
+        @foreach (var course in _courses)
+        {
+            var value = course.Id;
+            <button type="button" class="az-admin-nav-item @(_courseId == value ? "is-on" : null)"
+                    aria-current="@(_courseId == value ? "page" : null)" @onclick="() => SelectCourseAsync(value)">
+                <i class="fa-solid fa-folder" aria-hidden="true"></i>
+                <span class="az-cloud-rail-text">
+                    <b>@course.Subject</b>
+                    <small>@course.GroupCode</small>
+                </span>
+                @if (course.PendingCount > 0)
+                {
+                    <span class="az-count" title="Yoxlanmamış iş">@course.PendingCount</span>
+                }
+            </button>
+        }
+
+        <button type="button" class="az-admin-nav-item @(_courseId is null ? "is-on" : null)" @onclick="ShowNewCourse">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Yeni fənn
+        </button>
+    </aside>
+
+    <section class="az-admin-main">
+        @if (_notice is not null)
+        {
+            <div class="az-alert ok" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>@_notice</span></div>
+        }
+        @if (_error is not null)
+        {
+            <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+        }
+
+        @if (_courseId is null || _detail is null)
+        {
+            <header class="az-admin-head">
+                <div>
+                    <h1>Yeni fənn</h1>
+                    <p>Fənni qrup üzrə açırsınız: materiallar və sərbəst iş tapşırıqları həmin qrupun tələbələrinə görünür.</p>
+                </div>
+            </header>
+
+            <EditForm EditContext="_courseContext" OnValidSubmit="CreateCourseAsync" class="az-card">
+                <fieldset class="az-fieldset" disabled="@(!_ready || _busy)">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-b az-form">
+                        <label class="az-field">
+                            <span class="az-label">Fənnin adı</span>
+                            <input class="az-input" maxlength="150" placeholder="məs. Tikinti materialları" @bind="_courseForm.Subject" @bind:event="oninput" />
+                            <span class="az-field-foot"><ValidationMessage For="() => _courseForm.Subject" /></span>
+                        </label>
+
+                        <label class="az-field">
+                            <span class="az-label">Qrup</span>
+                            <select class="az-select" @bind="_courseForm.GroupId">
+                                <option value="0">— qrup seçin —</option>
+                                @foreach (var faculty in _faculties)
+                                {
+                                    <optgroup label="@faculty.Name">
+                                        @foreach (var group in faculty.Groups)
+                                        {
+                                            <option value="@group.Id">@group.Code (@Format.Ordinal(group.Course) kurs)</option>
+                                        }
+                                    </optgroup>
+                                }
+                            </select>
+                            <span class="az-field-foot"><ValidationMessage For="() => _courseForm.GroupId" /></span>
+                        </label>
+                    </div>
+                    <div class="az-card-f">
+                        <button type="submit" class="az-btn" disabled="@_busy">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Fənni aç
+                        </button>
+                    </div>
+                </fieldset>
+            </EditForm>
+        }
+        else
+        {
+            var course = _detail.Course;
+
+            <header class="az-admin-head">
+                <div>
+                    <h1>@course.Subject</h1>
+                    <p>@course.GroupCode · @course.FacultyName · @_detail.Materials.Count material · @_detail.Assignments.Count tapşırıq</p>
+                </div>
+                <div class="az-admin-head-tools">
+                    <button type="button" class="az-btn az-btn-ghost az-btn-sm is-danger" disabled="@_busy" @onclick="DeleteCourseAsync">
+                        <i class="fa-solid fa-trash" aria-hidden="true"></i> Fənni sil
+                    </button>
+                </div>
+            </header>
+
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-regular fa-file-pdf" aria-hidden="true"></i> Dərs materialları</h2>
+                    <span class="az-muted">@CloudLimits.Describe(CloudLimits.MaterialExtensions, CloudLimits.MaterialMaxBytes)</span>
+                </div>
+
+                <div class="az-card-b az-form">
+                    <div class="az-cloud-upload">
+                        <label class="az-field">
+                            <span class="az-label">Başlıq (boş qalsa faylın adı işlədilir)</span>
+                            <input class="az-input" maxlength="150" placeholder="məs. 3-cü mühazirə: beton qarışıqları"
+                                   @bind="_materialTitle" @bind:event="oninput" disabled="@(!_ready || _busy)" />
+                        </label>
+
+                        <label class="az-field">
+                            <span class="az-label">PDF fayl</span>
+                            <InputFile class="az-file" accept=".pdf" OnChange="OnMaterialSelected" disabled="@(!_ready || _busy)" />
+                            @if (_materialFile is not null)
+                            {
+                                <span class="az-field-foot az-muted">@_materialFile.Name · @CloudLimits.Size(_materialFile.Size)</span>
+                            }
+                        </label>
+
+                        <button type="button" class="az-btn" disabled="@(!_ready || _busy || _materialFile is null)" @onclick="UploadMaterialAsync">
+                            <i class="fa-solid fa-upload" aria-hidden="true"></i> Yüklə
+                        </button>
+                    </div>
+
+                    @if (_detail.Materials.Count == 0)
+                    {
+                        <p class="az-muted">Hələ material yoxdur.</p>
+                    }
+                    else
+                    {
+                        <ul class="az-file-list">
+                            @foreach (var material in _detail.Materials)
+                            {
+                                <li class="az-file-row">
+                                    <i class="fa-regular fa-file-pdf az-file-ic" aria-hidden="true"></i>
+                                    <span class="az-file-text">
+                                        <b>@material.Title</b>
+                                        <small>@material.FileName · @material.SizeText · @Format.DateTime(material.CreatedAt)</small>
+                                    </span>
+                                    <a class="az-btn az-btn-ghost az-btn-sm" href="/cloud/materials/@material.Id">
+                                        <i class="fa-solid fa-download" aria-hidden="true"></i> Endir
+                                    </a>
+                                    <button type="button" class="az-icon-btn is-danger" title="Sil" disabled="@_busy"
+                                            @onclick="() => DeleteMaterialAsync(material.Id)">
+                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Sərbəst iş tapşırıqları</h2>
+                </div>
+
+                <EditForm EditContext="_assignmentContext" OnValidSubmit="CreateAssignmentAsync">
+                    <fieldset class="az-fieldset" disabled="@(!_ready || _busy)">
+                        <DataAnnotationsValidator />
+                        <div class="az-card-b az-form">
+                            <label class="az-field">
+                                <span class="az-label">Başlıq</span>
+                                <input class="az-input" maxlength="150" placeholder="məs. Sərbəst iş 1 — beton sinifləri"
+                                       @bind="_assignmentForm.Title" @bind:event="oninput" />
+                                <span class="az-field-foot"><ValidationMessage For="() => _assignmentForm.Title" /></span>
+                            </label>
+
+                            <label class="az-field">
+                                <span class="az-label">İzah (könüllü)</span>
+                                <textarea class="az-textarea" rows="3" maxlength="2000"
+                                          placeholder="Nə tələb olunur, hansı formatda təqdim edilməlidir?"
+                                          @bind="_assignmentForm.Description" @bind:event="oninput"></textarea>
+                            </label>
+
+                            <label class="az-field">
+                                <span class="az-label">Son tarix (Bakı vaxtı)</span>
+                                @* Forma UTC ilə göndərilir: yazılan vaxt Bakı vaxtıdır, DueAt isə dərhal çevrilir. *@
+                                <input type="datetime-local" class="az-input" @bind="_assignmentDue" @bind:after="SyncDueAt" />
+                                <span class="az-field-foot"><ValidationMessage For="() => _assignmentForm.DueAt" /></span>
+                            </label>
+                        </div>
+                        <div class="az-card-f">
+                            <button type="submit" class="az-btn" disabled="@_busy">
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Tapşırıq ver
+                            </button>
+                        </div>
+                    </fieldset>
+                </EditForm>
+            </section>
+
+            @foreach (var assignment in _detail.Assignments)
+            {
+                var id = assignment.Id;
+                <section class="az-card az-assignment">
+                    <div class="az-card-h">
+                        <h2>@assignment.Title</h2>
+                        <span class="az-pill @(assignment.IsClosed ? "neu" : "warn")">
+                            <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                            @(assignment.IsClosed ? "Bağlandı" : "Son tarix") @Format.DateTime(assignment.DueAt)
+                        </span>
+                    </div>
+                    <div class="az-card-b az-form">
+                        @if (!string.IsNullOrWhiteSpace(assignment.Description))
+                        {
+                            <p class="az-cloud-desc">@assignment.Description</p>
+                        }
+
+                        <div class="az-cloud-stats">
+                            <span><b>@assignment.SubmissionCount</b> göndərilib</span>
+                            <span><b>@assignment.ReviewedCount</b> yoxlanılıb</span>
+                        </div>
+
+                        <div class="az-cloud-actions">
+                            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="() => ToggleSubmissionsAsync(id)">
+                                <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+                                @(_openAssignmentId == id ? "Gizlə" : "Gələn işlər")
+                            </button>
+                            <button type="button" class="az-icon-btn is-danger" title="Tapşırığı sil" disabled="@_busy"
+                                    @onclick="() => DeleteAssignmentAsync(id)">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        @if (_openAssignmentId == id)
+                        {
+                            @if (_submissions.Count == 0)
+                            {
+                                <p class="az-muted">Hələ iş göndərilməyib.</p>
+                            }
+                            else
+                            {
+                                <ul class="az-file-list">
+                                    @foreach (var submission in _submissions)
+                                    {
+                                        var submissionId = submission.Id;
+                                        <li class="az-file-row az-submission">
+                                            <span class="az-av az-av-sm">@Format.Initials(submission.StudentName)</span>
+                                            <span class="az-file-text">
+                                                <b>@submission.StudentName</b>
+                                                <small>@submission.FileName · @submission.SizeText · @Format.DateTime(submission.CreatedAt)</small>
+                                                @if (!string.IsNullOrWhiteSpace(submission.Note))
+                                                {
+                                                    <small class="az-cloud-note">«@submission.Note»</small>
+                                                }
+                                            </span>
+
+                                            <span class="az-pill @(submission.IsReviewed ? "ok" : "pri")">
+                                                @if (submission.IsReviewed)
+                                                {
+                                                    <span>@(submission.Score is { } score ? $"{score} bal" : "Yoxlanılıb")</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Yeni</span>
+                                                }
+                                            </span>
+
+                                            <a class="az-btn az-btn-ghost az-btn-sm" href="/cloud/submissions/@submission.Id">
+                                                <i class="fa-solid fa-download" aria-hidden="true"></i> Endir
+                                            </a>
+                                            <button type="button" class="az-btn az-btn-sm" disabled="@_busy"
+                                                    @onclick="() => OpenReview(submissionId)">
+                                                <i class="fa-solid fa-pen" aria-hidden="true"></i> Qiymətləndir
+                                            </button>
+                                        </li>
+
+                                        @if (_reviewId == submissionId)
+                                        {
+                                            <li class="az-review">
+                                                <div class="az-form">
+                                                    <label class="az-field">
+                                                        <span class="az-label">Bal (0–10, boş qala bilər)</span>
+                                                        <input type="number" min="0" max="10" class="az-input" @bind="_reviewForm.Score" />
+                                                    </label>
+                                                    <label class="az-field">
+                                                        <span class="az-label">Rəy</span>
+                                                        <textarea class="az-textarea" rows="2" maxlength="1000"
+                                                                  placeholder="Tələbəyə qısa rəy" @bind="_reviewForm.Feedback"></textarea>
+                                                    </label>
+                                                    <div class="az-cloud-actions">
+                                                        <button type="button" class="az-btn" disabled="@_busy" @onclick="() => SaveReviewAsync(submissionId)">
+                                                            <i class="fa-solid fa-check" aria-hidden="true"></i> Yadda saxla
+                                                        </button>
+                                                        <button type="button" class="az-btn az-btn-ghost" @onclick="() => _reviewId = null">Ləğv et</button>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        }
+                                    }
+                                </ul>
+                            }
+                        }
+                    </div>
+                </section>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private List<CourseDto> _courses = new();
+    private List<FacultyDto> _faculties = new();
+    private int? _courseId;
+    private CourseDetailDto? _detail;
+
+    private CreateCourseRequest _courseForm = new();
+    private EditContext _courseContext = default!;
+
+    private CreateAssignmentRequest _assignmentForm = new();
+    private EditContext _assignmentContext = default!;
+    private DateTime _assignmentDue = AzClock.Now.Date.AddDays(14).AddHours(23).AddMinutes(59);
+
+    private IBrowserFile? _materialFile;
+    private string? _materialTitle;
+
+    private int? _openAssignmentId;
+    private List<SubmissionDto> _submissions = new();
+
+    private int? _reviewId;
+    private ReviewSubmissionRequest _reviewForm = new();
+
+    // Səhifə əvvəlcə statik render olunur: dövrə qoşulana qədər formalar sönülüdür.
+    private bool _ready;
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _courseContext = new EditContext(_courseForm);
+        ResetAssignmentForm();
+
+        _faculties = await AcademicApi.GetFacultiesAsync();
+        await LoadCoursesAsync();
+
+        if (_courses.Count > 0)
+            await SelectCourseAsync(_courses[0].Id);
+    }
+
+    private async Task LoadCoursesAsync() => _courses = await CloudApi.GetCoursesAsync();
+
+    private void SyncDueAt() => _assignmentForm.DueAt = AzClock.FromAz(_assignmentDue);
+
+    private void ResetAssignmentForm()
+    {
+        _assignmentForm = new CreateAssignmentRequest();
+        _assignmentContext = new EditContext(_assignmentForm);
+        SyncDueAt();
+    }
+
+    private async Task SelectCourseAsync(int courseId)
+    {
+        _courseId = courseId;
+        _openAssignmentId = null;
+        _reviewId = null;
+        _notice = _error = null;
+        _detail = await CloudApi.GetCourseAsync(courseId);
+        if (_detail is null)
+            _error = "Fənn yüklənmədi.";
+    }
+
+    private void ShowNewCourse()
+    {
+        _courseId = null;
+        _detail = null;
+        _notice = _error = null;
+        _courseForm = new CreateCourseRequest();
+        _courseContext = new EditContext(_courseForm);
+    }
+
+    private async Task CreateCourseAsync()
+    {
+        _busy = true;
+        _notice = _error = null;
+        var result = await CloudApi.CreateCourseAsync(_courseForm);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = $"«{result.Value!.Subject}» fənni açıldı.";
+        await LoadCoursesAsync();
+        await SelectCourseAsync(result.Value.Id);
+    }
+
+    private async Task DeleteCourseAsync()
+    {
+        if (_courseId is not { } courseId)
+            return;
+
+        _busy = true;
+        var result = await CloudApi.DeleteCourseAsync(courseId);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "Fənn və bütün faylları silindi.";
+        _detail = null;
+        _courseId = null;
+        await LoadCoursesAsync();
+        if (_courses.Count > 0)
+            await SelectCourseAsync(_courses[0].Id);
+        else
+            ShowNewCourse();
+    }
+
+    private void OnMaterialSelected(InputFileChangeEventArgs e)
+    {
+        _error = _notice = null;
+        var file = e.File;
+
+        if (file.Size > CloudLimits.MaterialMaxBytes)
+        {
+            _materialFile = null;
+            _error = $"Fayl {CloudLimits.Size(CloudLimits.MaterialMaxBytes)} həddini aşır.";
+            return;
+        }
+
+        _materialFile = file;
+    }
+
+    private async Task UploadMaterialAsync()
+    {
+        if (_materialFile is null || _courseId is not { } courseId)
+            return;
+
+        _busy = true;
+        _notice = _error = null;
+
+        await using var stream = _materialFile.OpenReadStream(CloudLimits.MaterialMaxBytes);
+        var result = await CloudApi.UploadMaterialAsync(courseId, _materialTitle, stream, _materialFile.Name);
+
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "Material yükləndi.";
+        _materialFile = null;
+        _materialTitle = null;
+        await SelectCourseAsync(courseId);
+    }
+
+    private async Task DeleteMaterialAsync(int materialId)
+    {
+        _busy = true;
+        var result = await CloudApi.DeleteMaterialAsync(materialId);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "Material silindi.";
+        if (_courseId is { } courseId)
+            await SelectCourseAsync(courseId);
+    }
+
+    private async Task CreateAssignmentAsync()
+    {
+        if (_courseId is not { } courseId)
+            return;
+
+        _busy = true;
+        _notice = _error = null;
+
+        SyncDueAt();
+        var result = await CloudApi.CreateAssignmentAsync(courseId, _assignmentForm);
+
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "Tapşırıq yaradıldı — qrupun tələbələri onu buludda görür.";
+        ResetAssignmentForm();
+        await SelectCourseAsync(courseId);
+    }
+
+    private async Task DeleteAssignmentAsync(int assignmentId)
+    {
+        _busy = true;
+        var result = await CloudApi.DeleteAssignmentAsync(assignmentId);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "Tapşırıq və ona göndərilmiş işlər silindi.";
+        _openAssignmentId = null;
+        if (_courseId is { } courseId)
+            await SelectCourseAsync(courseId);
+    }
+
+    private async Task ToggleSubmissionsAsync(int assignmentId)
+    {
+        if (_openAssignmentId == assignmentId)
+        {
+            _openAssignmentId = null;
+            _submissions = new List<SubmissionDto>();
+            return;
+        }
+
+        _busy = true;
+        _submissions = await CloudApi.GetSubmissionsAsync(assignmentId);
+        _openAssignmentId = assignmentId;
+        _reviewId = null;
+        _busy = false;
+    }
+
+    private void OpenReview(int submissionId)
+    {
+        var submission = _submissions.FirstOrDefault(s => s.Id == submissionId);
+        _reviewForm = new ReviewSubmissionRequest { Score = submission?.Score, Feedback = submission?.Feedback };
+        _reviewId = submissionId;
+    }
+
+    private async Task SaveReviewAsync(int submissionId)
+    {
+        _busy = true;
+        _notice = _error = null;
+        var result = await CloudApi.ReviewSubmissionAsync(submissionId, _reviewForm);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "İş yoxlanılmış kimi qeyd olundu.";
+        _reviewId = null;
+        if (_openAssignmentId is { } assignmentId)
+            _submissions = await CloudApi.GetSubmissionsAsync(assignmentId);
+        if (_courseId is { } courseId)
+            _detail = await CloudApi.GetCourseAsync(courseId);
+        await LoadCoursesAsync();
+    }
+}

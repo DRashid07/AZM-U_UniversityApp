@@ -15,6 +15,9 @@
             <a href="/" aria-current="@Current("home")">Ana səhifə</a>
             <a href="/schedule" aria-current="@Current("schedule")">Cədvəl</a>
             <a href="/announcements" aria-current="@Current("announcements")">Elanlar</a>
+            <AuthorizeView Roles="Teacher,Student">
+                <a href="/cloud" aria-current="@Current("cloud")">Bulud</a>
+            </AuthorizeView>
             <AuthorizeView Roles="Admin">
                 <a href="/admin" aria-current="@Current("admin")">Admin paneli</a>
             </AuthorizeView>
@@ -43,6 +46,10 @@
                                 <span>@context.User.FindFirst(ClaimTypes.Email)?.Value</span>
                                 <span class="az-pill pri">@RoleLabel(context.User)</span>
                             </div>
+                            @if (context.User.IsInRole("Teacher") || context.User.IsInRole("Student"))
+                            {
+                                <a class="az-dropdown-item" href="/cloud"><i class="fa-solid fa-cloud"></i> Bulud</a>
+                            }
                             <a class="az-dropdown-item" href="/schedule"><i class="fa-regular fa-calendar"></i> Mənim cədvəlim</a>
                             <a class="az-dropdown-item" href="/announcements?tab=mine"><i class="fa-regular fa-note-sticky"></i> Mənim elanlarım</a>
                             <a class="az-dropdown-item" href="/announcements/new"><i class="fa-solid fa-plus"></i> Elan yarat</a>
@@ -113,6 +120,10 @@
         <AuthorizeView>
             <Authorized>
                 <div class="az-mnav-sec">Hesabım</div>
+                @if (context.User.IsInRole("Teacher") || context.User.IsInRole("Student"))
+                {
+                    <a class="az-mnav-row @Active("cloud")" href="/cloud"><span class="ic pri"><i class="fa-solid fa-cloud"></i></span>Bulud</a>
+                }
                 <a class="az-mnav-row" href="/announcements/new"><span class="ic ok"><i class="fa-solid fa-plus"></i></span>Elan yarat</a>
                 <a class="az-mnav-row" href="/announcements?tab=mine"><span class="ic"><i class="fa-regular fa-note-sticky"></i></span>Mənim elanlarım</a>
                 <a class="az-mnav-row @Active("security")" href="/security"><span class="ic"><i class="fa-solid fa-key"></i></span>Hesab təhlükəsizliyi</a>
@@ -149,5 +160,6 @@
         return first.Length > 12 ? first[..12] + "…" : first;
     }
 
-    private static string RoleLabel(ClaimsPrincipal user) => user.IsInRole("Admin") ? "Admin" : "Tələbə";
+    private static string RoleLabel(ClaimsPrincipal user) =>
+        user.IsInRole("Admin") ? "Admin" : user.IsInRole("Teacher") ? "Müəllim" : "Tələbə";
 }

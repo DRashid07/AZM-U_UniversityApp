@@ -1,9 +1,11 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Azmiu.Api.Academic;
+using Azmiu.Api.Admin;
 using Azmiu.Api.Announcements;
 using Azmiu.Api.Audit;
 using Azmiu.Api.Auth;
+using Azmiu.Api.Cloud;
 using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
@@ -11,6 +13,7 @@ using Azmiu.Api.Hosting;
 using Azmiu.Api.OpenApi;
 using Azmiu.Api.Outbox;
 using Azmiu.Api.Schedule;
+using Azmiu.Api.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -125,6 +128,9 @@ builder.Services.AddScoped<ISemesterService, SemesterService>();
 builder.Services.AddScoped<IAcademicService, AcademicService>();
 builder.Services.AddScoped<IScheduleService, ScheduleService>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
+builder.Services.AddScoped<ITeacherAdminService, TeacherAdminService>();
+builder.Services.AddAzmiuFileStorage(builder.Configuration);
+builder.Services.AddScoped<ICloudService, CloudService>();
 
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
 builder.Services.AddControllers();
@@ -142,7 +148,8 @@ builder.Services.AddAzmiuOutputCache(builder.Configuration);
 var migrateOnStartup = builder.Configuration.GetValue<bool?>("Database:MigrateOnStartup") ?? builder.Environment.IsDevelopment();
 var healthChecks = builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database", tags: new[] { HealthTags.Ready })
-    .AddCheck<OutboxHealthCheck>("outbox", tags: new[] { HealthTags.Startup });
+    .AddCheck<OutboxHealthCheck>("outbox", tags: new[] { HealthTags.Startup })
+    .AddCheck<StorageHealthCheck>("storage", tags: new[] { HealthTags.Startup });
 if (!migrateOnStartup)
     healthChecks.AddCheck<PendingMigrationsHealthCheck>("pending-migrations", tags: new[] { HealthTags.Startup });
 

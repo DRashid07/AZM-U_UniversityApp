@@ -707,6 +707,88 @@
     letter-spacing: .08em;
 }
 
+
+/* ===== Bulud: fənlər, materiallar, sərbəst işlər ===== */
+.az-cloud .az-admin-nav-item { justify-content: flex-start; text-align: left; }
+.az-cloud-rail-text { display: grid; min-width: 0; line-height: 1.25; }
+.az-cloud-rail-text b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.az-cloud-rail-text small { font-size: 11.5px; font-weight: 600; color: var(--kd-muted); }
+.az-cloud-rail-empty { padding: 4px 10px 10px; font-size: 13px; color: var(--kd-muted); }
+
+.az-count {
+    margin-left: auto;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    /* Narıncı fonda ağ mətn kontrastdan keçmir — tünd göy yazılır. */
+    background: var(--kd-accent);
+    color: var(--kd-primary);
+    font-size: 11.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.az-cloud-upload { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content; gap: 12px; align-items: end; }
+.az-cloud-upload .az-btn { min-height: 42px; }
+
+.az-file {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px dashed var(--kd-line);
+    border-radius: 12px;
+    background: var(--kd-tint);
+    font-size: 13.5px;
+    color: var(--kd-body);
+}
+.az-file::file-selector-button {
+    margin-right: 10px;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--kd-primary);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.az-file-list { display: grid; gap: 8px; }
+.az-file-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--kd-line);
+    border-radius: 12px;
+    background: var(--kd-surface);
+}
+.az-file-row:hover { background: var(--kd-tint); }
+.az-file-ic { width: 26px; text-align: center; font-size: 18px; color: var(--kd-primary-ink); }
+.az-file-text { display: grid; min-width: 0; flex: 1; line-height: 1.35; }
+.az-file-text b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+.az-file-text small { font-size: 12px; color: var(--kd-muted); }
+.az-cloud-note { font-style: italic; }
+
+.az-cloud-desc { font-size: 14px; line-height: 1.6; color: var(--kd-body); white-space: pre-line; }
+.az-cloud-stats { display: flex; gap: 18px; font-size: 13px; color: var(--kd-muted); }
+.az-cloud-stats b { color: var(--kd-ink); font-size: 15px; }
+.az-cloud-due { font-size: 13.5px; color: var(--kd-body); display: flex; align-items: center; gap: 8px; }
+.az-cloud-due.is-closed { color: var(--kd-muted); }
+.az-cloud-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+.az-review {
+    padding: 12px;
+    border: 1px solid var(--kd-line);
+    border-radius: 12px;
+    background: var(--kd-tint);
+}
+.az-review .az-field { max-width: 420px; }
+.az-submission .az-pill { white-space: nowrap; }
 @media (max-width: 640px) {
     .az-2fa-steps { grid-template-columns: 1fr; }
     .az-2fa-qr { justify-self: center; }
@@ -807,6 +889,9 @@
 
 @media (max-width: 720px) {
     .az-hero { padding: 8px 0 20px; gap: 20px; }
+    .az-cloud-upload { grid-template-columns: 1fr; }
+    .az-file-row { flex-wrap: wrap; }
+    .az-file-text { flex-basis: 100%; }
     .az-home-grid { grid-template-columns: 1fr; }
     .az-today-list, .az-days, .az-admin-days { grid-template-columns: 1fr; }
     .az-sched-tools { grid-template-columns: 1fr; }

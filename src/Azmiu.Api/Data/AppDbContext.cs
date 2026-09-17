@@ -18,6 +18,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<Submission> Submissions => Set<Submission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -80,6 +84,52 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
             entity.HasIndex(m => new { m.ProcessedAt, m.Abandoned, m.NextAttemptAt });
+        });
+
+        modelBuilder.Entity<Course>(entity =>
+        {
+            // Bir müəllimin eyni qrupda eyni adlı iki fənni olmur.
+            entity.HasIndex(c => new { c.TeacherId, c.GroupId, c.Subject }).IsUnique();
+            entity.HasOne(c => c.Teacher)
+                .WithMany()
+                .HasForeignKey(c => c.TeacherId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(c => c.Group)
+                .WithMany()
+                .HasForeignKey(c => c.GroupId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CourseMaterial>(entity =>
+        {
+            entity.HasIndex(m => new { m.CourseId, m.CreatedAt });
+            entity.HasOne(m => m.Course)
+                .WithMany(c => c.Materials)
+                .HasForeignKey(m => m.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Assignment>(entity =>
+        {
+            entity.HasIndex(a => new { a.CourseId, a.DueAt });
+            entity.HasOne(a => a.Course)
+                .WithMany(c => c.Assignments)
+                .HasForeignKey(a => a.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Submission>(entity =>
+        {
+            // Hər tapşırığa bir tələbədən bir iş: təkrar göndəriş köhnəsini əvəz edir.
+            entity.HasIndex(s => new { s.AssignmentId, s.StudentId }).IsUnique();
+            entity.HasOne(s => s.Assignment)
+                .WithMany(a => a.Submissions)
+                .HasForeignKey(s => s.AssignmentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(s => s.Student)
+                .WithMany()
+                .HasForeignKey(s => s.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AuditLog>(entity =>

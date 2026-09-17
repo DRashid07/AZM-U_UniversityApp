@@ -22,3 +22,6 @@ scripts/
 .claude/
 docker-compose*.yml
 **/*.md
+
+# Lokal bulud faylları image-ə düşməsin
+uploads/

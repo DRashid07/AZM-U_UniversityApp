@@ -396,6 +396,88 @@
                 }
                 break;
 
+            case AdminTab.Teachers:
+                <header class="az-admin-head">
+                    <div>
+                        <h1>Müəllimlər</h1>
+                        <p>Müəllim hesabını yalnız siz yarada bilərsiniz. Yaradılan hesaba dəvət məktubu gedir, şifrəni müəllim «Şifrəni unutdum» səhifəsində özü təyin edir.</p>
+                    </div>
+                </header>
+
+                <EditForm EditContext="_teacherContext" OnValidSubmit="CreateTeacherAsync" class="az-card az-group-form">
+                    <DataAnnotationsValidator />
+                    <fieldset class="az-fieldset" disabled="@(!_ready)">
+                        <div class="az-card-b az-form-grid">
+                            <label class="az-field az-span-2">
+                                <span class="az-label">Ad və soyad</span>
+                                <input class="az-input" maxlength="100" placeholder="məs. Aygün Məmmədova"
+                                       @bind="_teacherForm.FullName" @bind:event="oninput" />
+                                <span class="az-field-foot"><ValidationMessage For="() => _teacherForm.FullName" /></span>
+                            </label>
+
+                            <label class="az-field az-span-2">
+                                <span class="az-label">E-poçt</span>
+                                <input class="az-input" type="email" maxlength="254" placeholder="ad.soyad@azmiu.edu.az"
+                                       @bind="_teacherForm.Email" @bind:event="oninput" />
+                                <span class="az-field-foot"><ValidationMessage For="() => _teacherForm.Email" /></span>
+                            </label>
+                        </div>
+                        <div class="az-card-f">
+                            <button type="submit" class="az-btn" disabled="@_busy">
+                                <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Hesab yarat və dəvət göndər
+                            </button>
+                        </div>
+                    </fieldset>
+                </EditForm>
+
+                <div class="az-card">
+                    @if (_teachers.Count == 0)
+                    {
+                        <BrandedState Icon="fa-solid fa-chalkboard-user" Variant="neutral" Title="Hələ müəllim hesabı yoxdur"
+                                      Description="Müəllim hesabı yaradıldıqdan sonra o, buludda öz qrupları üçün fənn açıb material yükləyə bilir." />
+                    }
+                    else
+                    {
+                        <div class="az-table-wrap">
+                            <table class="az-table">
+                                <thead><tr><th>Müəllim</th><th>Fənlər</th><th>Vəziyyət</th><th>Yaradılıb</th><th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var teacher in _teachers)
+                                    {
+                                        var id = teacher.Id;
+                                        <tr>
+                                            <td>
+                                                <span class="az-table-title">@teacher.FullName</span>
+                                                <small>@teacher.Email</small>
+                                            </td>
+                                            <td>@teacher.CourseCount</td>
+                                            <td>
+                                                <span class="az-pill @(teacher.HasPassword ? "ok" : "warn")">
+                                                    @(teacher.HasPassword ? "Aktiv" : "Şifrə gözlənilir")
+                                                </span>
+                                            </td>
+                                            <td>@Format.DateTime(teacher.CreatedAt)</td>
+                                            <td>
+                                                <div class="az-table-actions">
+                                                    <button type="button" class="az-icon-btn" title="Dəvəti yenidən göndər" disabled="@_busy"
+                                                            @onclick="() => ResendInviteAsync(id)">
+                                                        <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button type="button" class="az-icon-btn is-danger" title="Hesabı sil" disabled="@_busy"
+                                                            @onclick="() => DeleteTeacherAsync(id)">
+                                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+                break;
+
             case AdminTab.Audit:
                 <header class="az-admin-head">
                     <div>
@@ -434,7 +516,7 @@
                                                 <span class="az-table-title">@row.ActorName</span>
                                                 @if (row.ActorRole is not null)
                                                 {
-                                                    <small>@(row.ActorRole == "Admin" ? "Admin" : "Tələbə")</small>
+                                                    <small>@RoleLabel(row.ActorRole)</small>
                                                 }
                                             </td>
                                             <td>@(row.Details ?? "—")</td>
@@ -463,12 +545,13 @@
 <SiteFooter />
 
 @code {
-    private enum AdminTab { Schedule, Groups, Announcements, Semester, Audit }
+    private enum AdminTab { Schedule, Groups, Teachers, Announcements, Semester, Audit }
 
     private static readonly (AdminTab Tab, string Label, string Icon)[] Tabs =
     {
         (AdminTab.Schedule, "Dərs cədvəli", "fa-regular fa-calendar"),
         (AdminTab.Groups, "Qruplar", "fa-solid fa-users"),
+        (AdminTab.Teachers, "Müəllimlər", "fa-solid fa-chalkboard-user"),
         (AdminTab.Announcements, "Elanlar", "fa-solid fa-bullhorn"),
         (AdminTab.Semester, "Semestr", "fa-solid fa-sliders"),
         (AdminTab.Audit, "Audit jurnalı", "fa-solid fa-clipboard-list")
@@ -497,6 +580,10 @@
 
     private CreateFacultyRequest _facultyForm = new();
     private EditContext _facultyContext = default!;
+
+    private List<TeacherDto> _teachers = new();
+    private CreateTeacherRequest _teacherForm = new();
+    private EditContext _teacherContext = default!;
 
     private PagedResult<AnnouncementDto>? _announcements;
     private int _announcementPage = 1;
@@ -543,9 +630,11 @@
     {
         _groupContext = new EditContext(_groupForm);
         _facultyContext = new EditContext(_facultyForm);
+        _teacherContext = new EditContext(_teacherForm);
         _tab = TabQuery?.ToLowerInvariant() switch
         {
             "groups" => AdminTab.Groups,
+            "teachers" => AdminTab.Teachers,
             "announcements" => AdminTab.Announcements,
             "semester" => AdminTab.Semester,
             "audit" => AdminTab.Audit,
@@ -571,6 +660,9 @@
         {
             case AdminTab.Schedule:
                 await LoadScheduleAsync();
+                break;
+            case AdminTab.Teachers:
+                _teachers = await AdminApi.GetTeachersAsync();
                 break;
             case AdminTab.Announcements:
                 await LoadAnnouncementsAsync(_announcementPage);
@@ -790,6 +882,56 @@
     {
         _notice = succeeded ? success : null;
         _error = succeeded ? null : error;
+    }
+
+    private static string RoleLabel(string? role) => role switch
+    {
+        "Admin" => "Admin",
+        "Teacher" => "Müəllim",
+        _ => "Tələbə"
+    };
+
+    // ===== müəllimlər =====
+    private async Task CreateTeacherAsync()
+    {
+        _busy = true;
+        var result = await AdminApi.CreateTeacherAsync(_teacherForm);
+        _busy = false;
+
+        Report(result.Succeeded, $"{_teacherForm.FullName} üçün hesab yaradıldı və dəvət göndərildi.", result.Error);
+        if (!result.Succeeded)
+            return;
+
+        _teacherForm = new CreateTeacherRequest();
+        _teacherContext = new EditContext(_teacherForm);
+        _teachers = await AdminApi.GetTeachersAsync();
+    }
+
+    private async Task ResendInviteAsync(Guid teacherId)
+    {
+        _busy = true;
+        var result = await AdminApi.ResendInviteAsync(teacherId);
+        _busy = false;
+
+        Report(result.Succeeded, "Dəvət məktubu yenidən göndərildi.", result.Error);
+    }
+
+    private async Task DeleteTeacherAsync(Guid teacherId)
+    {
+        var teacher = _teachers.FirstOrDefault(t => t.Id == teacherId);
+        if (teacher is null)
+            return;
+
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{teacher.FullName}» müəllim hesabını silmək istəyirsiniz?"))
+            return;
+
+        _busy = true;
+        var result = await AdminApi.DeleteTeacherAsync(teacherId);
+        _busy = false;
+
+        Report(result.Succeeded, $"{teacher.FullName} hesabı silindi.", result.Error);
+        if (result.Succeeded)
+            _teachers = await AdminApi.GetTeachersAsync();
     }
 
     // ===== semestr =====

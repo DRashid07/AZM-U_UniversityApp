@@ -153,7 +153,9 @@ public class ProductionGuardTests
         ("Jwt:Key", "prod-key-0123456789-0123456789-0123456789"),
         ("Email:Smtp:Host", "smtp.example.com"),
         ("Web:BaseUrl", "https://portal.azmiu.edu.az"),
-        ("AllowedHosts", "*")
+        ("AllowedHosts", "*"),
+        ("Storage:Provider", "AzureBlob"),
+        ("Storage:Blob:ServiceUri", "https://azmiustorage.blob.core.windows.net")
     };
 
     [Fact]
@@ -174,6 +176,27 @@ public class ProductionGuardTests
 
         Assert.Contains("Email:Smtp:Host", error.Message);
         Assert.Contains("Web:BaseUrl", error.Message);
+    }
+
+    /// <summary>Produksiyada disk anbarı yalnız volume ilə və şüurlu icazə ilə qəbul olunur.</summary>
+    [Fact]
+    public void LocalStorageInProduction_IsRejectedWithoutVolume()
+    {
+        var withoutVolume = Config(Valid.Where(v => !v.Item1.StartsWith("Storage:"))
+            .Append(("Storage:Provider", "Local"))
+            .ToArray());
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            ProductionGuard.Validate(withoutVolume, new FakeEnvironment(Environments.Production), HostRunMode.Normal));
+        Assert.Contains("Storage:Provider=Local", error.Message);
+
+        var dockerVolume = Config(Valid.Where(v => !v.Item1.StartsWith("Storage:"))
+            .Append(("Storage:Provider", "Local"))
+            .Append(("Storage:AllowLocalInProduction", "true"))
+            .Append(("Storage:Local:Path", "/data/uploads"))
+            .ToArray());
+
+        ProductionGuard.Validate(dockerVolume, new FakeEnvironment(Environments.Production), HostRunMode.Normal);
     }
 
     [Fact]

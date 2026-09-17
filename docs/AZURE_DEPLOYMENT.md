@@ -14,7 +14,7 @@ PostgreSQL Flexible Server. Bütün komandalar **PowerShell** üçündür.
                     azmiu-api  (Container App, daxili ingress)
                         │
                         ├── PostgreSQL Flexible Server B1ms (paylaşılan mühitdə: public + firewall; öz mühitdə: privat VNet)
-                        ├── Storage Account (yalnız Data Protection açarları)
+                        ├── Storage Account (Data Protection açarları + tələbə buludunun faylları)
                         └── Key Vault (secret-lər + açarları sarıyan RSA açarı, RBAC + managed identity)
 
 azmiu-migrate (Container Apps Job) — hər deploy-dan əvvəl miqrasiya + rollar + admin, bir dəfə işləyir
@@ -25,7 +25,9 @@ V7-dən fərqlər:
 
 - **API daxili ingress-dədir** (`apiExternal=false`). AZMİU-da brauzer API-yə birbaşa getmir: bütün çağırışları Web
   serverdə edir. Ona görə API-nin xarici ünvanı yoxdur, Web onu `https://azmiu-api.internal.<mühit-domeni>` ilə çağırır.
-- Media yükləməsi yoxdur: Storage yalnız Data Protection açarları üçündür, CORS və SAS yoxdur.
+- Fayl yükləməsi yalnız tələbə buludundadır (PDF dərs materialları, sərbəst işlər): eyni Storage hesabında privat
+  `cloud` konteyneri, managed identity ilə. Brauzerə SAS linki verilmir və CORS lazım deyil — fayl həmişə
+  Web → API zənciri ilə axınla gəlir, ona görə hər endirmədə icazə yenidən yoxlanılır.
 - Sessiya tokenləri (Web) PostgreSQL-də, `azmiu_web.session_tokens` cədvəlindədir (şifrələnmiş).
 - `maxReplicas=1`: output cache, 2FA kodlarının təkrar istifadə qoruması və Web-in 30 saniyəlik token keşi yaddaşdadır.
 - `student` profili: `minReplicas=0`. İstifadə olunmayanda compute pulu getmir, ilk sorğu isə 10–30 saniyə gecikir
@@ -167,6 +169,9 @@ trafik almır.
    yoxdur, qeydiyyat forması isə qrup seçimi tələb edir — yəni qruplar yaradılmayana qədər tələbələr qeydiyyatdan
    keçə bilmir.
 5. **Admin paneli → Semestr**: semestrin başlama tarixi və ilk həftənin növü (üst/alt).
+6. **Admin paneli → Müəllimlər**: müəllim hesablarını burada yaradın (ad + e-poçt). Hər birinə dəvət məktubu gedir və
+   şifrəni «Şifrəni unutdum» səhifəsində özləri təyin edir. Bundan sonra müəllimlər buludda fənn açıb dərs materialı
+   yükləyə və sərbəst iş tapşırığı verə bilir.
 
 ## 6. Smoke test
 
@@ -241,6 +246,28 @@ az containerapp update -g azmiu-rg -n azmiu-api --set-env-vars API_DOCS_ENABLED=
 
 API daxili ingress-dədir, ona görə sənədlər internetdən onsuz da görünmür — ünvana mühit daxilindən baxılır.
 `API_DOCS_VISIBILITY=public` yalnız API xarici ingress-ə çıxarılarsa məna kəsb edir və tövsiyə olunmur.
+
+### Tələbə buludunun faylları
+
+Dərs materialları və sərbəst işlər Storage hesabındakı privat `cloud` konteynerindədir. Bicep onu yaradır və API-nin
+managed identity-sinə (`Storage Blob Data Contributor`) icazə verir; app-lara bu dəyişənlər qoyulur:
+
+| Dəyişən | Dəyər |
+|---|---|
+| `Storage__Provider` | `AzureBlob` |
+| `Storage__Blob__ServiceUri` | Storage hesabının blob endpoint-i |
+| `Storage__Blob__Container` | `cloud` |
+
+Anbar əlçatmaz olsa (yanlış ünvan, silinmiş icazə) `/health/startup` **Unhealthy** qaytarır və yeni revision trafik
+almır. Vəziyyəti yoxlamaq:
+
+```powershell
+az storage blob list --account-name <storage-adı> --container-name cloud --auth-mode login -o table
+```
+
+Disk anbarı (`Storage:Provider=Local`) produksiyada yalnız volume ilə və `Storage:AllowLocalInProduction=true` ilə
+qəbul olunur — Container Apps-da konteyner yenidən qalxanda fayllar itərdi, ona görə Azure-da həmişə Blob işlədilir.
+Faylların ölçüsü: material ≤ 50 MB, sərbəst iş ≤ 25 MB (`CloudLimits`).
 
 ## 9. Dayandırma, işə salma, silmə
 

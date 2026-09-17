@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Azmiu.Api.Auth;
+using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
 using Azmiu.Shared.Dtos.Auth;
@@ -56,6 +57,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"azmiu-test-{Guid.NewGuid():N}.db");
 
+    /// <summary>Bulud faylları test qovluğuna yazılır — layihənin öz uploads qovluğuna toxunulmur.</summary>
+    private readonly string _storagePath = Path.Combine(Path.GetTempPath(), $"azmiu-test-files-{Guid.NewGuid():N}");
+
     public TestEmailSender Emails { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -68,6 +72,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("SeedAdmin:Email", AdminEmail);
         builder.UseSetting("SeedAdmin:Password", AdminPassword);
         builder.UseSetting("Seed:DemoData", "true");
+        builder.UseSetting("Storage:Provider", "Local");
+        builder.UseSetting("Storage:Local:Path", _storagePath);
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "1000000");
         builder.UseSetting("RateLimiting:Social:PermitLimit", "1000000");
 
@@ -79,7 +85,9 @@ public class ApiFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>E-poçtu təsdiqlənmiş tələbə hesabı birbaşa yaradılır (qeydiyyat axını ayrıca yoxlanılır).</summary>
-    public async Task<string> CreateStudentAsync(string? password = null)
+    public Task<string> CreateStudentAsync(string? password = null) => CreateStudentAsync(null, password);
+
+    public async Task<string> CreateStudentAsync(int? groupId, string? password = null)
     {
         var email = $"student_{Guid.NewGuid():N}@test.azmiu";
         using var scope = Services.CreateScope();
@@ -90,6 +98,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             Email = email,
             EmailConfirmed = true,
             FullName = "Test Tələbə",
+            GroupId = groupId,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -97,6 +106,34 @@ public class ApiFactory : WebApplicationFactory<Program>
         Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(e => e.Description)));
         await users.AddToRoleAsync(user, Roles.Student);
         return email;
+    }
+
+    /// <summary>Müəllim hesabı (real axında bunu admin yaradır və şifrəni müəllim özü təyin edir).</summary>
+    public async Task<string> CreateTeacherAsync(string? password = null)
+    {
+        var email = $"teacher_{Guid.NewGuid():N}@test.azmiu";
+        using var scope = Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = "Test Müəllim",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var created = await users.CreateAsync(user, password ?? DefaultPassword);
+        Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(e => e.Description)));
+        await users.AddToRoleAsync(user, Roles.Teacher);
+        return email;
+    }
+
+    /// <summary>Testlər üçün bazaya birbaşa müraciət (məs. son tarixi keçmişə çəkmək).</summary>
+    public async Task WithDbAsync(Func<AppDbContext, Task> action)
+    {
+        using var scope = Services.CreateScope();
+        await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     public async Task<AuthResponse> LoginAsync(HttpClient client, string email, string? password = null)
@@ -124,5 +161,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             try { File.Delete(file); } catch (IOException) { }
         }
+
+        try { Directory.Delete(_storagePath, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }

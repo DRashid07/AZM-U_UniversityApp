@@ -5,7 +5,8 @@ Azərbaycan Memarlıq və İnşaat Universitetinin tələbələri üçün portal
 - **Üst / alt həftə** — bu günün hansı həftə olduğu semestrin başlama tarixindən avtomatik hesablanır.
 - **Dərs cədvəli** — fakültə və qrup üzrə; hər dərs "hər həftə", "yalnız üst" və ya "yalnız alt" həftə kimi işarələnir.
 - **Elanlar** — universitetin rəsmi elanları və tələbələrin öz yerləşdirdiyi elanlar (itirilmiş əşya, kitab, yaşayış, dərnək və s.).
-- **Admin paneli** — cədvəli, qrupları, elanları və semestr ayarlarını idarə etmək.
+- **Tələbə buludu** — müəllim qrupu üçün fənn açır, PDF dərs materiallarını yükləyir və sərbəst iş tapşırığı verir; tələbə materialları endirir və işini son tarixə qədər göndərir.
+- **Admin paneli** — cədvəli, qrupları, müəllimləri, elanları və semestr ayarlarını idarə etmək.
 
 Dizayn və quruluş **Project V7 (Kursolog)** əsasındadır: eyni tokenlər (`--kd-*`), açıq/tünd tema, Api + Blazor Web (BFF) + Shared qatları.
 Rənglər və loqo isə [azmiu.edu.az](https://www.azmiu.edu.az)-dandır: göy `#1C4385`, loqonun göyü `#2974B9`, narıncı `#F39313`
@@ -19,7 +20,7 @@ Quruluş V7 ilə eynidir:
 
 ```
 src/
-  Azmiu.Api          ASP.NET Core Web API — Identity, JWT + refresh token, 2FA, audit, OpenAPI/Scalar, EF Core (PostgreSQL / SQLite)
+  Azmiu.Api          ASP.NET Core Web API — Identity, JWT + refresh token, 2FA, bulud faylları, audit, OpenAPI/Scalar, EF Core (PostgreSQL / SQLite)
   Azmiu.Web          Blazor Web App — cookie sessiya, tokenlər serverdə (BFF), CSP, SEO, SSR + InteractiveServer
   Azmiu.Shared       DTO-lar, enum-lar, üst/alt həftə hesabı (SemesterCalendar)
 tests/
@@ -47,10 +48,11 @@ dotnet run --project src/Azmiu.Web     # http://localhost:5387
 
 Demo hesablar (yalnız development):
 
-| Rol    | E-poçt               | Şifrə        |
-|--------|----------------------|--------------|
-| Tələbə | telebe@azmiu.edu.az  | Telebe12345  |
-| Admin  | admin@azmiu.edu.az   | Admin12345   |
+| Rol     | E-poçt                | Şifrə         |
+|---------|-----------------------|---------------|
+| Tələbə  | telebe@azmiu.edu.az   | Telebe12345   |
+| Müəllim | muellim@azmiu.edu.az  | Muellim12345  |
+| Admin   | admin@azmiu.edu.az    | Admin12345    |
 
 ## Qeydiyyat və təhlükəsizlik (V7 kimi)
 
@@ -101,6 +103,28 @@ Başqa qaydalar:
   anonim GET-lər üçün output cache (fakültələr 5 dəq, cədvəl 1 dəq, elanlar 30 san), dəyişiklikdə teq ilə dərhal silinir.
 - `--migrate-only` / `--bootstrap-admin`: API image-i baxım rejimində işləyib çıxır (Azure migrate job, Docker `migrate` servisi).
 
+## Tələbə buludu
+
+Başlıqdakı **Bulud** (`/cloud`) müəllim və tələbə üçün fərqli açılır.
+
+**Müəllim:** qrup üzrə fənn açır → fənnə **PDF dərs materialları** yükləyir → **sərbəst iş tapşırığı** verir (başlıq, izah, son tarix)
+→ gələn işləri siyahıda görür, endirir və 10 ballıq sistemdə qiymətləndirib rəy yazır.
+
+**Tələbə:** qrupunun fənlərini görür, materialları endirir və tapşırığa öz işini göndərir. Son tarixə qədər yeni fayl köhnəsini
+əvəz edir, iş geri götürülə bilir; müəllim yoxladıqdan sonra isə dəyişmir və bal ilə rəy tələbəyə görünür.
+
+Qaydalar:
+
+- **Fayllar:** material yalnız **PDF** (≤ 50 MB), sərbəst iş **PDF / DOCX / PPTX** (≤ 25 MB). Uzantı ilə yanaşı faylın ilk baytları
+  yoxlanılır və content type serverdə təyin olunur — adı dəyişdirilmiş fayl keçmir.
+- **Görünürlük:** materialı qrupun tələbələri və fənnin müəllimi görür; sərbəst işi isə **yalnız sahibi və həmin müəllim** — qrup
+  yoldaşları da yox. Fayl heç vaxt birbaşa anbar linki ilə verilmir: hər endirmə API-dən keçir və icazə yenidən yoxlanılır.
+- **Müəllim hesabını yalnız admin yaradır** (`/admin?tab=teachers`): ad və e-poçt yazılır, müəllimə dəvət məktubu gedir və o,
+  «Şifrəni unutdum» axını ilə şifrəsini özü təyin edir. Qeydiyyat forması ilə müəllim rolunu almaq mümkün deyil.
+- **Anbar:** development-də `uploads/` qovluğu, Docker-də volume, Azure-da Blob konteyneri (`cloud`, managed identity ilə).
+  Produksiyada disk anbarı `Storage:AllowLocalInProduction=true` olmadan qəbul edilmir — `ProductionGuard` API-ni qaldırmır.
+- Fənn və ya tapşırıq silinəndə ona bağlı bütün fayllar da anbardan silinir; fənləri olan müəllim hesabı silinmir.
+
 ## Audit jurnalı
 
 İdarəetmə əməliyyatları `AuditLogs` cədvəlində iz qoyur: kim (ad, rol, IP), nə vaxt, hansı resursla nə etdi.
@@ -131,8 +155,8 @@ parol bərpası və 2FA hadisələrində yazılır (`AuditActions` siyahısı).
 ## Testlər
 
 ```powershell
-dotnet test tests/Azmiu.Tests          # 66 test: 2FA, hosting, keş, fakültələr, audit, API sənədləri, SEO, ProductionGuard, CSP, BffTokenProvider
-dotnet test tests/Azmiu.E2E.Tests      # 9 Playwright testi (Chromium lazımdır)
+dotnet test tests/Azmiu.Tests          # 90 test: 2FA, hosting, keş, fakültələr, bulud, müəllim hesabları, audit, API sənədləri, SEO, ProductionGuard, CSP, BffTokenProvider
+dotnet test tests/Azmiu.E2E.Tests      # 11 Playwright testi (Chromium lazımdır)
 ```
 
 Chromium yoxdursa: `pwsh tests/Azmiu.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium`.

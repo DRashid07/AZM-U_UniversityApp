@@ -30,6 +30,40 @@ public abstract class ApiClientBase
         return await Http.SendAsync(request, ct);
     }
 
+    /// <summary>Fayl yükləməsi: hazır <see cref="HttpContent"/> (multipart) olduğu kimi API-yə ötürülür.</summary>
+    protected async Task<HttpResponseMessage> SendContentAsync(HttpMethod method, string url, HttpContent content, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(method, url) { Content = content };
+
+        var token = await _tokens.GetAccessTokenAsync(ct);
+        if (!string.IsNullOrEmpty(token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        return await Http.SendAsync(request, ct);
+    }
+
+    /// <summary>
+    /// Fayl endirməsi: cavab yaddaşa yığılmır, başlıqlar gələn kimi qaytarılır və məzmun axınla ötürülür.
+    /// Cavabı çağıran tərəf bağlamalıdır.
+    /// </summary>
+    protected async Task<HttpResponseMessage> OpenStreamAsync(string url, CancellationToken ct = default)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+
+        var token = await _tokens.GetAccessTokenAsync(ct);
+        if (!string.IsNullOrEmpty(token))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        try
+        {
+            return await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        }
+        finally
+        {
+            request.Dispose();
+        }
+    }
+
     /// <summary>Oxuma sorğuları: API əlçatmazdırsa səhifə çökmür, boş vəziyyət göstərir.</summary>
     protected async Task<T?> GetOrDefaultAsync<T>(string url, CancellationToken ct)
     {

@@ -1,0 +1,246 @@
+@* Tələbənin bulud görünüşü: qrupunun fənləri, materialları və sərbəst iş tapşırıqları. *@
+@inject CloudApiClient CloudApi
+
+<div class="az-admin az-cloud">
+    <aside class="az-admin-rail az-card">
+        <div class="az-admin-rail-h"><i class="fa-solid fa-book" aria-hidden="true"></i> Fənlər</div>
+
+        @if (_courses.Count == 0)
+        {
+            <p class="az-cloud-rail-empty">Qrupunuz üçün hələ fənn açılmayıb.</p>
+        }
+        @foreach (var course in _courses)
+        {
+            var value = course.Id;
+            <button type="button" class="az-admin-nav-item @(_courseId == value ? "is-on" : null)"
+                    aria-current="@(_courseId == value ? "page" : null)" @onclick="() => SelectCourseAsync(value)">
+                <i class="fa-solid fa-folder" aria-hidden="true"></i>
+                <span class="az-cloud-rail-text">
+                    <b>@course.Subject</b>
+                    <small>@course.TeacherName</small>
+                </span>
+                @if (course.PendingCount > 0)
+                {
+                    <span class="az-count" title="Göndərilməmiş tapşırıq">@course.PendingCount</span>
+                }
+            </button>
+        }
+    </aside>
+
+    <section class="az-admin-main">
+        @if (_notice is not null)
+        {
+            <div class="az-alert ok" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>@_notice</span></div>
+        }
+        @if (_error is not null)
+        {
+            <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+        }
+
+        @if (_courses.Count == 0)
+        {
+            <BrandedState Icon="fa-solid fa-cloud" Title="Bulud hələ boşdur"
+                          Description="Müəllimləriniz fənn açanda dərs materialları və sərbəst iş tapşırıqları burada görünəcək." />
+        }
+        else if (_detail is not null)
+        {
+            var course = _detail.Course;
+
+            <header class="az-admin-head">
+                <div>
+                    <h1>@course.Subject</h1>
+                    <p>@course.TeacherName · @course.GroupCode</p>
+                </div>
+            </header>
+
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-regular fa-file-pdf" aria-hidden="true"></i> Dərs materialları</h2>
+                </div>
+                <div class="az-card-b az-form">
+                    @if (_detail.Materials.Count == 0)
+                    {
+                        <p class="az-muted">Bu fənn üçün hələ material yüklənməyib.</p>
+                    }
+                    else
+                    {
+                        <ul class="az-file-list">
+                            @foreach (var material in _detail.Materials)
+                            {
+                                <li class="az-file-row">
+                                    <i class="fa-regular fa-file-pdf az-file-ic" aria-hidden="true"></i>
+                                    <span class="az-file-text">
+                                        <b>@material.Title</b>
+                                        <small>@material.FileName · @material.SizeText · @Format.DateTime(material.CreatedAt)</small>
+                                    </span>
+                                    <a class="az-btn az-btn-sm" href="/cloud/materials/@material.Id">
+                                        <i class="fa-solid fa-download" aria-hidden="true"></i> Endir
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> Sərbəst işlər</h2>
+                    <span class="az-muted">@CloudLimits.Describe(CloudLimits.SubmissionExtensions, CloudLimits.SubmissionMaxBytes)</span>
+                </div>
+                <div class="az-card-b az-form">
+                    @if (_detail.Assignments.Count == 0)
+                    {
+                        <p class="az-muted">Hələ tapşırıq verilməyib.</p>
+                    }
+                </div>
+            </section>
+
+            @foreach (var assignment in _detail.Assignments)
+            {
+                var id = assignment.Id;
+                var mine = assignment.MySubmission;
+                <section class="az-card az-assignment">
+                    <div class="az-card-h">
+                        <h2>@assignment.Title</h2>
+                        <span class="az-pill @Labels.SubmissionTone(mine?.IsReviewed ?? false, mine is not null, assignment.IsClosed)">
+                            @Labels.SubmissionState(mine?.IsReviewed ?? false, mine is not null, assignment.IsClosed)
+                        </span>
+                    </div>
+                    <div class="az-card-b az-form">
+                        @if (!string.IsNullOrWhiteSpace(assignment.Description))
+                        {
+                            <p class="az-cloud-desc">@assignment.Description</p>
+                        }
+
+                        <p class="az-cloud-due @(assignment.IsClosed ? "is-closed" : null)">
+                            <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                            Son tarix: <b>@Format.DateTime(assignment.DueAt)</b>
+                            @if (assignment.IsClosed)
+                            {
+                                <span> — qəbul bağlanıb</span>
+                            }
+                        </p>
+
+                        @if (mine is not null)
+                        {
+                            <ul class="az-file-list">
+                                <li class="az-file-row">
+                                    <i class="fa-regular fa-file az-file-ic" aria-hidden="true"></i>
+                                    <span class="az-file-text">
+                                        <b>Göndərdiyiniz iş</b>
+                                        <small>@mine.FileName · @mine.SizeText · @Format.DateTime(mine.CreatedAt)</small>
+                                    </span>
+                                    <a class="az-btn az-btn-ghost az-btn-sm" href="/cloud/submissions/@mine.Id">
+                                        <i class="fa-solid fa-download" aria-hidden="true"></i> Endir
+                                    </a>
+                                    @if (!mine.IsReviewed && !assignment.IsClosed)
+                                    {
+                                        <button type="button" class="az-icon-btn is-danger" title="Geri götür" disabled="@_busy"
+                                                @onclick="() => WithdrawAsync(mine.Id)">
+                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        </button>
+                                    }
+                                </li>
+                            </ul>
+
+                            @if (mine.IsReviewed)
+                            {
+                                <div class="az-alert ok" role="status">
+                                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                                    <span>
+                                        Müəllim işinizi yoxladı@(mine.Score is { } score ? $" — {score} bal" : string.Empty).
+                                        @if (!string.IsNullOrWhiteSpace(mine.Feedback))
+                                        {
+                                            <span class="az-cloud-note">«@mine.Feedback»</span>
+                                        }
+                                    </span>
+                                </div>
+                            }
+                        }
+
+                        @if (!assignment.IsClosed && mine?.IsReviewed != true)
+                        {
+                            <SubmissionUpload @key="id" AssignmentId="id" Ready="_ready" Resubmit="@(mine is not null)"
+                                              OnSubmitted="OnSubmittedAsync" OnError="ShowError" />
+                        }
+                    </div>
+                </section>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private List<CourseDto> _courses = new();
+    private int? _courseId;
+    private CourseDetailDto? _detail;
+
+    private bool _ready;
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _courses = await CloudApi.GetCoursesAsync();
+        if (_courses.Count > 0)
+            await SelectCourseAsync(_courses[0].Id);
+    }
+
+    private async Task SelectCourseAsync(int courseId)
+    {
+        _courseId = courseId;
+        _notice = _error = null;
+        _detail = await CloudApi.GetCourseAsync(courseId);
+        if (_detail is null)
+            _error = "Fənn yüklənmədi.";
+    }
+
+    private void ShowError(string? error)
+    {
+        _error = error;
+        if (error is not null)
+            _notice = null;
+    }
+
+    private async Task OnSubmittedAsync()
+    {
+        _error = null;
+        _notice = "İşiniz müəllimə göndərildi.";
+        await ReloadAsync();
+    }
+
+    private async Task WithdrawAsync(int submissionId)
+    {
+        _busy = true;
+        _notice = _error = null;
+        var result = await CloudApi.WithdrawSubmissionAsync(submissionId);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        _notice = "İş geri götürüldü — son tarixə qədər yenisini göndərə bilərsiniz.";
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _courses = await CloudApi.GetCoursesAsync();
+        if (_courseId is { } courseId)
+            _detail = await CloudApi.GetCourseAsync(courseId);
+    }
+}

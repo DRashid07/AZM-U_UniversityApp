@@ -1,0 +1,41 @@
+@page "/cloud"
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+<PageTitle>Bulud | AZMİU</PageTitle>
+
+<SiteHeader Section="cloud" />
+
+<main class="az-page">
+    <AuthorizeView Roles="Teacher">
+        <Authorized>
+            <TeacherCloud />
+        </Authorized>
+        <NotAuthorized>
+            <AuthorizeView Roles="Student" Context="student">
+                <Authorized>
+                    @if (student.User.FindFirst(BffClaims.GroupId) is null)
+                    {
+                        <BrandedState Icon="fa-solid fa-users-slash" Title="Qrupunuz təyin olunmayıb"
+                                      Description="Bulud qrupa görə qurulur. Qrupunuzun təyin olunması üçün tədris şöbəsinə müraciət edin." />
+                    }
+                    else
+                    {
+                        <StudentCloud />
+                    }
+                </Authorized>
+                <NotAuthorized>
+                    @* Admin: buludda öz materialı yoxdur, müəllim hesablarını isə admin panelindən idarə edir. *@
+                    <BrandedState Icon="fa-solid fa-cloud" Title="Bulud müəllim və tələbələr üçündür"
+                                  Description="Müəllim hesablarını admin panelindəki «Müəllimlər» bölməsində yaradın — fənləri və materialları onlar özləri idarə edir.">
+                        <Actions>
+                            <a class="az-btn" href="/admin?tab=teachers">Admin panelinə keç</a>
+                        </Actions>
+                    </BrandedState>
+                </NotAuthorized>
+            </AuthorizeView>
+        </NotAuthorized>
+    </AuthorizeView>
+</main>
+
+<SiteFooter />

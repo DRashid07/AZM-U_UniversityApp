@@ -1,4 +1,5 @@
-// AZMİU-da media yükləməsi yoxdur: Storage yalnız Data Protection açarları üçündür (API və Web ayrı bloblar).
+// Storage iki şey üçündür: Data Protection açarları (API və Web ayrı bloblar) və tələbə buludunun faylları
+// (dərs materialları, sərbəst işlər). Konteynerlər privatdır — fayllar yalnız API vasitəsilə verilir, SAS linki yoxdur.
 param storageName string
 param location string
 param tags object
@@ -42,6 +43,14 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01'
 resource dataProtectionContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   parent: blobService
   name: 'dataprotection'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource cloudContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'cloud'
   properties: {
     publicAccess: 'None'
   }

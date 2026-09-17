@@ -91,6 +91,7 @@ if ($login.Code -eq 200) {
 
 Test-Endpoint 'Web /login-2fa' "https://$WebFqdn/login-2fa" @(200) | Out-Null
 Test-Endpoint 'Web /security (anonim -> login)' "https://$WebFqdn/security" @(302) | Out-Null
+Test-Endpoint 'Web /cloud (anonim -> login)' "https://$WebFqdn/cloud" @(302) | Out-Null
 Test-Endpoint 'Web /admin (anonim 404 olmali)' "https://$WebFqdn/admin" @(404) | Out-Null
 Test-Endpoint 'Web /favicon.svg' "https://$WebFqdn/favicon.svg" @(200) | Out-Null
 

@@ -97,6 +97,10 @@ var apiEnv = [
   { name: 'Web__BaseUrl', value: webBaseUrl }
   { name: 'DataProtection__BlobUri', value: '${storageBlobEndpoint}dataprotection/api-keys.xml' }
   { name: 'DataProtection__KeyVaultKeyUri', value: dataProtectionKeyUri }
+  // Tələbə buludunun faylları: eyni storage hesabında «cloud» konteyneri, managed identity ilə.
+  { name: 'Storage__Provider', value: 'AzureBlob' }
+  { name: 'Storage__Blob__ServiceUri', value: storageBlobEndpoint }
+  { name: 'Storage__Blob__Container', value: 'cloud' }
   { name: 'ForwardedHeaders__TrustAllProxies', value: 'true' }
   { name: 'Seed__DemoData', value: 'false' }
 ]

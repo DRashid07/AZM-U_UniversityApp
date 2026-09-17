@@ -1,0 +1,82 @@
+@* Bir tapşırıq üçün fayl seçimi və göndərmə. Hər tapşırığın öz komponenti var: dövr içindəki
+   ortaq InputFile-da seçilən fayl hansı tapşırığa aid olduğunu itirirdi. *@
+@inject CloudApiClient CloudApi
+
+<div class="az-cloud-upload">
+    <label class="az-field">
+        <span class="az-label">Fayl</span>
+        <InputFile class="az-file" accept="@CloudLimits.Accept(CloudLimits.SubmissionExtensions)"
+                   OnChange="OnFileSelected" disabled="@(!Ready || _busy)" />
+        @if (_file is not null)
+        {
+            <span class="az-field-foot az-muted">@_file.Name · @CloudLimits.Size(_file.Size)</span>
+        }
+    </label>
+
+    <label class="az-field">
+        <span class="az-label">Müəllimə qeyd (könüllü)</span>
+        <input class="az-input" maxlength="1000" placeholder="məs. 2-ci hissəni əlavə etdim"
+               @bind="_note" @bind:event="oninput" disabled="@(!Ready || _busy)" />
+    </label>
+
+    <button type="button" class="az-btn" disabled="@(!Ready || _busy || _file is null)" @onclick="SubmitAsync">
+        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> @(Resubmit ? "Yenisini göndər" : "Göndər")
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int AssignmentId { get; set; }
+
+    /// <summary>Tələbə artıq iş göndəribsə düymənin mətni dəyişir.</summary>
+    [Parameter] public bool Resubmit { get; set; }
+
+    /// <summary>Səhifə interaktiv olana qədər forma sönülüdür.</summary>
+    [Parameter] public bool Ready { get; set; }
+
+    /// <summary>Uğurlu göndərişdən sonra valideyn siyahını təzələyir; xəta mətni də ora ötürülür.</summary>
+    [Parameter] public EventCallback OnSubmitted { get; set; }
+
+    [Parameter] public EventCallback<string?> OnError { get; set; }
+
+    private IBrowserFile? _file;
+    private string? _note;
+    private bool _busy;
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file.Size > CloudLimits.SubmissionMaxBytes)
+        {
+            _file = null;
+            await OnError.InvokeAsync($"Fayl {CloudLimits.Size(CloudLimits.SubmissionMaxBytes)} həddini aşır.");
+            return;
+        }
+
+        _file = file;
+        await OnError.InvokeAsync(null);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_file is null)
+            return;
+
+        _busy = true;
+        await OnError.InvokeAsync(null);
+
+        await using var stream = _file.OpenReadStream(CloudLimits.SubmissionMaxBytes);
+        var result = await CloudApi.SubmitAsync(AssignmentId, _note, stream, _file.Name);
+
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            await OnError.InvokeAsync(result.Error);
+            return;
+        }
+
+        _file = null;
+        _note = null;
+        await OnSubmitted.InvokeAsync();
+    }
+}

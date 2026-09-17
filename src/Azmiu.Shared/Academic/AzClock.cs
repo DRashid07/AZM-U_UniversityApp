@@ -24,6 +24,10 @@ public static class AzClock
 
     public static DateOnly Today => DateOnly.FromDateTime(Now);
 
+    /// <summary>Formada yazılan Bakı vaxtını UTC-yə çevirir (son tarix hər yerdə eyni anı göstərsin).</summary>
+    public static DateTime FromAz(DateTime local) =>
+        TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Zone);
+
     public static DateTime ToAz(this DateTime value)
     {
         var utc = value.Kind == DateTimeKind.Local

@@ -33,6 +33,16 @@ public static class AuditActions
     public const string AnnouncementUnpinned = "AnnouncementUnpinned";
     public const string UserRegistered = "UserRegistered";
     public const string PasswordReset = "PasswordReset";
+    public const string TeacherCreated = "TeacherCreated";
+    public const string TeacherInvited = "TeacherInvited";
+    public const string TeacherDeleted = "TeacherDeleted";
+    public const string CourseCreated = "CourseCreated";
+    public const string CourseDeleted = "CourseDeleted";
+    public const string MaterialUploaded = "MaterialUploaded";
+    public const string MaterialDeleted = "MaterialDeleted";
+    public const string AssignmentCreated = "AssignmentCreated";
+    public const string AssignmentDeleted = "AssignmentDeleted";
+    public const string SubmissionReviewed = "SubmissionReviewed";
     public const string TwoFactorEnabled = "TwoFactorEnabled";
     public const string TwoFactorDisabled = "TwoFactorDisabled";
     public const string RecoveryCodesRegenerated = "RecoveryCodesRegenerated";
@@ -44,7 +54,10 @@ public static class AuditActions
         LessonCreated, LessonUpdated, LessonDeleted,
         AnnouncementDeleted, AnnouncementPinned, AnnouncementUnpinned,
         UserRegistered, PasswordReset,
-        TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRegenerated
+        TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRegenerated,
+        TeacherCreated, TeacherInvited, TeacherDeleted,
+        CourseCreated, CourseDeleted, MaterialUploaded, MaterialDeleted,
+        AssignmentCreated, AssignmentDeleted, SubmissionReviewed
     };
 }
 

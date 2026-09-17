@@ -19,4 +19,16 @@ public class AdminApiClient : ApiClientBase
         return await GetOrDefaultAsync<PagedResult<AuditLogDto>>(url, ct)
                ?? new PagedResult<AuditLogDto> { Page = page, PageSize = pageSize };
     }
+
+    public async Task<List<TeacherDto>> GetTeachersAsync(CancellationToken ct = default) =>
+        await GetOrDefaultAsync<List<TeacherDto>>("api/admin/teachers", ct) ?? new List<TeacherDto>();
+
+    public Task<ApiResult<TeacherDto>> CreateTeacherAsync(CreateTeacherRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<TeacherDto>(HttpMethod.Post, "api/admin/teachers", request, ct);
+
+    public Task<ApiResult<bool>> ResendInviteAsync(Guid teacherId, CancellationToken ct = default) =>
+        SendForResultAsync<bool>(HttpMethod.Post, $"api/admin/teachers/{teacherId}/invite", null, ct);
+
+    public Task<ApiResult<bool>> DeleteTeacherAsync(Guid teacherId, CancellationToken ct = default) =>
+        SendForResultAsync<bool>(HttpMethod.Delete, $"api/admin/teachers/{teacherId}", null, ct);
 }

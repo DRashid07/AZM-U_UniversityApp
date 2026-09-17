@@ -18,6 +18,7 @@ public static partial class ApiDocCatalog
         AddAcademic(map);
         AddSchedule(map);
         AddAnnouncements(map);
+        AddCloud(map);
         AddAdmin(map);
         return map;
     }

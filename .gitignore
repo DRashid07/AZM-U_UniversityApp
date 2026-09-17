@@ -35,3 +35,6 @@ Thumbs.db
 
 ## Claude Code şəxsi ayarları
 .claude/settings.local.json
+
+## Lokal bulud faylları (dərs materialları, sərbəst işlər) — inkişafda diskə yazılır
+uploads/

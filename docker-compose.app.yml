@@ -14,6 +14,10 @@ x-api-env: &api-env
   Jwt__Key: ${APP_JWT_KEY:?APP_JWT_KEY .env faylında təyin olunmalıdır (min 32 simvol)}
   Web__BaseUrl: ${APP_WEB_BASE_URL:-http://localhost:5487}
   DataProtection__FileSystemPath: /app/keys
+  # Bulud faylları volume-dadır (Azure-da bunun yerinə Blob işlədilir).
+  Storage__Provider: Local
+  Storage__Local__Path: /app/uploads
+  Storage__AllowLocalInProduction: "true"
   Email__Smtp__Host: ${APP_SMTP_HOST:-mailpit}
   Email__Smtp__Port: ${APP_SMTP_PORT:-1025}
   Email__Smtp__User: ${APP_SMTP_USER:-}
@@ -55,6 +59,7 @@ services:
       SeedAdmin__Password: ${APP_SEED_ADMIN_PASSWORD:-}
     volumes:
       - app-api-keys:/app/keys
+      - app-uploads:/app/uploads
     restart: "no"
     depends_on:
       appdb:
@@ -68,6 +73,7 @@ services:
       <<: *api-env
     volumes:
       - app-api-keys:/app/keys
+      - app-uploads:/app/uploads
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health/startup > /dev/null || exit 1"]
       interval: 15s
@@ -109,3 +115,4 @@ volumes:
   app-db-data:
   app-api-keys:
   app-web-keys:
+  app-uploads:

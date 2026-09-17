@@ -14,6 +14,8 @@ public static class DbInitializer
 {
     public const string DemoStudentEmail = "telebe@azmiu.edu.az";
     public const string DemoStudentPassword = "Telebe12345";
+    public const string DemoTeacherEmail = "muellim@azmiu.edu.az";
+    public const string DemoTeacherPassword = "Muellim12345";
 
     public static async Task InitializeAsync(IServiceProvider services, DbInitializerRun run)
     {
@@ -39,6 +41,7 @@ public static class DbInitializer
         {
             await SeedAcademicAsync(db);
             await SeedDemoStudentAsync(sp, db);
+            await SeedDemoTeacherAsync(sp, db);
             await SeedAnnouncementsAsync(sp, db);
         }
     }
@@ -225,6 +228,44 @@ public static class DbInitializer
         var created = await users.CreateAsync(student, DemoStudentPassword);
         if (created.Succeeded)
             await users.AddToRoleAsync(student, Roles.Student);
+    }
+
+    /// <summary>Demo müəllim: buludu inkişafda sınamaq üçün bir fənni də hazır gəlir.</summary>
+    private static async Task SeedDemoTeacherAsync(IServiceProvider sp, AppDbContext db)
+    {
+        var users = sp.GetRequiredService<UserManager<ApplicationUser>>();
+        var teacher = await users.FindByEmailAsync(DemoTeacherEmail);
+        if (teacher is null)
+        {
+            teacher = new ApplicationUser
+            {
+                UserName = DemoTeacherEmail,
+                Email = DemoTeacherEmail,
+                EmailConfirmed = true,
+                FullName = "Aygün Məmmədova"
+            };
+
+            var created = await users.CreateAsync(teacher, DemoTeacherPassword);
+            if (!created.Succeeded)
+                return;
+
+            await users.AddToRoleAsync(teacher, Roles.Teacher);
+        }
+
+        if (await db.Courses.AnyAsync())
+            return;
+
+        var groupId = await db.Groups.Where(g => g.Code == "İT-26-1").Select(g => (int?)g.Id).FirstOrDefaultAsync();
+        if (groupId is null)
+            return;
+
+        db.Courses.Add(new Course
+        {
+            TeacherId = teacher.Id,
+            GroupId = groupId.Value,
+            Subject = "Tikinti materialları"
+        });
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedAnnouncementsAsync(IServiceProvider sp, AppDbContext db)

@@ -107,6 +107,16 @@ public static class Labels
         AuditActions.TwoFactorEnabled => "2FA aktivləşdirildi",
         AuditActions.TwoFactorDisabled => "2FA söndürüldü",
         AuditActions.RecoveryCodesRegenerated => "Ehtiyat kodlar yeniləndi",
+        AuditActions.TeacherCreated => "Müəllim hesabı yaradıldı",
+        AuditActions.TeacherInvited => "Müəllimə dəvət göndərildi",
+        AuditActions.TeacherDeleted => "Müəllim hesabı silindi",
+        AuditActions.CourseCreated => "Fənn açıldı",
+        AuditActions.CourseDeleted => "Fənn silindi",
+        AuditActions.MaterialUploaded => "Material yükləndi",
+        AuditActions.MaterialDeleted => "Material silindi",
+        AuditActions.AssignmentCreated => "Sərbəst iş tapşırığı yaradıldı",
+        AuditActions.AssignmentDeleted => "Sərbəst iş tapşırığı silindi",
+        AuditActions.SubmissionReviewed => "Sərbəst iş yoxlanıldı",
         _ => action
     };
 
@@ -114,9 +124,30 @@ public static class Labels
     public static string AuditTone(string action) => action switch
     {
         AuditActions.FacultyDeleted or AuditActions.GroupDeleted or AuditActions.LessonDeleted
-            or AuditActions.AnnouncementDeleted or AuditActions.TwoFactorDisabled => "bad",
-        AuditActions.TwoFactorEnabled or AuditActions.RecoveryCodesRegenerated or AuditActions.PasswordReset => "warn",
-        AuditActions.FacultyCreated or AuditActions.GroupCreated or AuditActions.LessonCreated => "ok",
+            or AuditActions.AnnouncementDeleted or AuditActions.TwoFactorDisabled
+            or AuditActions.CourseDeleted or AuditActions.MaterialDeleted or AuditActions.AssignmentDeleted
+            or AuditActions.TeacherDeleted => "bad",
+        AuditActions.TwoFactorEnabled or AuditActions.RecoveryCodesRegenerated or AuditActions.PasswordReset
+            or AuditActions.TeacherCreated or AuditActions.TeacherInvited => "warn",
+        AuditActions.FacultyCreated or AuditActions.GroupCreated or AuditActions.LessonCreated
+            or AuditActions.CourseCreated or AuditActions.MaterialUploaded or AuditActions.AssignmentCreated => "ok",
         _ => "neu"
+    };
+
+    /// <summary>Sərbəst işin vəziyyəti: göndərilib / yoxlanılıb / son tarix keçib.</summary>
+    public static string SubmissionState(bool reviewed, bool submitted, bool closed) => (reviewed, submitted, closed) switch
+    {
+        (true, _, _) => "Yoxlanılıb",
+        (false, true, _) => "Yoxlanılır",
+        (false, false, true) => "Göndərilməyib",
+        _ => "Gözləyir"
+    };
+
+    public static string SubmissionTone(bool reviewed, bool submitted, bool closed) => (reviewed, submitted, closed) switch
+    {
+        (true, _, _) => "ok",
+        (false, true, _) => "pri",
+        (false, false, true) => "bad",
+        _ => "warn"
     };
 }

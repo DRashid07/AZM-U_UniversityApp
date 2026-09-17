@@ -19,6 +19,8 @@ public class AppFixture : IAsyncLifetime
     public const string AdminPassword = "Admin12345";
     public const string StudentEmail = "telebe@azmiu.edu.az";
     public const string StudentPassword = "Telebe12345";
+    public const string TeacherEmail = "muellim@azmiu.edu.az";
+    public const string TeacherPassword = "Muellim12345";
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"azmiu-e2e-{Guid.NewGuid():N}.db");
     private readonly StringBuilder _logs = new();

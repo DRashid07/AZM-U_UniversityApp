@@ -141,6 +141,12 @@ builder.Services.AddHttpClient<ScheduleApiClient>(client => client.BaseAddress =
 builder.Services.AddHttpClient<AnnouncementApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<TwoFactorApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<AdminApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+// Bulud faylları böyük ola bilər — yükləmə/endirmə üçün ayrıca, daha uzun timeout.
+builder.Services.AddHttpClient<CloudApiClient>(client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromMinutes(builder.Configuration.GetValue<int?>("ApiClients:CloudTimeoutMinutes") ?? 5);
+});
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -218,6 +224,7 @@ app.UseAntiforgery();
 app.UseRateLimiter();
 
 app.MapAccountEndpoints();
+app.MapCloudEndpoints();
 app.MapSeoEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
