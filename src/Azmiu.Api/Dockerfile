@@ -18,8 +18,10 @@ RUN apt-get update \
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DOTNET_EnableDiagnostics=0
 COPY --from=build --chown=app:app /app .
-# Docker-də Data Protection açarları bu qovluğa (volume) yazılır — DataProtection__FileSystemPath=/app/keys
-RUN mkdir -p /app/keys && chown app:app /app/keys
+# Docker-də Data Protection açarları bu qovluğa (volume) yazılır — DataProtection__FileSystemPath=/app/keys,
+# bulud faylları isə /app/uploads-a — Storage__Local__Path. Volume boş qovluğun sahibliyini image-dən götürür:
+# qovluqlar əvvəlcədən yaradılmasa, root-a yazılır və `app` istifadəçisi fayl yaza bilmir.
+RUN mkdir -p /app/keys /app/uploads && chown app:app /app/keys /app/uploads
 USER app
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Azmiu.Api.dll"]

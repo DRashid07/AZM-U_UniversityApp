@@ -19,6 +19,9 @@ public static class UploadRules
 {
     public const int SignatureLength = 8;
 
+    /// <summary>Bazadakı sütun 200 simvoldur.</summary>
+    private const int MaxFileNameLength = 200;
+
     private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         [".pdf"] = "application/pdf",
@@ -59,10 +62,14 @@ public static class UploadRules
             return null;
 
         var cleaned = new string(name.Select(c => char.IsControl(c) || Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray());
-        if (cleaned.Length > 200)
+        if (cleaned.Length > MaxFileNameLength)
         {
+            // Uzantının özü çox uzundursa (məs. 300 simvolluq "nöqtəli quyruq") adın sonu sadəcə kəsilir —
+            // əks halda kəsim uzunluğu mənfi olur. Uzantı yoxlaması onsuz da ayrıca aparılır.
             var extension = Path.GetExtension(cleaned);
-            cleaned = cleaned[..(200 - extension.Length)] + extension;
+            cleaned = extension.Length < MaxFileNameLength
+                ? cleaned[..(MaxFileNameLength - extension.Length)] + extension
+                : cleaned[..MaxFileNameLength];
         }
 
         return cleaned.Trim('.', ' ').Length == 0 ? null : cleaned;

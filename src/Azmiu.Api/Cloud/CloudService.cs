@@ -467,6 +467,14 @@ public class CloudService : ICloudService
                 _db.Submissions.Add(submission);
             await _db.SaveChangesAsync(ct);
         }
+        catch (DbUpdateException) when (existing is null)
+        {
+            // (AssignmentId, StudentId) unikaldır: iki sorğu eyni anda gəlibsə (məs. düymə iki dəfə basılıb),
+            // ikincisi burada dayanır — 500 əvəzinə aydın mesaj qaytarılır.
+            _db.Entry(submission).State = EntityState.Detached;
+            await SafeDeleteAsync(path, ct);
+            return ServiceResult<SubmissionDto>.Invalid("İşiniz eyni anda göndərilib — səhifəni yeniləyib yoxlayın.");
+        }
         catch
         {
             await SafeDeleteAsync(path, ct);

@@ -78,5 +78,10 @@ public class CloudApiClient : ApiClientBase
         {
             return ApiResult<T>.Fail("Fayl serverə göndərilmədi. Bir az sonra yenidən cəhd edin.");
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // HttpClient-in vaxt limiti də bu tipdə gəlir; tutulmasa Blazor dövrəsi çökür və səhifə yenidən qoşulur.
+            return ApiResult<T>.Fail("Fayl gözlənilən müddətdə yüklənmədi. İnternet bağlantınızı yoxlayıb yenidən cəhd edin.");
+        }
     }
 }

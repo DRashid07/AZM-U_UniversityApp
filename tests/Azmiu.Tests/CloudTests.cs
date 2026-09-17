@@ -387,6 +387,35 @@ public class CloudTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, submissionGone.StatusCode);
     }
 
+    /// <summary>Düymə iki dəfə basılanda ikinci sorğu 500 yox, aydın xəta almalıdır (unikal indeks).</summary>
+    [Fact]
+    public async Task TwoSimultaneousSubmissions_DoNotFail()
+    {
+        var (groupId, _) = await FirstGroupAsync();
+        using var teacher = await ClientAsync(await _factory.CreateTeacherAsync());
+        using var student = await ClientAsync(await _factory.CreateStudentAsync(groupId));
+
+        var course = await CreateCourseAsync(teacher, groupId);
+        var assignment = await CreateAssignmentAsync(teacher, course.Id);
+
+        using var first = FileForm(Pdf("bir"), "bir.pdf", "note", null);
+        using var second = FileForm(Pdf("iki"), "iki.pdf", "note", null);
+
+        var responses = await Task.WhenAll(
+            student.PostAsync($"/api/cloud/assignments/{assignment.Id}/submissions", first),
+            student.PostAsync($"/api/cloud/assignments/{assignment.Id}/submissions", second));
+
+        foreach (var response in responses)
+        {
+            Assert.True(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest,
+                $"Gözlənilməz status: {(int)response.StatusCode} — {await response.Content.ReadAsStringAsync()}");
+            response.Dispose();
+        }
+
+        var inbox = await teacher.GetFromJsonAsync<List<SubmissionDto>>($"/api/cloud/assignments/{assignment.Id}/submissions");
+        Assert.Single(inbox!);
+    }
+
     [Fact]
     public async Task Cloud_RequiresAuthentication()
     {
@@ -506,6 +535,20 @@ public class UploadRulesTests
     [InlineData("hesabat:1.pdf", "hesabat_1.pdf")]
     public void FileName_IsSanitized(string input, string expected) =>
         Assert.Equal(expected, UploadRules.SafeFileName(input));
+
+    /// <summary>Çox uzun ad kəsilir — uzantının özü hədddən uzun olsa belə istisna atılmır.</summary>
+    [Theory]
+    [InlineData(300, ".pdf")]
+    [InlineData(10, ".pdfffffffffffffffffffffff")]
+    public void VeryLongFileName_IsTruncatedWithoutThrowing(int nameLength, string extension)
+    {
+        var input = new string('a', nameLength) + extension + new string('b', 250);
+
+        var safe = UploadRules.SafeFileName(input);
+
+        Assert.NotNull(safe);
+        Assert.True(safe!.Length <= 200, $"Ad {safe.Length} simvoldur");
+    }
 
     [Fact]
     public void EmptyFile_IsRejected() =>

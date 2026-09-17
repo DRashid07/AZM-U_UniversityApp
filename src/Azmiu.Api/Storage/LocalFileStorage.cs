@@ -91,6 +91,26 @@ public class LocalFileStorage : IFileStorage
         return Task.CompletedTask;
     }
 
-    public Task<bool> IsHealthyAsync(CancellationToken ct = default) =>
-        Task.FromResult(Directory.Exists(_root));
+    /// <summary>
+    /// Qovluğun mövcudluğu kifayət deyil: Docker-də volume root-a məxsus ola bilər və tətbiq ora yaza bilmir.
+    /// Ona görə yoxlama real yazma cəhdidir — startup probe belə mühiti buraxmasın.
+    /// </summary>
+    public async Task<bool> IsHealthyAsync(CancellationToken ct = default)
+    {
+        var probe = Path.Combine(_root, $".health-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(_root);
+            await File.WriteAllBytesAsync(probe, Array.Empty<byte>(), ct);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            try { File.Delete(probe); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
 }
