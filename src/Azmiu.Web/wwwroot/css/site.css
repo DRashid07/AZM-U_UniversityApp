@@ -35,22 +35,21 @@
 
 .az-logo { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 
+/* AZMİU nişanı saytdakı kimi ağ lövhədə, loqonun rəsmi göyü ilə — tünd temada da */
 .az-logo-mark {
-    position: relative;
     width: 40px;
     height: 40px;
+    flex: none;
     border-radius: 12px;
-    background: linear-gradient(135deg, var(--kd-primary), var(--kd-indigo));
-    color: #fff;
+    border: 1px solid var(--kd-line);
+    background: #fff;
+    color: var(--az-logo-blue);
     display: grid;
     place-items: center;
-    font-family: var(--kd-display);
-    font-size: 21px;
-    font-weight: 700;
-    box-shadow: 0 8px 18px rgba(109, 40, 217, .28);
+    box-shadow: var(--az-shadow-soft);
 }
 
-.az-logo-cap { position: absolute; top: -8px; right: -7px; transform: rotate(14deg); }
+.az-logo-mark svg { width: 28px; height: auto; margin-top: 1px; }
 
 .az-logo-text { display: flex; flex-direction: column; line-height: 1.05; }
 .az-logo-text b { font-family: var(--kd-display); font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
@@ -64,7 +63,7 @@
     display: flex;
     gap: 4px;
     padding: 5px 7px;
-    border: 1px solid rgba(109, 40, 217, 0.1);
+    border: 1px solid color-mix(in srgb, var(--kd-primary) 10%, transparent);
     border-radius: 18px;
     background: color-mix(in srgb, var(--az-surface) 86%, transparent);
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
@@ -80,8 +79,8 @@
     transition: color var(--motion-base), background var(--motion-base);
 }
 
-.az-nav a:hover { color: var(--kd-primary-ink); background: rgba(109, 40, 217, 0.08); }
-.az-nav a[aria-current="page"] { color: var(--kd-primary-ink); background: rgba(109, 40, 217, 0.12); }
+.az-nav a:hover { color: var(--kd-primary-ink); background: color-mix(in srgb, var(--kd-primary) 8%, transparent); }
+.az-nav a[aria-current="page"] { color: var(--kd-primary-ink); background: color-mix(in srgb, var(--kd-primary) 12%, transparent); }
 
 .az-header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 
@@ -198,11 +197,64 @@
 
 .az-burger span { display: block; height: 2px; border-radius: 2px; background: var(--kd-body); }
 
+/* ===== üzən başlıq (pill) =====
+ * Başlığın öz zolağı şəffafdır: yapışqan qalır, amma yalnız pill kliklənir, altındakı məzmun bağlanmır.
+ * Fon səhifə rənginə doğru keçid edir ki, sürüşdürəndə məzmun pill-in üstündəki boşluqdan görünməsin. */
+.az-header.is-pill {
+    padding: 14px 32px 0;
+    background: linear-gradient(to bottom, var(--az-bg) 40%, transparent);
+    border-bottom: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+}
+
+.az-header.is-pill .az-header-inner {
+    max-width: 1176px;
+    min-height: 64px;
+    padding: 11px 12px 11px 16px;
+    border-radius: 26px;
+    background: var(--az-pill-bg);
+    box-shadow: var(--az-pill-shadow);
+    color: #fff;
+    pointer-events: auto;
+}
+
+.az-header.is-pill .az-logo-mark { border-color: transparent; box-shadow: none; }
+.az-header.is-pill .az-logo-text b { color: #fff; }
+.az-header.is-pill .az-logo-text small { color: rgba(255, 255, 255, .6); }
+
+.az-header.is-pill .az-nav { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.az-header.is-pill .az-nav a { color: var(--az-pill-text); padding: 9px 16px; border-radius: 14px; }
+.az-header.is-pill .az-nav a:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.az-header.is-pill .az-nav a[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, .16); }
+
+.az-header.is-pill .az-theme-toggle,
+.az-header.is-pill .az-burger { border-color: var(--az-pill-line); color: #fff; }
+.az-header.is-pill .az-theme-toggle:hover,
+.az-header.is-pill .az-burger:hover { background: rgba(255, 255, 255, .1); border-color: #fff; }
+.az-header.is-pill .az-burger span { background: #fff; }
+
+.az-header.is-pill .az-btn-ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .34); }
+.az-header.is-pill .az-btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .1); border-color: #fff; color: #fff; }
+
+/* Əsas düymə (Qeydiyyat, Elan yarat) göy fonda AZMİU narıncısıdır — saytdakı "International students" kimi.
+   Ağ yazı narıncıda oxunmur (2.3:1), ona görə yazı tünd göydür (6:1). */
+.az-header.is-pill .az-btn:not(.az-btn-ghost) { background: var(--az-orange); color: var(--kd-deep); }
+.az-header.is-pill .az-btn:not(.az-btn-ghost):hover:not(:disabled) { background: var(--az-orange-soft); color: var(--kd-deep); box-shadow: none; }
+
+.az-header.is-pill .az-user-btn { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); color: #fff; box-shadow: none; }
+.az-header.is-pill .az-user-btn:hover { border-color: #fff; }
+.az-header.is-pill .az-user-btn .fa-chevron-down { color: rgba(255, 255, 255, .7); }
+
+/* Açılan menyu pill-in içində olsa da öz (açıq/tünd) rənglərini saxlayır */
+.az-header.is-pill .az-dropdown { color: var(--kd-ink); }
+
 /* ===== mobil menyu ===== */
 .az-mnav-scrim {
     position: fixed;
     inset: 0;
-    background: rgba(12, 10, 20, .45);
+    background: rgba(8, 18, 36, .45);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--motion-base);
@@ -320,7 +372,7 @@
     transition: background var(--motion-base), box-shadow var(--motion-base), border-color var(--motion-base), color var(--motion-base);
 }
 
-.az-btn:hover:not(:disabled) { background: var(--kd-primary-strong); box-shadow: 0 10px 22px rgba(109, 40, 217, .26); color: #fff; }
+.az-btn:hover:not(:disabled) { background: var(--kd-primary-strong); box-shadow: 0 10px 22px color-mix(in srgb, var(--kd-primary) 26%, transparent); color: #fff; }
 .az-btn:disabled { opacity: .6; cursor: not-allowed; }
 
 .az-btn-ghost { background: var(--az-surface); color: var(--kd-ink); border-color: var(--kd-line-soft); }
@@ -393,6 +445,8 @@
     padding: 14px 18px;
     border-bottom: 1px solid var(--kd-line);
 }
+
+.az-card-h-actions { display: inline-flex; align-items: center; gap: 8px; }
 
 .az-card-h h2,
 .az-card-h h3 { font-size: 15.5px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
@@ -470,6 +524,9 @@
 /* ===== formlar ===== */
 .az-form { display: grid; gap: 14px; }
 
+/* Forma qrupu yalnız "sönülü" vəziyyət üçündür — tərtibata təsir etməsin */
+.az-fieldset { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+
 .az-field { display: grid; gap: 6px; }
 .az-label { font-size: 13px; font-weight: 700; color: var(--kd-nav); }
 .az-hint { font-size: 12px; color: var(--kd-muted); }
@@ -504,7 +561,7 @@
 
 .az-input:focus,
 .az-select:focus,
-.az-textarea:focus { outline: none; border-color: var(--kd-primary); box-shadow: 0 0 0 4px rgba(109, 40, 217, .12); }
+.az-textarea:focus { outline: none; border-color: var(--kd-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--kd-primary) 12%, transparent); }
 
 .az-input.invalid,
 .az-select.invalid,
@@ -551,7 +608,7 @@
     font-size: 72px;
     font-weight: 700;
     line-height: 1;
-    background: linear-gradient(135deg, var(--kd-primary), #8B5CF6);
+    background: linear-gradient(135deg, var(--kd-primary), var(--kd-indigo));
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -564,7 +621,7 @@
     display: grid;
     place-items: center;
     font-size: 24px;
-    background: rgba(109, 40, 217, .1);
+    background: color-mix(in srgb, var(--kd-primary) 10%, transparent);
     color: var(--kd-primary-ink);
 }
 
@@ -596,7 +653,7 @@
 /* ===== footer ===== */
 .az-footer {
     margin-top: auto;
-    background: linear-gradient(135deg, #1a1a2e 0%, #2d2d44 100%);
+    background: var(--az-footer-bg);
     color: #fff;
     padding: 52px 32px 26px;
 }
@@ -610,20 +667,22 @@
 }
 
 .az-footer-sec h3 { font-size: 17px; margin-bottom: 14px; color: #fff; }
+.az-footer-logo .az-logo-mark { border-color: transparent; box-shadow: none; }
+.az-footer-logo .az-logo-text small { color: rgba(255, 255, 255, .65); }
 .az-footer-sec p { font-size: 14px; line-height: 1.75; color: rgba(255, 255, 255, .7); max-width: 40ch; }
 .az-footer-sec ul { list-style: none; display: grid; gap: 10px; }
 .az-footer-sec li, .az-footer-sec a { font-size: 14px; color: rgba(255, 255, 255, .7); }
-.az-footer-sec a:hover { color: #C4B5FD; }
+.az-footer-sec a:hover { color: var(--az-orange-soft); }
 .az-footer-contact li { display: flex; align-items: center; gap: 10px; }
-.az-footer-contact i { width: 18px; color: #A78BFA; }
+.az-footer-contact i { width: 18px; color: var(--az-orange); }
 
 .az-footer-bottom {
     max-width: 1240px;
     margin: 0 auto;
     padding-top: 20px;
-    border-top: 1px solid rgba(255, 255, 255, .1);
+    border-top: 1px solid rgba(255, 255, 255, .14);
     font-size: 13px;
-    color: rgba(255, 255, 255, .55);
+    color: rgba(255, 255, 255, .65);
 }
 
 /* ===== Blazor xəta zolağı ===== */
@@ -655,6 +714,8 @@
     .az-header-inner { padding: 8px 16px; min-height: 60px; gap: 10px; }
     .az-logo-text small { display: none; }
     .az-hide-sm, .az-header-cta, .az-user { display: none; }
+    .az-header.is-pill { padding: 10px 12px 0; }
+    .az-header.is-pill .az-header-inner { min-height: 58px; padding: 8px 8px 8px 12px; border-radius: 22px; }
     .az-footer { padding: 40px 16px 22px; }
     .az-footer-grid { grid-template-columns: 1fr; gap: 26px; }
 }

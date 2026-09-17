@@ -1,0 +1,34 @@
+@* V7 kimi: Blazor-un standart bağlantı pəncərəsinin yerinə AZMİU üslubunda dialoq.
+   Sinifləri (components-reconnect-*) blazor.web.js özü dəyişir, düymələri isə ReconnectModal.razor.js idarə edir. *@
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+
+<dialog id="components-reconnect-modal" data-nosnippet aria-labelledby="azReconnectTitle">
+    <div class="components-reconnect-container">
+        <div class="components-rejoining-animation" aria-hidden="true">
+            <div></div>
+            <div></div>
+        </div>
+        <h2 id="azReconnectTitle" class="az-reconnect-title">Serverlə əlaqə</h2>
+        <p class="components-reconnect-first-attempt-visible">
+            Əlaqə kəsildi, bərpa olunur...
+        </p>
+        <p class="components-reconnect-repeated-attempt-visible">
+            Əlaqə hələ bərpa olunmadı — <span id="components-seconds-to-next-attempt"></span> saniyə sonra yenidən cəhd ediləcək.
+        </p>
+        <p class="components-reconnect-failed-visible">
+            Serverə qoşulmaq alınmadı.<br />Yenidən cəhd edin və ya səhifəni yeniləyin.
+        </p>
+        <button id="components-reconnect-button" type="button" class="az-btn components-reconnect-failed-visible">
+            Yenidən cəhd et
+        </button>
+        <p class="components-pause-visible">
+            Sessiya server tərəfindən dayandırılıb.
+        </p>
+        <p class="components-resume-failed-visible">
+            Sessiya bərpa olunmadı.<br />Yenidən cəhd edin və ya səhifəni yeniləyin.
+        </p>
+        <button id="components-resume-button" type="button" class="az-btn components-pause-visible components-resume-failed-visible">
+            Sessiyanı bərpa et
+        </button>
+    </div>
+</dialog>

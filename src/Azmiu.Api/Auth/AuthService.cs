@@ -1,15 +1,18 @@
 using System.Security.Cryptography;
 using System.Text;
+using Azmiu.Api.Audit;
 using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
 using Azmiu.Api.Outbox;
 using Azmiu.Shared.Academic;
+using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Auth;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Azmiu.Api.Auth;
 
@@ -28,6 +31,12 @@ public class AuthOperationResult
         new() { Succeeded = false, Error = error, Errors = errors ?? Array.Empty<string>() };
 }
 
+public sealed record TwoFactorResult(bool Succeeded, IReadOnlyList<string> RecoveryCodes, string? Error)
+{
+    public static TwoFactorResult Ok(IReadOnlyList<string>? codes = null) => new(true, codes ?? Array.Empty<string>(), null);
+    public static TwoFactorResult Fail(string error) => new(false, Array.Empty<string>(), error);
+}
+
 public interface IAuthService
 {
     Task<AuthOperationResult> RegisterAsync(RegisterRequest request, string? ip, CancellationToken ct = default);
@@ -38,6 +47,14 @@ public interface IAuthService
     Task<AuthOperationResult> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct = default);
     Task ForgotPasswordAsync(string email, CancellationToken ct = default);
     Task<AuthOperationResult> ResetPasswordAsync(ResetPasswordRequest request, string? ip, CancellationToken ct = default);
+
+    Task<AuthOperationResult> LoginTwoFactorAsync(string twoFactorToken, string code, string? ip, CancellationToken ct = default);
+    Task<TwoFactorStatusResponse?> GetTwoFactorStatusAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>2FA artıq açıqdırsa null: mövcud açar heç vaxt yenidən göstərilmir.</summary>
+    Task<TwoFactorSetupResponse?> GetTwoFactorSetupAsync(Guid userId, CancellationToken ct = default);
+    Task<TwoFactorResult> EnableTwoFactorAsync(Guid userId, string code, CancellationToken ct = default);
+    Task<TwoFactorResult> DisableTwoFactorAsync(Guid userId, string code, string? ip, CancellationToken ct = default);
+    Task<TwoFactorResult> RegenerateRecoveryCodesAsync(Guid userId, string code, CancellationToken ct = default);
 
     // Yalnız OutboxProcessor çağırır (tranzaksiya daxilində).
     Task CompleteRegistrationAsync(PendingRegistration registration, CancellationToken ct = default);
@@ -59,12 +76,20 @@ public class AuthService : IAuthService
     private const int ResetCodeMaxAttempts = 5;
     private const int ResetCodeCooldownSeconds = 60;
 
+    private const string TwoFactorIssuer = "AZMİU";
+    private const int RecoveryCodeCount = 10;
+    private const string InvalidTwoFactorCode = "Kod yanlışdır və ya vaxtı keçib. Autentifikator tətbiqindəki yeni kodu daxil edin.";
+    // Identity kodu ±2 addım (≈2.5 dəq) qəbul edir — istifadə olunmuş kod bu müddətdə təkrar keçməsin.
+    private static readonly TimeSpan UsedCodeMemory = TimeSpan.FromMinutes(5);
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly AppDbContext _db;
     private readonly ITokenService _tokens;
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IOutboxWriter _outbox;
+    private readonly IMemoryCache _cache;
     private readonly ITimeLimitedDataProtector _resetCodes;
+    private readonly IAuditService _audit;
     private readonly ILogger<AuthService> _logger;
     private readonly string _webBaseUrl;
 
@@ -74,15 +99,19 @@ public class AuthService : IAuthService
         ITokenService tokens,
         IRefreshTokenService refreshTokens,
         IOutboxWriter outbox,
+        IMemoryCache cache,
         IDataProtectionProvider dataProtection,
+        IAuditService audit,
         ILogger<AuthService> logger,
         IConfiguration configuration)
     {
+        _audit = audit;
         _userManager = userManager;
         _db = db;
         _tokens = tokens;
         _refreshTokens = refreshTokens;
         _outbox = outbox;
+        _cache = cache;
         _resetCodes = dataProtection.CreateProtector("Azmiu.PasswordResetCode.v1").ToTimeLimitedDataProtector();
         _logger = logger;
 
@@ -169,6 +198,11 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("Rol verilmədi: " + string.Join("; ", role.Errors.Select(e => e.Code)));
 
         _logger.LogInformation("Yeni tələbə qeydiyyatı: {UserId} (IP {Ip})", user.Id, registration.Ip);
+
+        // Outbox işçisində sorğu konteksti yoxdur — aktyor açıq ötürülür.
+        await _audit.LogForAsync(user.Id, user.Email ?? user.FullName, AuditActions.UserRegistered,
+            "User", user.Id.ToString(), user.Email, ct);
+
         await SendConfirmationEmailAsync(user, ct);
     }
 
@@ -269,6 +303,8 @@ public class AuthService : IAuthService
         await _userManager.SetLockoutEndDateAsync(user, null);
         await _refreshTokens.RevokeAllForUserAsync(user.Id, ip, "Şifrə sıfırlandı.", ct);
         _logger.LogInformation("Şifrə sıfırlandı: {UserId} (IP {Ip})", user.Id, ip);
+        await _audit.LogForAsync(user.Id, user.Email ?? user.FullName, AuditActions.PasswordReset,
+            "User", user.Id.ToString(), null, ct);
 
         await SendPasswordChangedEmailAsync(user, ct);
         return AuthOperationResult.Success();
@@ -337,7 +373,11 @@ public class AuthService : IAuthService
             return AuthOperationResult.Fail(InvalidCredentials);
         }
 
-        await _userManager.ResetAccessFailedCountAsync(user);
+        // 2FA açıqdırsa uğursuz cəhdlər sayğacı yalnız kod da düz olanda sıfırlanır: əks halda şifrəni bilən
+        // hər dəfə yenidən daxil olub sayğacı sıfırlayar və kodu limitsiz təxmin edə bilərdi (V7-də belə idi).
+        var twoFactor = await _userManager.GetTwoFactorEnabledAsync(user);
+        if (!twoFactor)
+            await _userManager.ResetAccessFailedCountAsync(user);
 
         // Şifrə yoxlamasından sonra: təsdiq vəziyyəti yalnız şifrəni bilənə açılır.
         if (!await _userManager.IsEmailConfirmedAsync(user))
@@ -346,7 +386,183 @@ public class AuthService : IAuthService
             return AuthOperationResult.Fail("E-poçt ünvanınız hələ təsdiqlənməyib. Poçtunuza yeni təsdiq linki göndərdik.");
         }
 
+        if (twoFactor)
+        {
+            return AuthOperationResult.Ok(new AuthResponse
+            {
+                RequiresTwoFactor = true,
+                TwoFactorToken = _tokens.CreateTwoFactorToken(user),
+                User = new UserDto { Email = user.Email ?? string.Empty }
+            });
+        }
+
         return AuthOperationResult.Ok(await BuildResponseAsync(user, ip, ct));
+    }
+
+    public async Task<AuthOperationResult> LoginTwoFactorAsync(string twoFactorToken, string code, string? ip, CancellationToken ct = default)
+    {
+        const string expired = "Doğrulama vaxtı bitib. Yenidən e-poçt və şifrə ilə daxil olun.";
+
+        var ticket = _tokens.ValidateTwoFactorToken(twoFactorToken);
+        var user = ticket is null ? null : await _userManager.FindByIdAsync(ticket.UserId.ToString());
+        if (ticket is null || user is null ||
+            ticket.SecurityStamp != (user.SecurityStamp ?? string.Empty) ||
+            !await _userManager.GetTwoFactorEnabledAsync(user))
+            return AuthOperationResult.Fail(expired);
+
+        if (await _userManager.IsLockedOutAsync(user))
+            return AuthOperationResult.Fail("Çox sayda uğursuz cəhd. 15 dəqiqədən sonra yenidən yoxlayın.");
+
+        if (!await VerifyAuthenticatorCodeAsync(user, code) && !await RedeemRecoveryCodeAsync(user, code))
+        {
+            await _userManager.AccessFailedAsync(user);
+            return AuthOperationResult.Fail(InvalidTwoFactorCode);
+        }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
+        return AuthOperationResult.Ok(await BuildResponseAsync(user, ip, ct));
+    }
+
+    public async Task<TwoFactorStatusResponse?> GetTwoFactorStatusAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return null;
+
+        var enabled = await _userManager.GetTwoFactorEnabledAsync(user);
+        return new TwoFactorStatusResponse
+        {
+            Enabled = enabled,
+            RecoveryCodesLeft = enabled ? await _userManager.CountRecoveryCodesAsync(user) : 0
+        };
+    }
+
+    public async Task<TwoFactorSetupResponse?> GetTwoFactorSetupAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null || await _userManager.GetTwoFactorEnabledAsync(user))
+            return null;
+
+        var key = await _userManager.GetAuthenticatorKeyAsync(user);
+        if (string.IsNullOrEmpty(key))
+        {
+            await _userManager.ResetAuthenticatorKeyAsync(user);
+            key = await _userManager.GetAuthenticatorKeyAsync(user);
+        }
+
+        return new TwoFactorSetupResponse
+        {
+            SharedKey = FormatAuthenticatorKey(key!),
+            AuthenticatorUri =
+                $"otpauth://totp/{Uri.EscapeDataString(TwoFactorIssuer)}:{Uri.EscapeDataString(user.Email ?? string.Empty)}" +
+                $"?secret={key}&issuer={Uri.EscapeDataString(TwoFactorIssuer)}&digits=6"
+        };
+    }
+
+    public async Task<TwoFactorResult> EnableTwoFactorAsync(Guid userId, string code, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return TwoFactorResult.Fail("İstifadəçi tapılmadı.");
+
+        if (await _userManager.GetTwoFactorEnabledAsync(user))
+            return TwoFactorResult.Fail("İki mərhələli doğrulama artıq aktivdir.");
+
+        if (string.IsNullOrEmpty(await _userManager.GetAuthenticatorKeyAsync(user)) ||
+            !await VerifyAuthenticatorCodeAsync(user, code))
+            return TwoFactorResult.Fail(InvalidTwoFactorCode);
+
+        await _userManager.SetTwoFactorEnabledAsync(user, true);
+        var codes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
+        _logger.LogInformation("2FA aktivləşdirildi: {UserId}", user.Id);
+        await _audit.LogAsync(AuditActions.TwoFactorEnabled, "User", user.Id.ToString(), user.Email, ct);
+
+        await SendTwoFactorChangedEmailAsync(user, enabled: true, ct);
+        return TwoFactorResult.Ok(codes?.ToList());
+    }
+
+    public async Task<TwoFactorResult> DisableTwoFactorAsync(Guid userId, string code, string? ip, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return TwoFactorResult.Fail("İstifadəçi tapılmadı.");
+
+        if (!await _userManager.GetTwoFactorEnabledAsync(user))
+            return TwoFactorResult.Ok();
+
+        // Oğurlanmış sessiya ilə 2FA-nı söndürmək olmasın: telefondakı kod (və ya ehtiyat kod) tələb olunur,
+        // səhv kodlar da girişdəki kimi kilidə yazılır.
+        if (await _userManager.IsLockedOutAsync(user))
+            return TwoFactorResult.Fail("Çox sayda uğursuz cəhd. 15 dəqiqədən sonra yenidən yoxlayın.");
+        if (!await VerifyAuthenticatorCodeAsync(user, code) && !await RedeemRecoveryCodeAsync(user, code))
+        {
+            await _userManager.AccessFailedAsync(user);
+            return TwoFactorResult.Fail(InvalidTwoFactorCode);
+        }
+
+        await _userManager.SetTwoFactorEnabledAsync(user, false);
+        await _userManager.ResetAuthenticatorKeyAsync(user);
+        _logger.LogInformation("2FA söndürüldü: {UserId} (IP {Ip})", user.Id, ip);
+        await _audit.LogAsync(AuditActions.TwoFactorDisabled, "User", user.Id.ToString(), user.Email, ct);
+
+        await SendTwoFactorChangedEmailAsync(user, enabled: false, ct);
+        return TwoFactorResult.Ok();
+    }
+
+    public async Task<TwoFactorResult> RegenerateRecoveryCodesAsync(Guid userId, string code, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null || !await _userManager.GetTwoFactorEnabledAsync(user))
+            return TwoFactorResult.Fail("İki mərhələli doğrulama aktiv deyil.");
+
+        // Yalnız autentifikator kodu: köhnə ehtiyat kodla yenilərini almaq olmaz.
+        if (await _userManager.IsLockedOutAsync(user))
+            return TwoFactorResult.Fail("Çox sayda uğursuz cəhd. 15 dəqiqədən sonra yenidən yoxlayın.");
+        if (!await VerifyAuthenticatorCodeAsync(user, code))
+        {
+            await _userManager.AccessFailedAsync(user);
+            return TwoFactorResult.Fail(InvalidTwoFactorCode);
+        }
+
+        var codes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount);
+        await _audit.LogAsync(AuditActions.RecoveryCodesRegenerated, "User", user.Id.ToString(), user.Email, ct);
+        return TwoFactorResult.Ok(codes?.ToList());
+    }
+
+    private async Task<bool> VerifyAuthenticatorCodeAsync(ApplicationUser user, string code)
+    {
+        var digits = (code ?? string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
+        if (digits.Length != 6 || !digits.All(char.IsAsciiDigit))
+            return false;
+
+        var usedKey = $"2fa-used:{user.Id:N}:{digits}";
+        if (_cache.TryGetValue(usedKey, out _))
+            return false;
+
+        if (!await _userManager.VerifyTwoFactorTokenAsync(user, _userManager.Options.Tokens.AuthenticatorTokenProvider, digits))
+            return false;
+
+        _cache.Set(usedKey, true, UsedCodeMemory);
+        return true;
+    }
+
+    private async Task<bool> RedeemRecoveryCodeAsync(ApplicationUser user, string code)
+    {
+        // Identity kodları "ABCDE-12345" şəklindədir; kiçik hərflə və ya defissiz yazılsa da qəbul olunur.
+        var normalized = (code ?? string.Empty).Replace(" ", string.Empty).ToUpperInvariant();
+        if (normalized.Length == 10 && !normalized.Contains('-'))
+            normalized = normalized[..5] + "-" + normalized[5..];
+        if (normalized.Length != 11)
+            return false;
+
+        return (await _userManager.RedeemTwoFactorRecoveryCodeAsync(user, normalized)).Succeeded;
+    }
+
+    private static string FormatAuthenticatorKey(string key)
+    {
+        var lower = key.ToLowerInvariant();
+        return string.Join(' ', Enumerable.Range(0, (lower.Length + 3) / 4)
+            .Select(i => lower.Substring(i * 4, Math.Min(4, lower.Length - i * 4))));
     }
 
     public async Task<AuthOperationResult> RefreshAsync(string refreshToken, string? ip, CancellationToken ct = default)
@@ -464,6 +680,30 @@ public class AuthService : IAuthService
             footerNote: "Təhlükəsizlik üçün şifrənizi heç kimlə paylaşmayın.");
 
         return _outbox.EnqueueEmailAsync(new EmailMessage(user.Email, "AZMİU — şifrəniz dəyişdirildi", body, "PasswordChanged"), ct);
+    }
+
+    private Task SendTwoFactorChangedEmailAsync(ApplicationUser user, bool enabled, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(user.Email))
+            return Task.CompletedTask;
+
+        var body = EmailTemplate.Build(
+            _webBaseUrl,
+            enabled ? "İki mərhələli doğrulama aktivləşdirildi" : "İki mərhələli doğrulama söndürüldü",
+            new[]
+            {
+                $"Salam, <strong>{EmailTemplate.Encode(user.FullName)}</strong>!",
+                enabled
+                    ? $"Hesabınızda {AzClock.Now:dd.MM.yyyy HH:mm} (Bakı vaxtı) iki mərhələli doğrulama açıldı. Bundan sonra girişdə şifrədən əlavə autentifikator tətbiqindəki kod soruşulacaq."
+                    : $"Hesabınızda {AzClock.Now:dd.MM.yyyy HH:mm} (Bakı vaxtı) iki mərhələli doğrulama söndürüldü. Girişdə artıq yalnız şifrə soruşulur.",
+                "<strong>Bu siz deyildinizsə:</strong> dərhal şifrənizi sıfırlayın və universitetin tədris şöbəsinə məlumat verin."
+            },
+            buttonText: "Hesab təhlükəsizliyi",
+            buttonUrl: $"{_webBaseUrl}/security",
+            footerNote: "Ehtiyat kodlarınızı heç kimlə paylaşmayın.");
+
+        var subject = enabled ? "AZMİU — iki mərhələli doğrulama aktivdir" : "AZMİU — iki mərhələli doğrulama söndürüldü";
+        return _outbox.EnqueueEmailAsync(new EmailMessage(user.Email, subject, body, "TwoFactorChanged"), ct);
     }
 
     private static string EncodeToken(string token) =>

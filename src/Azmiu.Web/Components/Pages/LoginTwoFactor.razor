@@ -1,0 +1,48 @@
+@page "/login-2fa"
+
+<PageTitle>İki mərhələli doğrulama | AZMİU</PageTitle>
+
+<SiteHeader />
+
+<main class="az-auth">
+    <div class="az-auth-card">
+        <div class="az-auth-head">
+            <span class="az-auth-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+            <h1>Kodu daxil et</h1>
+            <p>Autentifikator tətbiqindəki 6 rəqəmli kodu yaz. Telefon yanında deyilsə, ehtiyat kodlardan birini istifadə et.</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@Error</span></div>
+        }
+
+        <form method="post" action="/account/login-2fa" class="az-form">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+
+            <label class="az-field">
+                <span class="az-label">Doğrulama kodu</span>
+                <span class="az-input-wrap">
+                    <i class="fa-solid fa-key" aria-hidden="true"></i>
+                    <input class="az-input az-code-input" type="text" name="code" autocomplete="one-time-code" autocapitalize="characters"
+                           spellcheck="false" maxlength="16" placeholder="123456" required autofocus />
+                </span>
+                <span class="az-hint">Ehtiyat kod belə görünür: ABCDE-23456. Hər biri yalnız bir dəfə işləyir.</span>
+            </label>
+
+            <button type="submit" class="az-btn az-btn-lg az-btn-block">
+                <i class="fa-solid fa-check" aria-hidden="true"></i> Təsdiqlə
+            </button>
+        </form>
+
+        <p class="az-auth-alt"><a href="/login"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Girişə qayıt</a></p>
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+}

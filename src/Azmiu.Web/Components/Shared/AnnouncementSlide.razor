@@ -1,0 +1,75 @@
+@* Ana səhifə karuselinin elan slaydı: solda başlıq və mətn, sağda həftə kartı quruluşunda elan kartı. *@
+
+<div class="az-hero">
+    <div class="az-hero-text">
+        <span class="az-eyebrow">
+            <i class="fa-solid @EyebrowIcon" aria-hidden="true"></i> @Eyebrow
+        </span>
+        <h2>@Item.Title</h2>
+        <p>@Format.Excerpt(Item.Body)</p>
+        <div class="az-hero-actions">
+            <a class="az-btn az-btn-lg" href="/announcements/@Item.Id"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Elanı oxu</a>
+            @if (IsOfficial)
+            {
+                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements?tab=university"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Rəsmi elanlar</a>
+            }
+            else
+            {
+                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+            }
+        </div>
+    </div>
+
+    <div class="az-hero-side">
+        <div class="az-week @(IsOfficial ? "tone-pri" : "tone-acc")">
+            <div class="az-week-top">
+                <span class="az-week-kicker">
+                    <i class="fa-solid @(IsOfficial ? "fa-building-columns" : "fa-user-group")" aria-hidden="true"></i>
+                    @(IsOfficial ? "Rəsmi elan" : "Tələbə elanı")
+                </span>
+                <time class="az-week-range" datetime="@Item.CreatedAt.ToString("O")">@Format.Ago(Item.CreatedAt)</time>
+            </div>
+
+            <div class="az-week-main">
+                <span class="az-week-glyph" aria-hidden="true"><i class="@Labels.CategoryIcon(Item.Category)"></i></span>
+                <div>
+                    <b class="az-week-type">@Labels.Category(Item.Category)</b>
+                    <span class="az-week-num">@AuthorLine</span>
+                </div>
+            </div>
+
+            <div class="az-week-foot">
+                @if (IsOfficial)
+                {
+                    @if (Item.IsPinned)
+                    {
+                        <span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span>
+                    }
+                    <span>@(string.IsNullOrWhiteSpace(Item.FacultyName) ? "Bütün fakültələr üçün" : Item.FacultyName)</span>
+                }
+                else
+                {
+                    <span>Sən də elan yerləşdir — bütün universitet görsün.</span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AnnouncementDto Item { get; set; } = default!;
+
+    private bool IsOfficial => Item.Source == AnnouncementSource.University;
+
+    private string Eyebrow => IsOfficial
+        ? (Item.IsPinned ? "Sancaqlanmış rəsmi elan" : "Son rəsmi elan")
+        : "Yeni tələbə elanı";
+
+    private string EyebrowIcon => IsOfficial
+        ? (Item.IsPinned ? "fa-thumbtack" : "fa-building-columns")
+        : "fa-user-group";
+
+    private string AuthorLine => string.IsNullOrWhiteSpace(Item.AuthorGroup)
+        ? Item.AuthorName
+        : $"{Item.AuthorName} · {Item.AuthorGroup}";
+}

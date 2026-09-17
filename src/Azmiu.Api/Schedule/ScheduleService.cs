@@ -1,8 +1,11 @@
 using Azmiu.Api.Academic;
+using Azmiu.Api.Audit;
 using Azmiu.Api.Common;
 using Azmiu.Api.Data;
 using Azmiu.Api.Entities;
 using Azmiu.Shared;
+using Azmiu.Shared.Academic;
+using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Schedule;
 using Azmiu.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -22,12 +25,14 @@ public class ScheduleService : IScheduleService
     private readonly AppDbContext _db;
     private readonly IAcademicService _academic;
     private readonly ISemesterService _semester;
+    private readonly IAuditService _audit;
 
-    public ScheduleService(AppDbContext db, IAcademicService academic, ISemesterService semester)
+    public ScheduleService(AppDbContext db, IAcademicService academic, ISemesterService semester, IAuditService audit)
     {
         _db = db;
         _academic = academic;
         _semester = semester;
+        _audit = audit;
     }
 
     public async Task<ServiceResult<GroupScheduleDto>> GetGroupScheduleAsync(int groupId, DateOnly date, CancellationToken ct = default)
@@ -62,6 +67,8 @@ public class ScheduleService : IScheduleService
         _db.Lessons.Add(lesson);
         await _db.SaveChangesAsync(ct);
 
+        await _audit.LogAsync(AuditActions.LessonCreated, "Lesson", lesson.Id.ToString(), await DescribeAsync(lesson, ct), ct);
+
         return ServiceResult<LessonDto>.Ok(ToDto(lesson));
     }
 
@@ -77,6 +84,8 @@ public class ScheduleService : IScheduleService
 
         Apply(lesson, request);
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(AuditActions.LessonUpdated, "Lesson", lesson.Id.ToString(), await DescribeAsync(lesson, ct), ct);
         return ServiceResult<LessonDto>.Ok(ToDto(lesson));
     }
 
@@ -86,9 +95,23 @@ public class ScheduleService : IScheduleService
         if (lesson is null)
             return ServiceResult<bool>.NotFound("Dərs tapılmadı.");
 
+        var description = await DescribeAsync(lesson, ct);
         _db.Lessons.Remove(lesson);
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(AuditActions.LessonDeleted, "Lesson", id.ToString(), description, ct);
         return ServiceResult<bool>.Ok(true);
+    }
+
+    /// <summary>Audit jurnalında dərsi tanıdan sətir: «MHN-1 · Riyaziyyat · Ç.a. 2-ci para».</summary>
+    private async Task<string> DescribeAsync(Lesson lesson, CancellationToken ct)
+    {
+        var groupCode = await _db.Groups
+            .Where(g => g.Id == lesson.GroupId)
+            .Select(g => g.Code)
+            .FirstOrDefaultAsync(ct) ?? lesson.GroupId.ToString();
+
+        return $"{groupCode} · {lesson.Subject} · {SemesterCalendar.DayName(lesson.DayOfWeek)} {lesson.PairNumber}-ci para";
     }
 
     private async Task<string?> ValidateAsync(int? lessonId, LessonUpsertRequest request, CancellationToken ct)

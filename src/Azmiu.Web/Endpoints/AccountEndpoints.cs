@@ -6,6 +6,7 @@ using Azmiu.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace Azmiu.Web.Endpoints;
 
@@ -15,6 +16,11 @@ namespace Azmiu.Web.Endpoints;
 public static class AccountEndpoints
 {
     private const int MinFormFillSeconds = 3;
+
+    /// <summary>Şifrə yoxlanandan sonra, kod daxil edilənə qədər ara token (5 dəq) — şifrələnmiş, yalnız /account yolunda.</summary>
+    public const string TwoFactorCookie = "Azmiu.2fa";
+    private const string TwoFactorCookiePurpose = "Azmiu.Web.TwoFactorCookie.v1";
+    private const string TwoFactorExpired = "Doğrulama vaxtı bitib. Yenidən e-poçt və şifrə ilə daxil olun.";
 
     public const string NoticeConfirmEmail = "confirm-email";
     public const string NoticeCodeSent = "code-sent";
@@ -35,7 +41,7 @@ public static class AccountEndpoints
     {
         var group = app.MapGroup("/account").DisableAntiforgery();
 
-        group.MapPost("/login", async (HttpContext ctx, AuthApiClient authApi, ITokenStore store, IAntiforgery antiforgery) =>
+        group.MapPost("/login", async (HttpContext ctx, AuthApiClient authApi, ITokenStore store, IAntiforgery antiforgery, IDataProtectionProvider dataProtection) =>
         {
             if (!await IsValidAntiforgeryAsync(ctx, antiforgery))
                 return Results.Redirect("/login?error=" + Enc("Sessiya etibarsızdır. Yenidən cəhd edin."));
@@ -48,6 +54,43 @@ public static class AccountEndpoints
             if (!result.Succeeded || result.Response is null)
                 return Results.Redirect($"/login?error={Enc(result.Error ?? "Giriş alınmadı.")}&email={Enc(email)}&returnUrl={Enc(returnUrl)}");
 
+            if (result.Response.RequiresTwoFactor)
+            {
+                ctx.Response.Cookies.Append(
+                    TwoFactorCookie,
+                    dataProtection.CreateProtector(TwoFactorCookiePurpose).Protect(result.Response.TwoFactorToken),
+                    new CookieOptions
+                    {
+                        HttpOnly = true,
+                        SameSite = SameSiteMode.Strict,
+                        Secure = ctx.Request.IsHttps,
+                        Path = "/account",
+                        MaxAge = TimeSpan.FromMinutes(5)
+                    });
+                return Results.LocalRedirect($"/login-2fa?returnUrl={Enc(SafeReturnUrl(returnUrl))}");
+            }
+
+            await SignInAsync(ctx, result.Response, store);
+            return LocalRedirect(returnUrl);
+        }).RequireRateLimiting("sign-in");
+
+        group.MapPost("/login-2fa", async (HttpContext ctx, AuthApiClient authApi, ITokenStore store, IAntiforgery antiforgery, IDataProtectionProvider dataProtection) =>
+        {
+            if (!await IsValidAntiforgeryAsync(ctx, antiforgery))
+                return Results.Redirect("/login?error=" + Enc("Sessiya etibarsızdır. Yenidən cəhd edin."));
+
+            var form = await ctx.Request.ReadFormAsync();
+            var returnUrl = SafeReturnUrl(form["returnUrl"].ToString());
+
+            var twoFactorToken = ReadTwoFactorCookie(ctx, dataProtection);
+            if (twoFactorToken is null)
+                return Results.Redirect($"/login?error={Enc(TwoFactorExpired)}&returnUrl={Enc(returnUrl)}");
+
+            var result = await authApi.LoginTwoFactorAsync(twoFactorToken, form["code"].ToString());
+            if (!result.Succeeded || result.Response is null)
+                return Results.Redirect($"/login-2fa?error={Enc(result.Error ?? "Kod qəbul olunmadı.")}&returnUrl={Enc(returnUrl)}");
+
+            ctx.Response.Cookies.Delete(TwoFactorCookie, new CookieOptions { Path = "/account" });
             await SignInAsync(ctx, result.Response, store);
             return LocalRedirect(returnUrl);
         }).RequireRateLimiting("sign-in");
@@ -200,6 +243,22 @@ public static class AccountEndpoints
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
             new AuthenticationProperties { IsPersistent = true });
+    }
+
+    private static string? ReadTwoFactorCookie(HttpContext ctx, IDataProtectionProvider dataProtection)
+    {
+        var protectedValue = ctx.Request.Cookies[TwoFactorCookie];
+        if (string.IsNullOrEmpty(protectedValue))
+            return null;
+
+        try
+        {
+            return dataProtection.CreateProtector(TwoFactorCookiePurpose).Unprotect(protectedValue);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return null;
+        }
     }
 
     private static async Task SignOutLocalAsync(HttpContext ctx, ITokenStore store)

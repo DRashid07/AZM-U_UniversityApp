@@ -4,6 +4,7 @@
 @inject AcademicApiClient AcademicApi
 @inject ScheduleApiClient ScheduleApi
 @inject AnnouncementApiClient AnnouncementApi
+@inject AdminApiClient AdminApi
 @inject IJSRuntime JS
 
 <PageTitle>Admin paneli | AZMİU</PageTitle>
@@ -64,6 +65,8 @@
                 @if (_lessonForm is not null)
                 {
                     <EditForm EditContext="_lessonContext" OnValidSubmit="SaveLessonAsync" class="az-card az-lesson-form">
+                        @* Səhifə interaktiv olana qədər forma sönülüdür: prerenderdə yazılan mətn circuit qoşulanda itir. *@
+                        <fieldset class="az-fieldset" disabled="@(!_ready)">
                         <DataAnnotationsValidator />
                         <div class="az-card-h">
                             <h2><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> @(_editingLessonId is null ? "Yeni dərs" : "Dərsi redaktə et")</h2>
@@ -137,6 +140,7 @@
                             <button type="button" class="az-btn az-btn-ghost" @onclick="CloseLessonForm">Ləğv et</button>
                             <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
                         </div>
+                    </fieldset>
                     </EditForm>
                 }
 
@@ -182,11 +186,30 @@
                 <header class="az-admin-head">
                     <div>
                         <h1>Fakültələr və qruplar</h1>
-                        <p>Yeni qrup yaradın. Qrupu silmək onun bütün cədvəlini də silir.</p>
+                        <p>Əvvəlcə fakültə, sonra onun qruplarını yaradın. Qrupu silmək onun bütün cədvəlini də silir.</p>
                     </div>
                 </header>
 
+                <EditForm EditContext="_facultyContext" OnValidSubmit="CreateFacultyAsync" class="az-card az-group-form">
+                    @* Səhifə interaktiv olana qədər forma sönülüdür: prerenderdə yazılan mətn circuit qoşulanda itir. *@
+                    <fieldset class="az-fieldset" disabled="@(!_ready)">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-b az-form-grid">
+                        <label class="az-field az-span-2">
+                            <span class="az-label">Yeni fakültə</span>
+                            <InputText class="az-input" @bind-Value="_facultyForm.Name" placeholder="İnşaat fakültəsi" />
+                            <ValidationMessage For="() => _facultyForm.Name" />
+                        </label>
+                        <div class="az-field az-form-grid-submit">
+                            <button type="submit" class="az-btn az-btn-ghost" disabled="@_busy"><i class="fa-solid fa-plus" aria-hidden="true"></i> Fakültə yarat</button>
+                        </div>
+                    </div>
+                </fieldset>
+                </EditForm>
+
                 <EditForm EditContext="_groupContext" OnValidSubmit="CreateGroupAsync" class="az-card az-group-form">
+                    @* Səhifə interaktiv olana qədər forma sönülüdür: prerenderdə yazılan mətn circuit qoşulanda itir. *@
+                    <fieldset class="az-fieldset" disabled="@(!_ready)">
                     <DataAnnotationsValidator />
                     <div class="az-card-b az-form-grid">
                         <label class="az-field az-span-2">
@@ -213,6 +236,7 @@
                             <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-plus" aria-hidden="true"></i> Qrup yarat</button>
                         </div>
                     </div>
+                </fieldset>
                 </EditForm>
 
                 @foreach (var faculty in _faculties)
@@ -220,7 +244,16 @@
                     <section class="az-card az-mt">
                         <div class="az-card-h">
                             <h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> @faculty.Name</h2>
-                            <span class="az-pill">@faculty.Groups.Count qrup</span>
+                            <span class="az-card-h-actions">
+                                <span class="az-pill">@faculty.Groups.Count qrup</span>
+                                @if (faculty.Groups.Count == 0)
+                                {
+                                    var currentFaculty = faculty;
+                                    <button type="button" class="az-icon-btn is-danger" aria-label="Fakültəni sil" @onclick="() => DeleteFacultyAsync(currentFaculty)">
+                                        <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+                                    </button>
+                                }
+                            </span>
                         </div>
                         <div class="az-table-wrap">
                             <table class="az-table">
@@ -307,6 +340,8 @@
                 {
                     <div class="az-semester">
                         <EditForm EditContext="_semesterContext" OnValidSubmit="SaveSemesterAsync" class="az-card">
+                            @* Səhifə interaktiv olana qədər forma sönülüdür: prerenderdə yazılan mətn circuit qoşulanda itir. *@
+                            <fieldset class="az-fieldset" disabled="@(!_ready)">
                             <DataAnnotationsValidator />
                             <div class="az-card-b az-form">
                                 <label class="az-field">
@@ -337,6 +372,7 @@
                             <div class="az-card-f">
                                 <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
                             </div>
+                        </fieldset>
                         </EditForm>
 
                         <section class="az-card">
@@ -359,6 +395,67 @@
                     </div>
                 }
                 break;
+
+            case AdminTab.Audit:
+                <header class="az-admin-head">
+                    <div>
+                        <h1>Audit jurnalı</h1>
+                        <p>İdarəetmə əməliyyatlarının izi: kim, nə vaxt və hansı resursla nə etdi. Qeydlər silinmir və dəyişdirilmir.</p>
+                    </div>
+                    <div class="az-admin-head-tools">
+                        <select class="az-select" aria-label="Əməliyyat" @onchange="OnAuditFilterChangedAsync">
+                            <option value="">Bütün əməliyyatlar</option>
+                            @foreach (var action in AuditActions.All)
+                            {
+                                <option value="@action" selected="@(action == _auditAction)">@Labels.AuditAction(action)</option>
+                            }
+                        </select>
+                    </div>
+                </header>
+
+                <div class="az-card">
+                    @if (_audit is null or { TotalCount: 0 })
+                    {
+                        <BrandedState Icon="fa-solid fa-clipboard-list" Variant="neutral"
+                                      Title="@(_auditAction is null ? "Hələ qeyd yoxdur" : "Bu əməliyyat üzrə qeyd tapılmadı")"
+                                      Description="İdarəetmə əməliyyatları (fakültə, qrup, dərs, elan, təhlükəsizlik) avtomatik burada toplanır." />
+                    }
+                    else
+                    {
+                        <div class="az-table-wrap">
+                            <table class="az-table">
+                                <thead><tr><th>Əməliyyat</th><th>Kim</th><th>Nə</th><th>IP</th><th>Tarix</th></tr></thead>
+                                <tbody>
+                                    @foreach (var row in _audit.Items)
+                                    {
+                                        <tr>
+                                            <td><span class="az-pill @Labels.AuditTone(row.Action)">@Labels.AuditAction(row.Action)</span></td>
+                                            <td>
+                                                <span class="az-table-title">@row.ActorName</span>
+                                                @if (row.ActorRole is not null)
+                                                {
+                                                    <small>@(row.ActorRole == "Admin" ? "Admin" : "Tələbə")</small>
+                                                }
+                                            </td>
+                                            <td>@(row.Details ?? "—")</td>
+                                            <td><code class="az-code">@(row.IpAddress ?? "—")</code></td>
+                                            <td>@Format.DateTime(row.CreatedAt)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (_audit.TotalPages > 1)
+                        {
+                            <nav class="az-pager az-card-f" aria-label="Səhifələr">
+                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_audit.HasPrevious)" @onclick="() => LoadAuditAsync(_auditPage - 1)">Əvvəlki</button>
+                                <span>Səhifə <b>@_audit.Page</b> / @_audit.TotalPages</span>
+                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_audit.HasNext)" @onclick="() => LoadAuditAsync(_auditPage + 1)">Növbəti</button>
+                            </nav>
+                        }
+                    }
+                </div>
+                break;
         }
     </section>
 </main>
@@ -366,14 +463,15 @@
 <SiteFooter />
 
 @code {
-    private enum AdminTab { Schedule, Groups, Announcements, Semester }
+    private enum AdminTab { Schedule, Groups, Announcements, Semester, Audit }
 
     private static readonly (AdminTab Tab, string Label, string Icon)[] Tabs =
     {
         (AdminTab.Schedule, "Dərs cədvəli", "fa-regular fa-calendar"),
         (AdminTab.Groups, "Qruplar", "fa-solid fa-users"),
         (AdminTab.Announcements, "Elanlar", "fa-solid fa-bullhorn"),
-        (AdminTab.Semester, "Semestr", "fa-solid fa-sliders")
+        (AdminTab.Semester, "Semestr", "fa-solid fa-sliders"),
+        (AdminTab.Audit, "Audit jurnalı", "fa-solid fa-clipboard-list")
     };
 
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
@@ -381,6 +479,10 @@
     private AdminTab _tab = AdminTab.Schedule;
     private List<FacultyDto> _faculties = new();
     private bool _busy;
+
+    // Səhifə əvvəlcə statik render olunur: circuit qoşulana qədər forma sönülü qalır
+    // (prerenderdə yazılan mətn itir, göndərilən form isə adi HTTP POST kimi 400 alır).
+    private bool _ready;
     private string? _notice;
     private string? _error;
 
@@ -393,11 +495,18 @@
     private CreateGroupRequest _groupForm = new();
     private EditContext _groupContext = default!;
 
+    private CreateFacultyRequest _facultyForm = new();
+    private EditContext _facultyContext = default!;
+
     private PagedResult<AnnouncementDto>? _announcements;
     private int _announcementPage = 1;
 
     private SemesterSettingsDto? _semester;
     private EditContext? _semesterContext;
+
+    private PagedResult<AuditLogDto>? _audit;
+    private int _auditPage = 1;
+    private string? _auditAction;
 
     private sealed record WeekRow(int Number, DateOnly Start, WeekType Type, bool IsCurrent);
 
@@ -420,14 +529,26 @@
         }
     }
 
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
     protected override async Task OnInitializedAsync()
     {
         _groupContext = new EditContext(_groupForm);
+        _facultyContext = new EditContext(_facultyForm);
         _tab = TabQuery?.ToLowerInvariant() switch
         {
             "groups" => AdminTab.Groups,
             "announcements" => AdminTab.Announcements,
             "semester" => AdminTab.Semester,
+            "audit" => AdminTab.Audit,
             _ => AdminTab.Schedule
         };
 
@@ -460,7 +581,24 @@
                 if (_semester is null)
                     _error = "Semestr ayarları yüklənmədi.";
                 break;
+            case AdminTab.Audit:
+                await LoadAuditAsync(_auditPage);
+                break;
         }
+    }
+
+    // ===== audit jurnalı =====
+    private async Task LoadAuditAsync(int page)
+    {
+        _auditPage = page < 1 ? 1 : page;
+        _audit = await AdminApi.GetAuditAsync(_auditPage, 20, _auditAction);
+    }
+
+    private async Task OnAuditFilterChangedAsync(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        _auditAction = string.IsNullOrWhiteSpace(value) ? null : value;
+        await LoadAuditAsync(1);
     }
 
     // ===== cədvəl =====
@@ -557,6 +695,35 @@
         var result = await ScheduleApi.DeleteLessonAsync(lesson.Id);
         Report(result.Succeeded, "Dərs silindi.", result.Error);
         await LoadScheduleAsync();
+        _faculties = await AcademicApi.GetFacultiesAsync();
+    }
+
+    // ===== fakültələr =====
+    private async Task CreateFacultyAsync()
+    {
+        _busy = true;
+        var result = await AcademicApi.CreateFacultyAsync(_facultyForm);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_notice, _error) = (null, result.Error);
+            return;
+        }
+
+        (_notice, _error) = ($"«{result.Value?.Name}» fakültəsi yaradıldı.", null);
+        _facultyForm = new CreateFacultyRequest();
+        _facultyContext = new EditContext(_facultyForm);
+        _faculties = await AcademicApi.GetFacultiesAsync();
+    }
+
+    private async Task DeleteFacultyAsync(FacultyDto faculty)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{faculty.Name}» fakültəsini silmək istəyirsiniz?"))
+            return;
+
+        var result = await AcademicApi.DeleteFacultyAsync(faculty.Id);
+        Report(result.Succeeded, $"«{faculty.Name}» fakültəsi silindi.", result.Error);
         _faculties = await AcademicApi.GetFacultiesAsync();
     }
 

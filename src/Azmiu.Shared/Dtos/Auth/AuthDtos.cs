@@ -109,6 +109,47 @@ public class AuthResponse
     public string RefreshToken { get; set; } = string.Empty;
     public DateTime AccessTokenExpiresAt { get; set; }
     public UserDto User { get; set; } = new();
+
+    /// <summary>Şifrə düzdür, amma hesabda 2FA açıqdır: tokenlər yoxdur, yalnız 5 dəqiqəlik ara token var.</summary>
+    public bool RequiresTwoFactor { get; set; }
+    public string TwoFactorToken { get; set; } = string.Empty;
+}
+
+public class LoginTwoFactorRequest
+{
+    [Required]
+    [StringLength(4096)]
+    public string TwoFactorToken { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Kod vacibdir.")]
+    [StringLength(32, ErrorMessage = "Kod çox uzundur.")]
+    public string Code { get; set; } = string.Empty;
+}
+
+/// <summary>2FA-nı aktivləşdirmək, söndürmək və ehtiyat kodları yeniləmək üçün autentifikator kodu.</summary>
+public class TwoFactorCodeRequest
+{
+    [Required(ErrorMessage = "Kod vacibdir.")]
+    [StringLength(32, ErrorMessage = "Kod çox uzundur.")]
+    public string Code { get; set; } = string.Empty;
+}
+
+public class TwoFactorSetupResponse
+{
+    /// <summary>Əl ilə daxil etmək üçün 4-4 qruplanmış açar.</summary>
+    public string SharedKey { get; set; } = string.Empty;
+    public string AuthenticatorUri { get; set; } = string.Empty;
+}
+
+public class TwoFactorStatusResponse
+{
+    public bool Enabled { get; set; }
+    public int RecoveryCodesLeft { get; set; }
+}
+
+public class RecoveryCodesResponse
+{
+    public List<string> Codes { get; set; } = new();
 }
 
 public class UserDto

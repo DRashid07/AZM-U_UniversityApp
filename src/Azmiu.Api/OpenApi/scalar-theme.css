@@ -1,0 +1,56 @@
+/* AZMİU rəngləri: portalın theme.css tokenləri ilə eyni (navy #1C4385, narıncı #F39313). */
+.light-mode {
+  --scalar-background-1: #F4F6FA;
+  --scalar-background-2: #ffffff;
+  --scalar-background-3: #EAF0F8;
+  --scalar-color-1: #14213A;
+  --scalar-color-2: #5F6B80;
+  --scalar-color-3: #8A97AC;
+  --scalar-color-accent: #1C4385;
+  --scalar-background-accent: rgba(28, 67, 133, 0.10);
+  --scalar-border-color: #E3E8F0;
+  --scalar-button-1: #1C4385;
+  --scalar-button-1-color: #ffffff;
+  --scalar-button-1-hover: #133366;
+}
+
+.light-mode .sidebar,
+.light-mode .t-doc__sidebar {
+  --scalar-sidebar-background-1: #ffffff;
+  --scalar-sidebar-color-1: #14213A;
+  --scalar-sidebar-color-2: #5F6B80;
+  --scalar-sidebar-border-color: #E3E8F0;
+  --scalar-sidebar-item-hover-background: #EAF0F8;
+  --scalar-sidebar-item-active-background: rgba(28, 67, 133, 0.10);
+  --scalar-sidebar-color-active: #1C4385;
+  --scalar-sidebar-search-background: #F4F6FA;
+  --scalar-sidebar-search-border-color: #E3E8F0;
+}
+
+.dark-mode {
+  --scalar-background-1: #0E1726;
+  --scalar-background-2: #16233A;
+  --scalar-background-3: #1E2D47;
+  --scalar-color-1: #E6EBF2;
+  --scalar-color-2: #A6B0C2;
+  --scalar-color-3: #7D8AA0;
+  --scalar-color-accent: #F39313;
+  --scalar-background-accent: rgba(243, 147, 19, 0.14);
+  --scalar-border-color: #27374F;
+  --scalar-button-1: #2F6FC6;
+  --scalar-button-1-color: #ffffff;
+  --scalar-button-1-hover: #285FAE;
+}
+
+.dark-mode .sidebar,
+.dark-mode .t-doc__sidebar {
+  --scalar-sidebar-background-1: #16233A;
+  --scalar-sidebar-color-1: #E6EBF2;
+  --scalar-sidebar-color-2: #A6B0C2;
+  --scalar-sidebar-border-color: #27374F;
+  --scalar-sidebar-item-hover-background: #1E2D47;
+  --scalar-sidebar-item-active-background: rgba(243, 147, 19, 0.14);
+  --scalar-sidebar-color-active: #F39313;
+  --scalar-sidebar-search-background: #0E1726;
+  --scalar-sidebar-search-border-color: #27374F;
+}

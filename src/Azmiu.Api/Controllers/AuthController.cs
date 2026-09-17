@@ -18,6 +18,9 @@ public class AuthController : ControllerBase
 
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
+    private Guid? CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
     [AllowAnonymous]
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
@@ -61,6 +64,76 @@ public class AuthController : ControllerBase
         return result.Succeeded ? Ok(result.Response) : Unauthorized(new { error = result.Error });
     }
 
+    /// <summary>Girişin ikinci addımı: login cavabındakı ara token + autentifikator və ya ehtiyat kod.</summary>
+    [AllowAnonymous]
+    [HttpPost("login-2fa")]
+    public async Task<ActionResult<AuthResponse>> LoginTwoFactor(LoginTwoFactorRequest request, CancellationToken ct)
+    {
+        var result = await _auth.LoginTwoFactorAsync(request.TwoFactorToken, request.Code, Ip, ct);
+        return result.Succeeded ? Ok(result.Response) : Unauthorized(new { error = result.Error });
+    }
+
+    [Authorize]
+    [HttpGet("2fa/status")]
+    public async Task<ActionResult<TwoFactorStatusResponse>> TwoFactorStatus(CancellationToken ct)
+    {
+        if (CurrentUserId is not { } id)
+            return Unauthorized();
+
+        var status = await _auth.GetTwoFactorStatusAsync(id, ct);
+        return status is null ? Unauthorized() : Ok(status);
+    }
+
+    [Authorize]
+    [HttpGet("2fa/setup")]
+    public async Task<ActionResult<TwoFactorSetupResponse>> TwoFactorSetup(CancellationToken ct)
+    {
+        if (CurrentUserId is not { } id)
+            return Unauthorized();
+
+        var setup = await _auth.GetTwoFactorSetupAsync(id, ct);
+        return setup is null
+            ? Conflict(new { error = "İki mərhələli doğrulama artıq aktivdir." })
+            : Ok(setup);
+    }
+
+    [Authorize]
+    [HttpPost("2fa/enable")]
+    public async Task<ActionResult<RecoveryCodesResponse>> TwoFactorEnable(TwoFactorCodeRequest request, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } id)
+            return Unauthorized();
+
+        var result = await _auth.EnableTwoFactorAsync(id, request.Code, ct);
+        return result.Succeeded
+            ? Ok(new RecoveryCodesResponse { Codes = result.RecoveryCodes.ToList() })
+            : BadRequest(new { error = result.Error });
+    }
+
+    [Authorize]
+    [HttpPost("2fa/disable")]
+    public async Task<IActionResult> TwoFactorDisable(TwoFactorCodeRequest request, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } id)
+            return Unauthorized();
+
+        var result = await _auth.DisableTwoFactorAsync(id, request.Code, Ip, ct);
+        return result.Succeeded ? NoContent() : BadRequest(new { error = result.Error });
+    }
+
+    [Authorize]
+    [HttpPost("2fa/recovery-codes")]
+    public async Task<ActionResult<RecoveryCodesResponse>> TwoFactorRecoveryCodes(TwoFactorCodeRequest request, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } id)
+            return Unauthorized();
+
+        var result = await _auth.RegenerateRecoveryCodesAsync(id, request.Code, ct);
+        return result.Succeeded
+            ? Ok(new RecoveryCodesResponse { Codes = result.RecoveryCodes.ToList() })
+            : BadRequest(new { error = result.Error });
+    }
+
     [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthResponse>> Refresh(RefreshRequest request, CancellationToken ct)
@@ -81,7 +154,7 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> Me(CancellationToken ct)
     {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+        if (CurrentUserId is not { } id)
             return Unauthorized();
 
         var me = await _auth.GetMeAsync(id, ct);

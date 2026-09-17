@@ -17,6 +17,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -79,6 +80,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         modelBuilder.Entity<OutboxMessage>(entity =>
         {
             entity.HasIndex(m => new { m.ProcessedAt, m.Abandoned, m.NextAttemptAt });
+        });
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            // Panel həmişə tarixə görə azalan sıralayır, filtr isə əməliyyat kodu üzrədir.
+            entity.HasIndex(a => a.CreatedAt);
+            entity.HasIndex(a => new { a.Action, a.CreatedAt });
         });
     }
 }

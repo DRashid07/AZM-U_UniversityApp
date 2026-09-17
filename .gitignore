@@ -16,6 +16,14 @@ appsettings.local.json
 secrets.json
 .env
 
+## Azure parametrləri (e-poçt, GitHub adı) — nümunə fayl commit olunur
+infra/*.bicepparam
+!infra/student.bicepparam.example
+
+## Test nəticələri və --artifacts-path yığımları
+**/TestResults/
+artifacts/
+
 ## Lokal SQLite bazası (inkişaf)
 *.db
 *.db-shm

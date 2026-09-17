@@ -20,6 +20,8 @@
 
     <div class="az-create">
         <EditForm EditContext="_editContext" OnValidSubmit="SubmitAsync" class="az-card az-create-form">
+            @* Səhifə interaktiv olana qədər forma sönülüdür: prerenderdə yazılan mətn circuit qoşulanda itir. *@
+            <fieldset class="az-fieldset" disabled="@(!_ready)">
             <DataAnnotationsValidator />
 
             <div class="az-card-b az-form">
@@ -114,6 +116,7 @@
                     </button>
                 </div>
             </div>
+        </fieldset>
         </EditForm>
 
         <aside class="az-create-side">
@@ -145,6 +148,10 @@
     private List<FacultyDto> _faculties = new();
     private bool _isAdmin;
     private bool _saving;
+
+    // Səhifə əvvəlcə statik render olunur: circuit qoşulana qədər forma sönülü qalır
+    // (prerenderdə yazılan mətn itir, göndərilən form isə adi HTTP POST kimi 400 alır).
+    private bool _ready;
     private string? _error;
     private string _authorName = string.Empty;
     private string? _authorGroup;
@@ -162,6 +169,16 @@
         AuthorGroup = _model.Official ? null : _authorGroup,
         CreatedAt = DateTime.UtcNow
     };
+
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
 
     protected override async Task OnInitializedAsync()
     {

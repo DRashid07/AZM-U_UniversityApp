@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<!--
+    Başlıq şriftinin seçimi (dizayn prototipi).
+    Səbəb: Source Serif 4-də böyük "Ə" tərs "E" kimi oxunur. Burada eyni hero müxtəlif başlıq şriftləri ilə
+    göstərilir — yuxarıdakı düymələrlə dəyişdirin. Namizəd şriftlər müqayisə üçün Google Fonts-dan yüklənir;
+    seçilən şrift tətbiqə keçəndə öz faylımızdan veriləcək.
+-->
+<html lang="az" data-display="archivo">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Başlıq şrifti — dizayn prototipi | AZMİU</title>
+    <script>(function(){try{var t=localStorage.getItem("az_theme");var d=t==="dark"||(!t||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();</script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500..800&family=Source+Serif+4:opsz,wght@8..60,600..700&family=Plus+Jakarta+Sans:wght@500..800&family=Schibsted+Grotesk:wght@500..800&family=Unbounded:wght@500..700&display=swap" />
+    <link rel="stylesheet" href="/wwwroot/css/fonts.css" />
+    <link rel="stylesheet" href="/wwwroot/css/theme.css" />
+    <link rel="stylesheet" href="/wwwroot/css/site.css" />
+    <link rel="stylesheet" href="/wwwroot/css/pages.css" />
+    <link rel="stylesheet" href="sriftler.css" />
+    <link rel="icon" type="image/svg+xml" href="/wwwroot/favicon.svg" />
+</head>
+
+<body>
+    <div class="proto-bar" role="group" aria-label="Başlıq şrifti">
+        <span class="proto-bar-label">Başlıq şrifti</span>
+        <button type="button" data-display="onest" aria-pressed="false">Onest</button>
+        <button type="button" data-display="archivo" aria-pressed="true">Archivo ✓</button>
+        <button type="button" data-display="jakarta" aria-pressed="false">Jakarta</button>
+        <button type="button" data-display="schibsted" aria-pressed="false">Schibsted</button>
+        <button type="button" data-display="unbounded" aria-pressed="false">Unbounded</button>
+        <button type="button" data-display="serif" aria-pressed="false">Köhnə serif</button>
+        <button type="button" class="proto-theme" data-theme-toggle aria-label="Tema dəyiş">
+            <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <main class="az-page">
+        <div class="proto-specimen">
+            <div class="proto-specimen-glyphs">Ə ə</div>
+            <div class="proto-specimen-text">
+                <b>ƏLAQƏ · TƏLƏBƏ · ÜST HƏFTƏ</b>
+                <span class="proto-specimen-name" data-font-name>Onest</span>
+            </div>
+        </div>
+
+        <section class="az-hero-card">
+            <svg class="az-hero-mark" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4 2 9l10 5 10-5-10-5Z" />
+                <path d="M6 11.5V16c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4.5" />
+                <path d="M22 9v6" />
+            </svg>
+
+            <div class="az-hero">
+                <div class="az-hero-text">
+                    <span class="az-eyebrow">
+                        <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Azərbaycan Memarlıq və İnşaat Universiteti
+                    </span>
+                    <h1>Cədvəlin, həftən və <em>elanların</em> bir yerdə</h1>
+                    <p>
+                        Bu həftənin üst və ya alt həftə olduğunu bir baxışda gör, qrupunun dərslərini izlə,
+                        universitetin rəsmi elanlarını oxu və öz elanını yerləşdir.
+                    </p>
+                    <div class="az-hero-actions">
+                        <a class="az-btn az-btn-lg" href="#"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax</a>
+                        <a class="az-btn az-btn-ghost az-btn-lg" href="#"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
+                    </div>
+                </div>
+
+                <div class="az-hero-side">
+                    <div class="az-week is-upper">
+                        <div class="az-week-top">
+                            <span class="az-week-kicker"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Bu həftə</span>
+                            <span class="az-week-range">14 sentyabr – 20 sentyabr</span>
+                        </div>
+                        <div class="az-week-main">
+                            <span class="az-week-glyph" aria-hidden="true"><i class="fa-solid fa-arrow-up"></i></span>
+                            <div>
+                                <b class="az-week-type">Üst həftə</b>
+                                <span class="az-week-num">Semestrin 1-ci həftəsi</span>
+                            </div>
+                        </div>
+                        <div class="az-week-foot">
+                            <span>2026/2027 — payız semestri</span>
+                            <span>Gələn həftə: <b>Alt həftə</b></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="az-home-grid">
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet elanları</h2>
+                    <a class="az-link" href="#">Hamısı</a>
+                </div>
+                <div class="az-card-b az-feed">
+                    <a class="az-ann is-pinned is-official is-compact" href="#">
+                        <span class="az-ann-icon tone-pri" aria-hidden="true"><i class="fa-solid fa-book-open"></i></span>
+                        <span class="az-ann-main">
+                            <span class="az-ann-tags"><span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span><span class="az-pill tone-pri">Tədris</span></span>
+                            <b class="az-ann-title">Payız semestrinin dərs cədvəli dərc olundu</b>
+                            <span class="az-ann-meta"><span class="az-av az-av-xs" aria-hidden="true">AT</span><span>AZMİU Tədris şöbəsi</span><span class="az-dot" aria-hidden="true"></span><time>2 gün əvvəl</time></span>
+                        </span>
+                        <span class="az-ann-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                    </a>
+                </div>
+            </section>
+
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-regular fa-clock" aria-hidden="true"></i> Bu günün dərsləri</h2>
+                    <span class="az-today-sub"><span class="az-pill pri">İT-26-1</span> Çərşənbə, 16 sentyabr</span>
+                </div>
+                <div class="az-card-b">
+                    <div class="az-lesson type-seminar">
+                        <div class="az-lesson-time"><b>10:05</b><span>11:25</span><em>2-ci para</em></div>
+                        <div class="az-lesson-body">
+                            <div class="az-lesson-tags"><span class="az-pill az-lesson-type">Məşğələ</span></div>
+                            <b class="az-lesson-subject">Verilənlər bazası</b>
+                            <div class="az-lesson-meta"><span><i class="fa-solid fa-user-tie" aria-hidden="true"></i> dos. T. Kərimov</span><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> III korpus, 112</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="/wwwroot/js/app.js"></script>
+    <script src="sriftler.js"></script>
+</body>
+
+</html>

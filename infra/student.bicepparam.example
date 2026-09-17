@@ -1,0 +1,41 @@
+using 'main.bicep'
+
+param baseName = 'azmiu'
+param profile = 'student'
+// İcazəli regionlar (abunəlik siyasəti): polandcentral, swedencentral, italynorth, austriaeast, switzerlandnorth.
+// Paylaşılan mühit istifadə olunursa, region mühitin regionu ilə eyni olmalıdır.
+param location = 'swedencentral'
+
+param registryMode = 'ghcr'
+param ghcrUsername = 'SIZIN-GITHUB-ISTIFADECI-ADINIZ-KICIK-HERFLE'
+
+param apiImage = 'ghcr.io/SIZIN-GITHUB-ISTIFADECI-ADINIZ/azmiu-api@sha256:DIGEST-BURAYA'
+param webImage = 'ghcr.io/SIZIN-GITHUB-ISTIFADECI-ADINIZ/azmiu-web@sha256:DIGEST-BURAYA'
+
+param postgresAdminUser = 'azmiu_admin'
+param postgresAdminPassword = readEnvironmentVariable('AZMIU_PG_PASSWORD', '')
+param usePrivateNetworking = true
+param postgresBackupRetentionDays = 7
+
+param logDailyQuotaGb = 1
+param monthlyBudgetAmount = 20
+param budgetContactEmail = 'SIZIN-EMAIL@example.com'
+
+param webCustomDomain = ''
+param apiExternal = false
+
+// Azure for Students abunəliyində CƏMİ BİR Container Apps mühiti ola bilər. Başqa layihənin (Kursolog) mühiti
+// varsa, onu paylaşın: app-lar ayrıca resurs qrupunda qalır, mühit isə ortaqdır.
+// Boş qoysanız, öz mühitiniz (VNet, Log Analytics, privat PostgreSQL ilə) yaradılır.
+param existingEnvironmentName = 'kursolog-env'
+param existingEnvironmentResourceGroup = 'kursolog-rg'
+
+// Paylaşılan mühitdə baza public endpoint-dədir: yalnız mühitin çıxış IP-si qoşula bilir.
+//   az containerapp env show -g <mühit-rg> -n <mühit> --query properties.staticIp -o tsv
+param postgresAllowedIps = ['4.166.241.198']
+
+param smtpHost = 'smtp.SIZIN-PROVAYDER.com'
+param smtpPort = 587
+param smtpUser = 'SIZIN-SMTP-ISTIFADECI'
+param emailFrom = 'no-reply@azmiu.edu.az'
+param seedAdminEmail = 'admin@SIZIN-DOMEN.az'

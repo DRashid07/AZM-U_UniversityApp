@@ -1,54 +1,75 @@
 /* ==================== AZMİU THEME (LIGHT + DARK) ====================
- * Project V7 (Kursolog) dizayn tokenləri əsasında: bənövşəyi palitra,
- * Source Serif 4 başlıqlar, Onest mətn (Azərbaycan hərfləri tam — fonts.css), hairline kartlar.
+ * Rənglər azmiu.edu.az saytından: naviqasiya/footer göyü #1C4385, loqonun göyü #2974B9,
+ * loqonun narıncısı #F39313. Quruluş Project V7 (Kursolog) tokenlərindəndir (--kd-*),
+ * Archivo başlıqlar, Onest mətn (Azərbaycan hərfləri tam — fonts.css), hairline kartlar.
+ * Narıncı ağ fonda kiçik mətn üçün zəifdir (2.3:1) — mətndə --kd-accent-ink, iri başlıqda
+ * --az-accent-display, düymədə isə tünd göy yazı ilə işlədilir.
  * `<html data-theme="dark">` → tünd rejim; FOUC qarşısını App.razor-dakı inline script alır.
  * ==================================================================== */
 
 :root {
-    --kd-ink: #211B2E;
-    --kd-body: #5C566B;
-    --kd-muted: #6E6680;
-    --kd-nav: #4A4458;
-    --kd-line: #ECE9F5;
-    --kd-line-soft: #E4DFF2;
-    --kd-primary: #6D28D9;
-    --kd-primary-strong: #5B21B6;
-    --kd-primary-ink: #6D28D9;
-    --kd-primary-strong-ink: #5B21B6;
-    --kd-indigo: #4338CA;
-    --kd-deep: #4C1D95;
-    --kd-amber: #F59E0B;
-    --kd-amber-ink: #B45309;
-    --kd-tint: #F6F4FE;
-    --kd-tint-strong: #F3E8FF;
-    --kd-accent: #DB2777;
-    --kd-accent-tint: #FCE7F3;
-    --kd-accent-ink: #9D174D;
-    --kd-display: 'Source Serif 4', Georgia, 'Onest', serif;
+    /* rəsmi rənglər — loqo lövhəsi temadan asılı olmayaraq ağ qalır */
+    --az-navy: #1C4385;
+    --az-logo-blue: #2974B9;
+    --az-orange: #F39313;
+    --az-orange-soft: #F7A541;
+
+    --kd-ink: #14213A;
+    --kd-body: #4E5A6E;
+    --kd-muted: #5F6B80;
+    --kd-nav: #36435C;
+    --kd-line: #E3E8F0;
+    --kd-line-soft: #D9E0EB;
+    --kd-primary: #1C4385;
+    --kd-primary-strong: #133366;
+    --kd-primary-ink: #1C4385;
+    --kd-primary-strong-ink: #133366;
+    --kd-indigo: #2974B9;
+    --kd-deep: #0E2A57;
+    --kd-amber: #F39313;
+    --kd-amber-ink: #A85400;
+    --kd-tint: #F1F5FA;
+    --kd-tint-strong: #E2EBF6;
+    --kd-accent: #F39313;
+    --kd-accent-tint: #FEF0DF;
+    --kd-accent-ink: #A85400;
+    --kd-display: 'Archivo', 'Segoe UI', system-ui, sans-serif;
     --kd-sans: 'Onest', 'Segoe UI', system-ui, sans-serif;
 
-    --az-bg: #F6F4FE;
+    --az-bg: #F4F6F9;
     --az-surface: #FFFFFF;
-    --az-surface-soft: #F6F4FE;
-    --az-on-tint: #5B21B6;
+    --az-surface-soft: #F1F5FA;
+    --az-on-tint: #133366;
+    /* iri başlıqdakı narıncı (≥3:1) */
+    --az-accent-display: #D96F00;
 
     --az-ok: #059669;
     --az-ok-tint: #D1FAE5;
     --az-ok-ink: #047857;
-    --az-warn: #F59E0B;
-    --az-warn-tint: #FEF3C7;
-    --az-warn-ink: #B45309;
+    /* xəbərdarlıq sarıdır ki, narıncı vurğu (tədbir, klub elanları) ilə qarışmasın */
+    --az-warn: #EAB308;
+    --az-warn-tint: #FEF9C3;
+    --az-warn-ink: #854D0E;
     --az-bad: #DC2626;
     --az-bad-tint: #FEE2E2;
     --az-bad-ink: #B91C1C;
-    --az-upper: #6D28D9;
-    --az-upper-tint: #EDE4FF;
-    --az-lower: #0E7490;
-    --az-lower-tint: #D5F3F8;
+    --az-upper: #1C4385;
+    --az-upper-tint: #E2EBF6;
+    --az-lower: #A85400;
+    --az-lower-tint: #FEF0DF;
 
-    --az-shadow-soft: 0 1px 2px rgba(33, 27, 46, .04);
-    --az-shadow: 0 8px 24px rgba(33, 27, 46, .07);
-    --az-shadow-lg: 0 18px 42px rgba(33, 27, 46, .14);
+    --az-shadow-soft: 0 1px 2px rgba(14, 42, 87, .05);
+    --az-shadow: 0 8px 24px rgba(14, 42, 87, .08);
+    --az-shadow-lg: 0 18px 42px rgba(14, 42, 87, .15);
+
+    /* üzən başlıq (pill), ana səhifənin hero kartı və footer — saytın göy zolağı kimi */
+    --az-pill-bg: linear-gradient(118deg, #0E2A57 0%, #173A76 54%, #1C4385 100%);
+    --az-pill-shadow: 0 16px 38px rgba(14, 42, 87, .26);
+    --az-pill-line: rgba(255, 255, 255, .26);
+    --az-pill-text: rgba(255, 255, 255, .78);
+    --az-hero-shadow: 0 18px 42px rgba(14, 42, 87, .10);
+    --az-hero-mark: .05;
+    --az-footer-bg: linear-gradient(135deg, #163670 0%, #1C4385 100%);
 
     --motion-fast: 120ms;
     --motion-base: 180ms;
@@ -63,42 +84,55 @@
 }
 
 :root[data-theme="dark"] {
-    --kd-ink: #E9E5F2;
-    --kd-body: #A9A2BD;
-    --kd-muted: #A9A2BD;
-    --kd-nav: #CFC7E0;
+    --kd-ink: #E6EBF2;
+    --kd-body: #A6B0C2;
+    --kd-muted: #A6B0C2;
+    --kd-nav: #CAD3E1;
     --kd-line: rgba(255, 255, 255, 0.1);
     --kd-line-soft: rgba(255, 255, 255, 0.12);
+    /* tünd fonda #1C4385 görünmür — düymə və fokus halqası üçün açıq göy (ağ yazı ilə 5:1) */
+    --kd-primary: #2F6FC6;
+    --kd-primary-strong: #285FAE;
+    --kd-indigo: #4A8FDB;
     --kd-tint: rgba(255, 255, 255, 0.05);
-    --kd-tint-strong: rgba(109, 40, 217, 0.22);
-    --kd-primary-ink: #A78BFA;
-    --kd-primary-strong-ink: #C4B5FD;
-    --kd-amber-ink: #FBBF24;
-    --kd-accent-tint: rgba(219, 39, 119, 0.18);
-    --kd-accent-ink: #F9A8D4;
+    --kd-tint-strong: rgba(64, 128, 214, 0.22);
+    --kd-primary-ink: #8FB8F0;
+    --kd-primary-strong-ink: #B9D3F7;
+    --kd-amber-ink: #FFB547;
+    --kd-accent-tint: rgba(243, 147, 19, 0.16);
+    --kd-accent-ink: #FFB45C;
 
-    --az-bg: #12101A;
-    --az-surface: #1C1826;
+    --az-bg: #0D121B;
+    --az-surface: #151C28;
     --az-surface-soft: rgba(255, 255, 255, .05);
-    --az-on-tint: #DDD6FE;
+    --az-on-tint: #CFE0F8;
+    --az-accent-display: #FFA940;
 
     --az-ok: #34D399;
     --az-ok-tint: rgba(52, 211, 153, .16);
     --az-ok-ink: #6EE7B7;
-    --az-warn: #FBBF24;
-    --az-warn-tint: rgba(251, 191, 36, .14);
-    --az-warn-ink: #FCD34D;
+    --az-warn: #FACC15;
+    --az-warn-tint: rgba(250, 204, 21, .14);
+    --az-warn-ink: #FDE047;
     --az-bad: #F87171;
     --az-bad-tint: rgba(248, 113, 113, .16);
     --az-bad-ink: #FCA5A5;
-    --az-upper: #A78BFA;
-    --az-upper-tint: rgba(139, 92, 246, .2);
-    --az-lower: #67E8F9;
-    --az-lower-tint: rgba(34, 211, 238, .14);
+    --az-upper: #8FB8F0;
+    --az-upper-tint: rgba(64, 128, 214, .22);
+    --az-lower: #FFB45C;
+    --az-lower-tint: rgba(243, 147, 19, .16);
 
     --az-shadow-soft: 0 1px 2px rgba(0, 0, 0, .3);
     --az-shadow: 0 8px 24px rgba(0, 0, 0, .35);
     --az-shadow-lg: 0 18px 42px rgba(0, 0, 0, .5);
+
+    --az-pill-bg: linear-gradient(118deg, #0A1830 0%, #10264D 54%, #163A73 100%);
+    --az-pill-shadow: 0 16px 38px rgba(0, 0, 0, .45);
+    --az-pill-line: rgba(255, 255, 255, .22);
+    --az-pill-text: rgba(255, 255, 255, .74);
+    --az-hero-shadow: 0 18px 42px rgba(0, 0, 0, .5);
+    --az-hero-mark: .08;
+    --az-footer-bg: linear-gradient(135deg, #0A1830 0%, #10264D 100%);
 
     color-scheme: dark;
 }
@@ -128,7 +162,7 @@ h1, h2, h3 { font-family: var(--kd-display); letter-spacing: -.02em; line-height
 
 :focus-visible { outline: 2px solid var(--kd-primary); outline-offset: 2px; }
 
-::selection { background: rgba(109, 40, 217, .2); }
+::selection { background: color-mix(in srgb, var(--kd-primary) 22%, transparent); }
 
 .az-sr-only {
     position: absolute;

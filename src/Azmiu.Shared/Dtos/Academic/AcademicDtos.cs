@@ -19,6 +19,13 @@ public class GroupDto
     public int LessonCount { get; set; }
 }
 
+public class CreateFacultyRequest
+{
+    [Required(ErrorMessage = "Fakültənin adı vacibdir.")]
+    [StringLength(150, MinimumLength = 3, ErrorMessage = "Ad 3–150 simvol olmalıdır.")]
+    public string Name { get; set; } = string.Empty;
+}
+
 public class CreateGroupRequest
 {
     [Required(ErrorMessage = "Qrup kodu vacibdir.")]

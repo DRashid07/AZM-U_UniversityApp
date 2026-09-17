@@ -271,10 +271,128 @@
         if (window.innerWidth > 960 && root.classList.contains('az-mnav-open')) setMobileNav(false);
     });
 
+    /* ---------- ana səhifənin hero karuseli ----------
+     * Enhanced navigation DOM-u serverdəki HTML ilə birləşdirir: element saxlanıla bilər, amma atributları
+     * (is-active, inert) sıfırlanır. Ona görə vəziyyət DOM-da yox, bu xəritədə saxlanılır və hər
+     * səhifə yüklənməsində yenidən tətbiq olunur. */
+    const AUTOPLAY_MS = 7000;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const carousels = new WeakMap();
+
+    function createCarousel(box) {
+        let index = 0;
+        let timer = null;
+        // Pauza düyməsi yoxdur: "hərəkəti azalt" ayarında avtomatik keçid heç başlamır, istifadəçi slaydı
+        // özü dəyişəndə (ox, nöqtə, klaviatura, sürüşdürmə) isə bu səhifədə bir daha davam etmir.
+        let stopped = reducedMotion.matches;
+        let holdPaused = false;
+        let startX = null;
+        let startY = null;
+
+        const slides = function () { return Array.from(box.querySelectorAll('.az-slide')); };
+        const dots = function () { return Array.from(box.querySelectorAll('.az-dot-btn')); };
+
+        function show(next, focusDot) {
+            const all = slides();
+            if (all.length === 0) return;
+            index = (next + all.length) % all.length;
+            all.forEach(function (slide, i) {
+                const active = i === index;
+                slide.classList.toggle('is-active', active);
+                // Gizli slaydların linkləri Tab ilə seçilməsin və ekran oxuyucusu onları oxumasın.
+                slide.inert = !active;
+                slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+            });
+            dots().forEach(function (dot, i) {
+                if (i === index) dot.setAttribute('aria-current', 'true');
+                else dot.removeAttribute('aria-current');
+            });
+            if (focusDot && dots()[index]) dots()[index].focus();
+        }
+
+        function sync() {
+            clearInterval(timer);
+            timer = null;
+            if (!box.isConnected) return;
+
+            if (!stopped && !holdPaused && !document.hidden && slides().length > 1) {
+                timer = setInterval(function () {
+                    if (box.isConnected) show(index + 1);
+                    else sync();
+                }, AUTOPLAY_MS);
+            }
+
+        }
+
+        box.addEventListener('click', function (e) {
+            const dot = e.target.closest('.az-dot-btn');
+            if (e.target.closest('[data-prev]')) show(index - 1);
+            else if (e.target.closest('[data-next]')) show(index + 1);
+            else if (dot) show(dots().indexOf(dot));
+            else return;
+            stopped = true;
+            sync();
+        });
+
+        box.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            show(index + (e.key === 'ArrowRight' ? 1 : -1), !!e.target.closest('.az-dot-btn'));
+            stopped = true;
+            sync();
+        });
+
+        // Siçan üstündə olanda və ya içində fokus varsa oxumağa mane olmasın.
+        box.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { holdPaused = true; sync(); } });
+        box.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { holdPaused = false; sync(); } });
+        box.addEventListener('focusin', function () { holdPaused = true; sync(); });
+        box.addEventListener('focusout', function (e) {
+            if (!box.contains(e.relatedTarget)) { holdPaused = false; sync(); }
+        });
+
+        // Toxunma ilə sürüşdürmə
+        box.addEventListener('pointerdown', function (e) {
+            if (e.pointerType === 'mouse' || !e.target.closest('.az-slides')) return;
+            startX = e.clientX;
+            startY = e.clientY;
+        });
+        box.addEventListener('pointerup', function (e) {
+            if (startX === null) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            startX = null;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                show(index + (dx < 0 ? 1 : -1));
+                stopped = true;
+                sync();
+            }
+        });
+        box.addEventListener('pointercancel', function () { startX = null; });
+
+        return {
+            refresh: function () { show(index); sync(); }
+        };
+    }
+
+    function initCarousels() {
+        document.querySelectorAll('[data-carousel]').forEach(function (box) {
+            let carousel = carousels.get(box);
+            if (!carousel) {
+                carousel = createCarousel(box);
+                carousels.set(box, carousel);
+            }
+            carousel.refresh();
+        });
+    }
+
+    document.addEventListener('visibilitychange', initCarousels);
+    initCarousels();
+
     function onPageChange() {
         ensureThemeAttribute();
         root.classList.remove('az-mnav-open');
         closeDropdowns(null);
+        initCarousels();
     }
 
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {

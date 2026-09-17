@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.9" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Otp.NET" Version="1.4.1" />
+    <!-- Mvc.Testing ilə gələn 10.0.7-də məlum zəifliklər var (GHSA-23rf-6693-g89p və s.) — V7 kimi yenisi -->
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.10" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- V7 kimi: hər iki layihədə "Program" var, Web alias ilə ayrılır -->
+    <ProjectReference Include="..\..\src\Azmiu.Api\Azmiu.Api.csproj" />
+    <ProjectReference Include="..\..\src\Azmiu.Web\Azmiu.Web.csproj" Aliases="webapp" />
+  </ItemGroup>
+
+</Project>

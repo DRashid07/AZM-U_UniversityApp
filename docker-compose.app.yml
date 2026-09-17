@@ -1,0 +1,111 @@
+# V7 kimi: bütün tətbiq konteynerlərdə, produksiya rejimində (Postgres, qalıcı açarlar, Postgres sessiyaları).
+#
+#   Copy-Item .env.example .env   # dəyərləri doldurun
+#   docker compose -f docker-compose.app.yml up --build
+#
+# Sayt: http://localhost:5487   Məktublar (Mailpit): http://localhost:8025   API: http://localhost:5342
+name: azmiu-app
+
+x-api-env: &api-env
+  ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
+  ConnectionStrings__DefaultConnection: Host=appdb;Port=5432;Database=azmiu;Username=postgres;Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD .env faylında təyin olunmalıdır}
+  Database__Provider: Postgres
+  Database__MigrateOnStartup: "false"
+  Jwt__Key: ${APP_JWT_KEY:?APP_JWT_KEY .env faylında təyin olunmalıdır (min 32 simvol)}
+  Web__BaseUrl: ${APP_WEB_BASE_URL:-http://localhost:5487}
+  DataProtection__FileSystemPath: /app/keys
+  Email__Smtp__Host: ${APP_SMTP_HOST:-mailpit}
+  Email__Smtp__Port: ${APP_SMTP_PORT:-1025}
+  Email__Smtp__User: ${APP_SMTP_USER:-}
+  Email__Smtp__Password: ${APP_SMTP_PASSWORD:-}
+  Email__Smtp__EnableSsl: ${APP_SMTP_SSL:-false}
+  Seed__DemoData: ${APP_SEED_DEMO:-false}
+  Seed__AllowDemoDataInProduction: ${APP_SEED_DEMO:-false}
+
+services:
+  appdb:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: azmiu
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD .env faylında təyin olunmalıdır}
+    volumes:
+      - app-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d azmiu"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8025:8025"
+
+  # Azure-dakı migrate job-un eynisi: miqrasiya + rollar + admin, sonra çıxır.
+  migrate:
+    build:
+      context: .
+      dockerfile: src/Azmiu.Api/Dockerfile
+    image: azmiu-api:local
+    command: ["--migrate-only"]
+    environment:
+      <<: *api-env
+      SeedAdmin__Email: ${APP_SEED_ADMIN_EMAIL:-}
+      SeedAdmin__Password: ${APP_SEED_ADMIN_PASSWORD:-}
+    volumes:
+      - app-api-keys:/app/keys
+    restart: "no"
+    depends_on:
+      appdb:
+        condition: service_healthy
+
+  api:
+    image: azmiu-api:local
+    ports:
+      - "5342:8080"
+    environment:
+      <<: *api-env
+    volumes:
+      - app-api-keys:/app/keys
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health/startup > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: src/Azmiu.Web/Dockerfile
+    image: azmiu-web:local
+    ports:
+      - "5487:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
+      ApiBaseUrl: http://api:8080
+      ConnectionStrings__DefaultConnection: Host=appdb;Port=5432;Database=azmiu;Username=postgres;Password=${APP_DB_PASSWORD:?}
+      TokenStore__Provider: Postgres
+      DataProtection__FileSystemPath: /app/keys
+      # Lokal http: cookie-lər Secure olmasın (Azure-da https-dir).
+      Cookies__SecureAlways: "false"
+    volumes:
+      - app-web-keys:/app/keys
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health/ready > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  app-db-data:
+  app-api-keys:
+  app-web-keys:

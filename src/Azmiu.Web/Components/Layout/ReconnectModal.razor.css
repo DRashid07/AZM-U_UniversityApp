@@ -1,0 +1,107 @@
+/* Blazor vəziyyət sinifləri: hansı mətnin görünəcəyini onlar seçir. */
+.components-reconnect-first-attempt-visible,
+.components-reconnect-repeated-attempt-visible,
+.components-reconnect-failed-visible,
+.components-pause-visible,
+.components-resume-failed-visible,
+.components-rejoining-animation {
+    display: none;
+}
+
+#components-reconnect-modal.components-reconnect-show .components-reconnect-first-attempt-visible,
+#components-reconnect-modal.components-reconnect-show .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-paused .components-pause-visible,
+#components-reconnect-modal.components-reconnect-resume-failed .components-resume-failed-visible,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
+#components-reconnect-modal.components-reconnect-retrying .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-failed .components-reconnect-failed-visible {
+    display: block;
+}
+
+#components-reconnect-modal {
+    width: min(22rem, calc(100vw - 32px));
+    margin: 20vh auto;
+    padding: 28px 26px 24px;
+    border: 1px solid var(--kd-line);
+    border-radius: var(--radius-xl);
+    background: var(--az-surface);
+    color: var(--kd-ink);
+    box-shadow: var(--az-shadow-lg);
+    opacity: 0;
+    transition: display .4s allow-discrete, overlay .4s allow-discrete;
+    animation: az-reconnect-fade-out .4s both;
+}
+
+#components-reconnect-modal[open] {
+    animation: az-reconnect-slide-up .6s var(--ease-standard) .3s both, az-reconnect-fade-in .4s ease-in-out .3s both;
+}
+
+#components-reconnect-modal::backdrop {
+    background: rgba(8, 18, 36, .45);
+    animation: az-reconnect-fade-in .4s ease-in-out;
+}
+
+.components-reconnect-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+}
+
+.az-reconnect-title {
+    font-size: 18px;
+}
+
+#components-reconnect-modal p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--kd-body);
+}
+
+#components-reconnect-modal button {
+    margin-top: 4px;
+}
+
+/* İki genişlənən halqa — loqonun göyü ilə */
+.components-rejoining-animation {
+    position: relative;
+    width: 64px;
+    height: 64px;
+}
+
+.components-rejoining-animation div {
+    position: absolute;
+    border: 3px solid var(--kd-primary);
+    border-radius: 50%;
+    animation: az-reconnect-ring 1.5s cubic-bezier(0, .2, .8, 1) infinite;
+}
+
+.components-rejoining-animation div:nth-child(2) {
+    border-color: var(--az-orange);
+    animation-delay: -.5s;
+}
+
+@keyframes az-reconnect-ring {
+    0%, 4.9% { top: 32px; left: 32px; width: 0; height: 0; opacity: 0; }
+    5% { top: 32px; left: 32px; width: 0; height: 0; opacity: 1; }
+    100% { top: 0; left: 0; width: 64px; height: 64px; opacity: 0; }
+}
+
+@keyframes az-reconnect-slide-up {
+    from { transform: translateY(24px) scale(.96); }
+    to { transform: none; }
+}
+
+@keyframes az-reconnect-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes az-reconnect-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}

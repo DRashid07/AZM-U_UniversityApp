@@ -35,13 +35,8 @@
     margin: 16px 0 14px;
 }
 
-.az-hero-text h1 em {
-    font-style: normal;
-    background: linear-gradient(120deg, var(--kd-primary), var(--kd-accent));
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
+/* loqodakı "memarlıq" kimi narıncı */
+.az-hero-text h1 em { font-style: normal; color: var(--az-accent-display); }
 
 .az-hero-text p { font-size: 16.5px; line-height: 1.7; color: var(--kd-body); max-width: 56ch; }
 .az-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
@@ -55,6 +50,7 @@
 .az-feed { display: flex; flex-direction: column; gap: 10px; }
 .az-feed.is-loading, .az-days.is-loading { opacity: .6; pointer-events: none; }
 
+/* CTA və elan zolağı temadan asılı olmayaraq saytın göyündədir (tünd temada --kd-primary açıqdır) */
 .az-cta {
     margin-top: 24px;
     display: flex;
@@ -67,13 +63,121 @@
     color: #fff;
     background:
         radial-gradient(520px 160px at 10% 120%, rgba(255, 255, 255, .22), transparent 70%),
-        linear-gradient(120deg, var(--kd-deep) 0%, var(--kd-primary) 45%, var(--kd-indigo) 100%);
+        linear-gradient(120deg, var(--kd-deep) 0%, var(--az-navy) 45%, var(--az-logo-blue) 100%);
 }
 
 .az-cta h2 { font-size: 22px; }
 .az-cta p { color: rgba(255, 255, 255, .8); margin-top: 4px; }
-.az-cta .az-btn { background: #fff; color: var(--kd-deep); }
-.az-cta .az-btn:hover { background: #F3E8FF; color: var(--kd-deep); }
+.az-cta .az-btn { background: var(--az-orange); color: var(--kd-deep); }
+.az-cta .az-btn:hover { background: var(--az-orange-soft); color: var(--kd-deep); box-shadow: none; }
+
+/* ===== hero kartı + karusel (UniAz üslubu) ===== */
+.az-hero-card {
+    position: relative;
+    overflow: hidden;
+    margin: 6px 0 20px;
+    padding: 54px 56px 26px;
+    background: var(--az-surface);
+    border: 1px solid var(--kd-line);
+    border-radius: 40px;
+    box-shadow: var(--az-hero-shadow);
+}
+
+/* Fonda AZMİU loqosunun nişanı */
+.az-hero-mark {
+    position: absolute;
+    right: -60px;
+    top: 60px;
+    width: 460px;
+    height: auto;
+    color: var(--kd-primary-ink);
+    opacity: var(--az-hero-mark);
+    pointer-events: none;
+}
+
+.az-hero-card .az-hero { padding: 0; gap: 44px; }
+
+/* Elan slaydlarının başlığı h2-dir — səhifədə bir h1 qalır */
+.az-hero-text h2 {
+    font-size: clamp(28px, 3.6vw, 42px);
+    font-weight: 700;
+    letter-spacing: -.03em;
+    line-height: 1.1;
+    margin: 16px 0 14px;
+    text-wrap: pretty;
+}
+
+/* Slaydlar eyni hüceyrədə üst-üstə durur: kartın hündürlüyü ən uca slayda bərabərdir, keçiddə səhifə tullanmır */
+.az-slides { position: relative; display: grid; }
+
+.az-slide {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(14px);
+    transition:
+        opacity .35s var(--ease-standard),
+        transform .35s var(--ease-standard),
+        visibility 0s linear .35s;
+}
+
+.az-slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+}
+
+.az-carousel-nav {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 34px;
+}
+
+.az-carousel-btn {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid var(--kd-line-soft);
+    background: var(--az-surface);
+    color: var(--kd-muted);
+    display: inline-grid;
+    place-items: center;
+    font-size: 12px;
+    transition: border-color var(--motion-base), color var(--motion-base), background var(--motion-base);
+}
+
+.az-carousel-btn:hover { border-color: var(--kd-primary); color: var(--kd-primary-ink); }
+
+.az-dots { display: flex; align-items: center; gap: 2px; }
+
+/* Düymə 24px hündürlükdədir (toxunmaq rahat olsun), görünən zolaq isə 8px */
+.az-dot-btn {
+    width: 30px;
+    height: 24px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    display: grid;
+    align-items: center;
+    transition: width var(--motion-base);
+}
+
+.az-dot-btn::after {
+    content: "";
+    height: 8px;
+    border-radius: 999px;
+    background: var(--kd-line-soft);
+    transition: background var(--motion-base);
+}
+
+.az-dot-btn:hover::after { background: var(--kd-muted); }
+.az-dot-btn[aria-current="true"] { width: 42px; }
+.az-dot-btn[aria-current="true"]::after { background: var(--az-orange); }
 
 /* ===== həftə kartı ===== */
 .az-week {
@@ -88,7 +192,12 @@
     padding: 20px 22px;
 }
 
-.az-week.is-lower { --tone: var(--az-lower); --tone-tint: var(--az-lower-tint); }
+/* --tone yalnız iri başlıq, ikon və zolaqdadır — ona görə parlaq narıncı (≥3:1) olur */
+.az-week.is-lower { --tone: var(--az-accent-display); --tone-tint: var(--az-lower-tint); }
+
+/* Həftə kartı karuseldə elan kartı kimi də işləyir — yalnız rəng tonu dəyişir */
+.az-week.tone-pri { --tone: var(--kd-primary-ink); --tone-tint: var(--kd-tint-strong); }
+.az-week.tone-acc { --tone: var(--az-accent-display); --tone-tint: var(--kd-accent-tint); }
 
 .az-week::before {
     content: "";
@@ -278,7 +387,7 @@
     font-size: 22px;
     color: #fff;
     background: linear-gradient(135deg, var(--kd-primary), var(--kd-indigo));
-    box-shadow: 0 12px 24px rgba(109, 40, 217, .3);
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--kd-primary) 30%, transparent);
 }
 
 .az-auth-head h1 { font-size: 25px; }
@@ -405,7 +514,7 @@
     overflow: hidden;
 }
 
-.az-day.is-today { border-color: var(--kd-primary); box-shadow: 0 0 0 3px rgba(109, 40, 217, .12); }
+.az-day.is-today { border-color: var(--kd-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--kd-primary) 12%, transparent); }
 
 .az-day-h {
     display: flex;
@@ -453,7 +562,7 @@
     color: var(--kd-muted);
 }
 
-.az-search:focus-within { border-color: var(--kd-primary); box-shadow: 0 0 0 4px rgba(109, 40, 217, .1); }
+.az-search:focus-within { border-color: var(--kd-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--kd-primary) 10%, transparent); }
 .az-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 14px; color: var(--kd-ink); }
 
 .az-list-filter { display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: var(--kd-body); }
@@ -476,14 +585,14 @@
 .az-article-band {
     height: 92px;
     position: relative;
-    background: linear-gradient(120deg, var(--kd-deep) 0%, var(--kd-primary) 45%, var(--kd-indigo) 100%);
+    background: linear-gradient(120deg, var(--kd-deep) 0%, var(--az-navy) 45%, var(--az-logo-blue) 100%);
 }
 
 .az-article-band.tone-bad { background: linear-gradient(120deg, #7F1D1D, #DC2626 60%, #F97316); }
 .az-article-band.tone-ok { background: linear-gradient(120deg, #064E3B, #059669 60%, #0E7490); }
-.az-article-band.tone-warn { background: linear-gradient(120deg, #78350F, #D97706 60%, #F59E0B); }
-.az-article-band.tone-acc { background: linear-gradient(120deg, #4C1D95, #DB2777 70%, #F472B6); }
-.az-article-band.tone-neu { background: linear-gradient(120deg, #312E81, #4C1D95 60%, #6D28D9); }
+.az-article-band.tone-warn { background: linear-gradient(120deg, #713F12, #CA8A04 60%, #EAB308); }
+.az-article-band.tone-acc { background: linear-gradient(120deg, #7A3A00, #D96F00 60%, #F39313); }
+.az-article-band.tone-neu { background: linear-gradient(120deg, #0B2148, #163670 60%, #2974B9); }
 
 .az-article-icon {
     position: absolute;
@@ -544,6 +653,65 @@
 .az-rules li { display: flex; gap: 10px; }
 .az-rules li i { color: var(--az-ok); margin-top: 4px; font-size: 12px; }
 
+/* ===== hesab təhlükəsizliyi (2FA) ===== */
+.az-security { max-width: 860px; }
+.az-2fa { display: grid; gap: 16px; }
+.az-2fa-lead { font-size: 14.5px; line-height: 1.7; color: var(--kd-body); max-width: 62ch; }
+.az-2fa-summary { display: grid; gap: 4px; }
+.az-2fa-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.az-2fa-confirm { display: grid; gap: 12px; max-width: 360px; }
+
+.az-2fa-steps { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 26px; align-items: start; }
+
+/* QR skan olunsun deyə tünd temada da ağ fonda qalır */
+.az-2fa-qr {
+    width: 220px;
+    padding: 10px;
+    border: 1px solid var(--kd-line);
+    border-radius: var(--radius-lg);
+    background: #fff;
+}
+
+.az-2fa-qr img { width: 100%; height: auto; image-rendering: pixelated; }
+
+.az-2fa-list { display: grid; gap: 18px; padding-left: 20px; }
+.az-2fa-list li { display: grid; gap: 8px; }
+.az-2fa-list li::marker { font-family: var(--kd-display); font-weight: 700; color: var(--kd-primary-ink); }
+
+.az-2fa-key,
+.az-code-input,
+.az-2fa-codes li { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+
+.az-2fa-key {
+    display: block;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--kd-tint);
+    font-size: 14px;
+    letter-spacing: .04em;
+    word-break: break-all;
+}
+
+.az-code-input { letter-spacing: .14em; }
+
+.az-2fa-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 420px; list-style: none; }
+
+.az-2fa-codes li {
+    padding: 9px;
+    border: 1px dashed var(--kd-line-soft);
+    border-radius: 10px;
+    background: var(--kd-tint);
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .08em;
+}
+
+@media (max-width: 640px) {
+    .az-2fa-steps { grid-template-columns: 1fr; }
+    .az-2fa-qr { justify-self: center; }
+}
+
 /* ===== admin ===== */
 .az-admin { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; align-items: start; max-width: 1400px; }
 
@@ -569,7 +737,7 @@
 
 .az-admin-nav-item i { width: 16px; text-align: center; color: var(--kd-muted); }
 .az-admin-nav-item:hover { background: var(--kd-tint); }
-.az-admin-nav-item.is-on { background: rgba(109, 40, 217, .09); border-color: rgba(109, 40, 217, .24); color: var(--kd-primary-ink); }
+.az-admin-nav-item.is-on { background: color-mix(in srgb, var(--kd-primary) 9%, transparent); border-color: color-mix(in srgb, var(--kd-primary) 24%, transparent); color: var(--kd-primary-ink); }
 .az-admin-nav-item.is-on i { color: currentColor; }
 
 .az-admin-main { min-width: 0; display: grid; gap: 16px; align-content: start; }
@@ -632,6 +800,9 @@
     .az-admin-rail { position: static; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
     .az-admin-rail-h { display: none; }
     .az-semester { grid-template-columns: 1fr; }
+    .az-hero-card { padding: 36px 32px 22px; border-radius: 32px; }
+    .az-hero-card .az-hero { gap: 24px; }
+    .az-hero-mark { width: 340px; height: 340px; right: -70px; top: -20px; }
 }
 
 @media (max-width: 720px) {
@@ -652,4 +823,17 @@
     .az-ann-go { display: none; }
     .az-timeline li { grid-template-columns: 80px 1fr auto; }
     .az-timeline li .az-pill.ok { display: none; }
+    .az-hero-card { padding: 24px 20px 16px; border-radius: 28px; margin-top: 4px; }
+    .az-hero-card .az-hero-text h1 { font-size: 31px; letter-spacing: -.03em; line-height: 1.08; margin: 14px 0 10px; }
+    .az-hero-card .az-hero-text h2 { font-size: 26px; margin: 14px 0 10px; }
+    .az-hero-card .az-hero-text p { font-size: 14.5px; line-height: 1.65; }
+    .az-hero-card .az-hero-actions { flex-direction: column; margin-top: 18px; }
+    .az-hero-card .az-hero-actions .az-btn { min-height: 48px; }
+    .az-hero-card .az-week { padding: 18px; }
+    .az-hero-card .az-week-glyph { width: 56px; height: 56px; border-radius: 18px; font-size: 22px; }
+    .az-hero-card .az-week-type { font-size: 30px; }
+    .az-hero-mark { width: 250px; height: 250px; right: -60px; top: -10px; }
+    .az-carousel-nav { margin-top: 18px; gap: 8px; }
+    .az-carousel-btn[data-prev],
+    .az-carousel-btn[data-next] { display: none; }
 }

@@ -8,7 +8,20 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- V7 kimi: Azure-da Data Protection açarları Blob + Key Vault, sessiya tokenləri PostgreSQL, 2FA üçün QR -->
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.3" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Keys" Version="1.6.3" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <PackageReference Include="QRCoder" Version="1.8.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Azmiu.Shared\Azmiu.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Azmiu.Tests" />
   </ItemGroup>
 
 </Project>

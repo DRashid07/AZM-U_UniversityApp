@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Azmiu.Api.Data;
 
-public sealed record DbInitializerRun(bool Migrate, bool SeedAdmin, bool SeedDemo);
+/// <param name="SeedCore">Rolların yaradılması. Produksiyada API startda bazaya yazmır — bunu migrate job edir.</param>
+public sealed record DbInitializerRun(bool Migrate, bool SeedCore, bool SeedAdmin, bool SeedDemo);
 
 public static class DbInitializer
 {
@@ -28,7 +29,8 @@ public static class DbInitializer
                 await CreateMissingSqliteTablesAsync(db, sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer"));
         }
 
-        await SeedRolesAsync(sp);
+        if (run.SeedCore || run.SeedAdmin || run.SeedDemo)
+            await SeedRolesAsync(sp);
 
         if (run.SeedAdmin)
             await SeedAdminAsync(sp);

@@ -1,0 +1,306 @@
+@page "/security"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@attribute [Authorize]
+@using QRCoder
+@using Azmiu.Shared.Dtos.Auth
+@inject TwoFactorApiClient TwoFactorApi
+
+<PageTitle>Hesab təhlükəsizliyi | AZMİU</PageTitle>
+
+<SiteHeader Section="security" />
+
+<main class="az-page az-security">
+    <a class="az-back" href="/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Ana səhifə</a>
+
+    <header class="az-form-hero">
+        <h1>Hesab təhlükəsizliyi</h1>
+        <p>İki mərhələli doğrulama açıq olanda şifrən kiminsə əlinə keçsə belə, telefonundakı kod olmadan hesabına girmək mümkün olmur.</p>
+    </header>
+
+    <section class="az-card" aria-labelledby="az2faTitle">
+        <div class="az-card-h">
+            <h2 id="az2faTitle"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> İki mərhələli doğrulama (2FA)</h2>
+            @if (_status is not null && _view is not View.Codes)
+            {
+                <span class="az-pill @(_status.Enabled ? "ok" : "warn")">
+                    <i class="fa-solid @(_status.Enabled ? "fa-circle-check" : "fa-circle-exclamation")" aria-hidden="true"></i>
+                    @(_status.Enabled ? "Aktivdir" : "Söndürülüb")
+                </span>
+            }
+        </div>
+
+        <div class="az-card-b az-2fa">
+            @if (_error is not null && _view is not View.Failed)
+            {
+                <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+            }
+
+            @switch (_view)
+            {
+                case View.Loading:
+                    <BrandedState Compact="true" Variant="neutral" Icon="fa-solid fa-shield-halved" Title="Yüklənir..." />
+                    break;
+
+                case View.Failed:
+                    <BrandedState Compact="true" Variant="warning" Icon="fa-solid fa-plug-circle-exclamation"
+                                  Title="Məlumat yüklənmədi" Description="@_error">
+                        <Actions>
+                            <button type="button" class="az-btn az-btn-ghost" @onclick="LoadAsync">Yenidən cəhd et</button>
+                        </Actions>
+                    </BrandedState>
+                    break;
+
+                case View.Off:
+                    <p class="az-2fa-lead">
+                        Hər girişdə şifrədən sonra telefonundakı autentifikator tətbiqinin (Google Authenticator, Microsoft Authenticator,
+                        Authy və s.) 30 saniyədən bir dəyişən 6 rəqəmli kodu soruşulacaq.
+                    </p>
+                    <div class="az-2fa-actions">
+                        <button type="button" class="az-btn" disabled="@_busy" @onclick="StartSetupAsync">
+                            <i class="fa-solid fa-qrcode" aria-hidden="true"></i> Aktivləşdir
+                        </button>
+                    </div>
+                    break;
+
+                case View.Setup when _setup is not null:
+                    <div class="az-2fa-steps">
+                        <div class="az-2fa-qr">
+                            <img src="@_qrDataUri" alt="Autentifikator tətbiqi üçün QR kod" width="200" height="200" />
+                        </div>
+                        <ol class="az-2fa-list">
+                            <li>
+                                <b>Tətbiqdə yeni hesab əlavə et və QR kodu skan et.</b>
+                                <span class="az-hint">Skan etmək olmursa, bu açarı əl ilə daxil et:</span>
+                                <code class="az-2fa-key">@_setup.SharedKey</code>
+                            </li>
+                            <li>
+                                <b>Tətbiqin göstərdiyi 6 rəqəmli kodu yaz.</b>
+                                <form class="az-2fa-confirm" @onsubmit="EnableAsync" @onsubmit:preventDefault>
+                                    <label class="az-field">
+                                        <span class="az-label">Doğrulama kodu</span>
+                                        <input class="az-input az-code-input" @bind="_code" inputmode="numeric" autocomplete="one-time-code"
+                                               maxlength="7" placeholder="123456" required />
+                                    </label>
+                                    <div class="az-2fa-actions">
+                                        <button type="submit" class="az-btn" disabled="@_busy">
+                                            <i class="fa-solid fa-check" aria-hidden="true"></i> @(_busy ? "Yoxlanılır..." : "Təsdiqlə və aktivləşdir")
+                                        </button>
+                                        <button type="button" class="az-btn az-btn-ghost" disabled="@_busy" @onclick="CancelSetup">Ləğv et</button>
+                                    </div>
+                                </form>
+                            </li>
+                        </ol>
+                    </div>
+                    break;
+
+                case View.On when _status is not null:
+                    <div class="az-2fa-summary">
+                        <p class="az-2fa-lead">Girişdə şifrədən sonra autentifikator kodu soruşulur.</p>
+                        <p class="az-hint">
+                            Qalan ehtiyat kodlar: <b>@_status.RecoveryCodesLeft</b>
+                            @if (_status.RecoveryCodesLeft <= 3)
+                            {
+                                <span> — azalıb, yenilərini yarat.</span>
+                            }
+                        </p>
+                    </div>
+
+                    <form class="az-2fa-confirm" @onsubmit:preventDefault>
+                        <label class="az-field">
+                            <span class="az-label">Dəyişiklik üçün cari kod</span>
+                            <input class="az-input az-code-input" @bind="_code" autocomplete="one-time-code" maxlength="16"
+                                   placeholder="123456" />
+                            <span class="az-hint">Söndürmək üçün ehtiyat kod da qəbul olunur, yeni kodlar üçün isə yalnız tətbiqdəki kod.</span>
+                        </label>
+                        <div class="az-2fa-actions">
+                            <button type="button" class="az-btn az-btn-ghost" disabled="@_busy" @onclick="RegenerateAsync">
+                                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Yeni ehtiyat kodlar
+                            </button>
+                            <button type="button" class="az-btn az-btn-danger" disabled="@_busy" @onclick="DisableAsync">
+                                <i class="fa-solid fa-power-off" aria-hidden="true"></i> 2FA-nı söndür
+                            </button>
+                        </div>
+                    </form>
+                    break;
+
+                case View.Codes:
+                    <div class="az-alert ok" role="status">
+                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        <span>@_notice</span>
+                    </div>
+                    <p class="az-2fa-lead">
+                        <b>Bu kodları indi saxla</b> — onlar bir daha göstərilməyəcək. Telefonun itsə, hər kod bir dəfə girişə imkan verir.
+                    </p>
+                    <ul class="az-2fa-codes" aria-label="Ehtiyat kodlar">
+                        @foreach (var recoveryCode in _codes)
+                        {
+                            <li>@recoveryCode</li>
+                        }
+                    </ul>
+                    <div class="az-2fa-actions">
+                        <a class="az-btn az-btn-ghost" href="@CodesDownloadHref" download="azmiu-ehtiyat-kodlar.txt">
+                            <i class="fa-solid fa-download" aria-hidden="true"></i> .txt kimi yüklə
+                        </a>
+                        <button type="button" class="az-btn" @onclick="FinishCodesAsync">Saxladım</button>
+                    </div>
+                    break;
+            }
+        </div>
+    </section>
+</main>
+
+<SiteFooter />
+
+@code {
+    private enum View { Loading, Failed, Off, Setup, On, Codes }
+
+    private View _view = View.Loading;
+    private TwoFactorStatusResponse? _status;
+    private TwoFactorSetupResponse? _setup;
+    private string? _qrDataUri;
+    private List<string> _codes = new();
+    private string _code = string.Empty;
+    private string? _error;
+    private string? _notice;
+    private bool _busy;
+
+    private string CodesDownloadHref =>
+        "data:text/plain;charset=utf-8," + Uri.EscapeDataString(
+            "AZMİU Tələbə Portalı — 2FA ehtiyat kodları" + Environment.NewLine +
+            "Hər kod bir dəfə işləyir. Heç kimlə paylaşmayın." + Environment.NewLine + Environment.NewLine +
+            string.Join(Environment.NewLine, _codes));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _view = View.Loading;
+        _error = null;
+
+        var result = await TwoFactorApi.GetStatusAsync();
+        if (!result.Succeeded || result.Value is null)
+        {
+            _error = result.Error ?? "Serverə qoşulmaq alınmadı.";
+            _view = View.Failed;
+            return;
+        }
+
+        _status = result.Value;
+        _view = _status.Enabled ? View.On : View.Off;
+    }
+
+    private async Task StartSetupAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var result = await TwoFactorApi.GetSetupAsync();
+            if (!result.Succeeded || result.Value is null)
+            {
+                _error = result.Error ?? "Quraşdırma məlumatı alınmadı.";
+                return;
+            }
+
+            _setup = result.Value;
+            _qrDataUri = BuildQr(_setup.AuthenticatorUri);
+            _code = string.Empty;
+            _view = View.Setup;
+        });
+    }
+
+    private void CancelSetup()
+    {
+        _setup = null;
+        _qrDataUri = null;
+        _code = string.Empty;
+        _error = null;
+        _view = View.Off;
+    }
+
+    private async Task EnableAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var result = await TwoFactorApi.EnableAsync(_code);
+            if (!result.Succeeded || result.Value is null)
+            {
+                _error = result.Error ?? "Kod qəbul olunmadı.";
+                return;
+            }
+
+            ShowCodes(result.Value.Codes, "İki mərhələli doğrulama aktivləşdirildi. Təsdiq məktubu e-poçtuna göndərildi.");
+            _setup = null;
+            _qrDataUri = null;
+        });
+    }
+
+    private async Task RegenerateAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var result = await TwoFactorApi.RegenerateRecoveryCodesAsync(_code);
+            if (!result.Succeeded || result.Value is null)
+            {
+                _error = result.Error ?? "Kod qəbul olunmadı.";
+                return;
+            }
+
+            ShowCodes(result.Value.Codes, "Yeni ehtiyat kodlar yaradıldı. Köhnə kodlar artıq işləmir.");
+        });
+    }
+
+    private async Task DisableAsync()
+    {
+        await RunAsync(async () =>
+        {
+            var result = await TwoFactorApi.DisableAsync(_code);
+            if (!result.Succeeded)
+            {
+                _error = result.Error ?? "Kod qəbul olunmadı.";
+                return;
+            }
+
+            _code = string.Empty;
+            await LoadAsync();
+        });
+    }
+
+    private async Task FinishCodesAsync()
+    {
+        _codes = new();
+        _notice = null;
+        await LoadAsync();
+    }
+
+    private void ShowCodes(List<string> codes, string notice)
+    {
+        _codes = codes;
+        _notice = notice;
+        _code = string.Empty;
+        _view = View.Codes;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string BuildQr(string uri)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
+        var png = new PngByteQRCode(data).GetGraphic(8);
+        return "data:image/png;base64," + Convert.ToBase64String(png);
+    }
+}

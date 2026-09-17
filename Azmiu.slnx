@@ -4,4 +4,8 @@
     <Project Path="src/Azmiu.Shared/Azmiu.Shared.csproj" />
     <Project Path="src/Azmiu.Web/Azmiu.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Azmiu.E2E.Tests/Azmiu.E2E.Tests.csproj" />
+    <Project Path="tests/Azmiu.Tests/Azmiu.Tests.csproj" />
+  </Folder>
 </Solution>

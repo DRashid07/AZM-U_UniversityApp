@@ -1,8 +1,10 @@
+using Azmiu.Api.Audit;
 using Azmiu.Api.Common;
 using Azmiu.Api.Data;
 using Azmiu.Api.Entities;
 using Azmiu.Shared;
 using Azmiu.Shared.Dtos;
+using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Announcements;
 using Azmiu.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -24,8 +26,13 @@ public class AnnouncementService : IAnnouncementService
     public const int StudentDailyLimit = 5;
 
     private readonly AppDbContext _db;
+    private readonly IAuditService _audit;
 
-    public AnnouncementService(AppDbContext db) => _db = db;
+    public AnnouncementService(AppDbContext db, IAuditService audit)
+    {
+        _db = db;
+        _audit = audit;
+    }
 
     public async Task<PagedResult<AnnouncementDto>> ListAsync(AnnouncementListRequest request, Guid? userId, bool isAdmin, CancellationToken ct = default)
     {
@@ -134,8 +141,12 @@ public class AnnouncementService : IAnnouncementService
         if (!isAdmin && announcement.AuthorId != userId)
             return ServiceResult<bool>.Forbidden("Yalnız öz elanınızı silə bilərsiniz.");
 
+        var byAdmin = isAdmin && announcement.AuthorId != userId;
         _db.Announcements.Remove(announcement);
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(AuditActions.AnnouncementDeleted, "Announcement", id.ToString(),
+            byAdmin ? $"{announcement.Title} (başqasının elanı)" : announcement.Title, ct);
         return ServiceResult<bool>.Ok(true);
     }
 
@@ -147,6 +158,11 @@ public class AnnouncementService : IAnnouncementService
 
         announcement.IsPinned = !announcement.IsPinned;
         await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(
+            announcement.IsPinned ? AuditActions.AnnouncementPinned : AuditActions.AnnouncementUnpinned,
+            "Announcement", id.ToString(), announcement.Title, ct);
+
         return ServiceResult<bool>.Ok(announcement.IsPinned);
     }
 

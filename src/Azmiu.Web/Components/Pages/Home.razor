@@ -8,35 +8,71 @@
 <SiteHeader Section="home" />
 
 <main class="az-page">
-    <section class="az-hero">
-        <div class="az-hero-text">
-            <span class="az-eyebrow">
-                <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Azərbaycan Memarlıq və İnşaat Universiteti
-            </span>
-            <h1>Cədvəlin, həftən və <em>elanların</em> bir yerdə</h1>
-            <p>
-                Bu həftənin üst və ya alt həftə olduğunu bir baxışda gör, qrupunun dərslərini izlə,
-                universitetin rəsmi elanlarını oxu və öz elanını yerləşdir.
-            </p>
-            <div class="az-hero-actions">
-                <a class="az-btn az-btn-lg" href="/schedule"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax</a>
-                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
-            </div>
-        </div>
+    @* UniAz üslubunda hero kartı. 1-ci slayd əsas hero-dur; elan slaydları aşağıdakı siyahıların
+       artıq yüklənmiş məlumatından qurulur, məlumat yoxdursa göstərilmir. *@
+    <section class="az-hero-card" data-carousel aria-roledescription="karusel" aria-label="Portal xəbərləri">
+        <AzmiuMark Class="az-hero-mark" />
 
-        <div class="az-hero-side">
-            @if (_week is not null)
+        <div class="az-slides">
+            <div class="az-slide is-active" role="group" aria-roledescription="slayd" aria-label="1 / @SlideCount">
+                <div class="az-hero">
+                    <div class="az-hero-text">
+                        <span class="az-eyebrow">
+                            <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Azərbaycan Memarlıq və İnşaat Universiteti
+                        </span>
+                        <h1>Cədvəlin, həftən və <em>elanların</em> bir yerdə</h1>
+                        <p>
+                            Bu həftənin üst və ya alt həftə olduğunu bir baxışda gör, qrupunun dərslərini izlə,
+                            universitetin rəsmi elanlarını oxu və öz elanını yerləşdir.
+                        </p>
+                        <div class="az-hero-actions">
+                            <a class="az-btn az-btn-lg" href="/schedule"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax</a>
+                            <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
+                        </div>
+                    </div>
+
+                    <div class="az-hero-side">
+                        @if (_week is not null)
+                        {
+                            <WeekCard Week="_week" />
+                        }
+                        else
+                        {
+                            <div class="az-alert warn">
+                                <i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i>
+                                <span>Serverə qoşulmaq alınmadı — həftə məlumatı hazırda göstərilmir.</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @for (var i = 0; i < _slides.Count; i++)
             {
-                <WeekCard Week="_week" />
-            }
-            else
-            {
-                <div class="az-alert warn">
-                    <i class="fa-solid fa-plug-circle-exclamation" aria-hidden="true"></i>
-                    <span>Serverə qoşulmaq alınmadı — həftə məlumatı hazırda göstərilmir.</span>
+                @* JS yüklənməmiş gizli slaydlar da seçilə bilməsin deyə inert serverdən gəlir. *@
+                <div class="az-slide" role="group" aria-roledescription="slayd" aria-label="@(i + 2) / @SlideCount" aria-hidden="true" inert>
+                    <AnnouncementSlide Item="_slides[i]" />
                 </div>
             }
         </div>
+
+        @if (SlideCount > 1)
+        {
+            <div class="az-carousel-nav">
+                <button type="button" class="az-carousel-btn" data-prev aria-label="Əvvəlki slayd">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                </button>
+                <div class="az-dots" role="group" aria-label="Slaydlar">
+                    @for (var i = 1; i <= SlideCount; i++)
+                    {
+                        <button type="button" class="az-dot-btn" aria-label="@Format.Ordinal(i) slayd" aria-current="@(i == 1 ? "true" : null)"></button>
+                    }
+                </div>
+                <button type="button" class="az-carousel-btn" data-next aria-label="Növbəti slayd">
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+        }
     </section>
 
     @if (_schedule is not null && _week is not null)
@@ -124,6 +160,10 @@
     private IReadOnlyList<AnnouncementDto> _university = Array.Empty<AnnouncementDto>();
     private IReadOnlyList<AnnouncementDto> _student = Array.Empty<AnnouncementDto>();
 
+    // Karuselin elan slaydları: sancaqlanmış (yoxdursa ən yeni) rəsmi elan və ən yeni tələbə elanı.
+    private readonly List<AnnouncementDto> _slides = new();
+    private int SlideCount => 1 + _slides.Count;
+
     protected override async Task OnInitializedAsync()
     {
         var weekTask = ScheduleApi.GetWeekAsync();
@@ -137,6 +177,11 @@
         _week = await weekTask;
         _university = (await universityTask)?.Items ?? Array.Empty<AnnouncementDto>();
         _student = (await studentTask)?.Items ?? Array.Empty<AnnouncementDto>();
+
+        if ((_university.FirstOrDefault(a => a.IsPinned) ?? _university.FirstOrDefault()) is { } official)
+            _slides.Add(official);
+        if (_student.FirstOrDefault() is { } student)
+            _slides.Add(student);
 
         if (_schedule is not null && _week is not null)
         {

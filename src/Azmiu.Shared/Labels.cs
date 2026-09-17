@@ -1,3 +1,4 @@
+using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Enums;
 
 namespace Azmiu.Shared;
@@ -84,6 +85,38 @@ public static class Labels
         AnnouncementCategory.Housing => "ok",
         AnnouncementCategory.StudyMaterials => "pri",
         AnnouncementCategory.Club => "acc",
+        _ => "neu"
+    };
+
+    /// <summary>Audit jurnalındakı əməliyyat kodunun oxunaqlı adı.</summary>
+    public static string AuditAction(string action) => action switch
+    {
+        AuditActions.FacultyCreated => "Fakültə yaradıldı",
+        AuditActions.FacultyDeleted => "Fakültə silindi",
+        AuditActions.GroupCreated => "Qrup yaradıldı",
+        AuditActions.GroupDeleted => "Qrup silindi",
+        AuditActions.SemesterUpdated => "Semestr yeniləndi",
+        AuditActions.LessonCreated => "Dərs əlavə edildi",
+        AuditActions.LessonUpdated => "Dərs dəyişdirildi",
+        AuditActions.LessonDeleted => "Dərs silindi",
+        AuditActions.AnnouncementDeleted => "Elan silindi",
+        AuditActions.AnnouncementPinned => "Elan sabitləndi",
+        AuditActions.AnnouncementUnpinned => "Elanın sabitliyi götürüldü",
+        AuditActions.UserRegistered => "Yeni qeydiyyat",
+        AuditActions.PasswordReset => "Parol bərpa edildi",
+        AuditActions.TwoFactorEnabled => "2FA aktivləşdirildi",
+        AuditActions.TwoFactorDisabled => "2FA söndürüldü",
+        AuditActions.RecoveryCodesRegenerated => "Ehtiyat kodlar yeniləndi",
+        _ => action
+    };
+
+    /// <summary>Audit sətrinin rəng tonu — silinmə və təhlükəsizlik hadisələri seçilsin.</summary>
+    public static string AuditTone(string action) => action switch
+    {
+        AuditActions.FacultyDeleted or AuditActions.GroupDeleted or AuditActions.LessonDeleted
+            or AuditActions.AnnouncementDeleted or AuditActions.TwoFactorDisabled => "bad",
+        AuditActions.TwoFactorEnabled or AuditActions.RecoveryCodesRegenerated or AuditActions.PasswordReset => "warn",
+        AuditActions.FacultyCreated or AuditActions.GroupCreated or AuditActions.LessonCreated => "ok",
         _ => "neu"
     };
 }

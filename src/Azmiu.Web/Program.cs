@@ -2,10 +2,13 @@ using System.Threading.RateLimiting;
 using Azmiu.Web.Auth;
 using Azmiu.Web.Components;
 using Azmiu.Web.Endpoints;
+using Azmiu.Web.Hosting;
 using Azmiu.Web.Security;
+using Azmiu.Web.Seo;
 using Azmiu.Web.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,8 +16,27 @@ builder.Configuration.AddJsonFile("appsettings.local.json", optional: true, relo
 builder.Configuration.AddEnvironmentVariables();
 builder.Configuration.AddCommandLine(args);
 
+// V7 kimi: circuit və SignalR limitləri konfiqurasiyadan gəlir.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents(options => options.DetailedErrors = builder.Environment.IsDevelopment());
+    .AddInteractiveServerComponents(options =>
+    {
+        options.DetailedErrors = builder.Environment.IsDevelopment();
+        options.DisconnectedCircuitMaxRetained =
+            builder.Configuration.GetValue<int?>("Circuit:DisconnectedMaxRetained") ?? 150;
+        options.DisconnectedCircuitRetentionPeriod = TimeSpan.FromSeconds(
+            builder.Configuration.GetValue<int?>("Circuit:DisconnectedRetentionSeconds") ?? 120);
+        options.MaxBufferedUnacknowledgedRenderBatches =
+            builder.Configuration.GetValue<int?>("Circuit:MaxBufferedRenderBatches") ?? 5;
+        options.JSInteropDefaultCallTimeout = TimeSpan.FromSeconds(
+            builder.Configuration.GetValue<int?>("Circuit:JSInteropTimeoutSeconds") ?? 60);
+    })
+    .AddHubOptions(options =>
+    {
+        options.MaximumReceiveMessageSize = 64 * 1024;
+        options.MaximumParallelInvocationsPerClient = 1;
+        options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+        options.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
+    });
 
 // Default encoder "ə", "ı", "Ü" kimi hərfləri &#x...; şəklində yazır — HTML şişir və mənbə oxunmur.
 builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(options =>
@@ -29,6 +51,8 @@ var secureCookies = builder.Configuration.GetValue<bool?>("Cookies:SecureAlways"
 var cookieSecurePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
 
 builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = cookieSecurePolicy);
+builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
+builder.Services.AddAzmiuDataProtection(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<FormTimestamp>();
 
 builder.Services.AddRateLimiter(options =>
@@ -41,6 +65,7 @@ builder.Services.AddRateLimiter(options =>
         var page = path.StartsWithSegments("/account/register") ? "/register"
             : path.StartsWithSegments("/account/forgot-password") ? "/forgot-password"
             : path.StartsWithSegments("/account/reset-password") ? "/reset-password"
+            : path.StartsWithSegments("/account/login-2fa") ? "/login-2fa"
             : "/login";
         var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var window)
             ? (int)window.TotalSeconds
@@ -68,8 +93,40 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddScoped<AuthenticationStateProvider, BffAuthenticationStateProvider>();
-builder.Services.AddSingleton<ITokenStore, InMemoryTokenStore>();
+
+// V7 kimi: development-də yaddaş, produksiyada PostgreSQL (restart və yeni revision sessiyaları silmir).
+var tokenStoreProvider = builder.Configuration["TokenStore:Provider"]
+    ?? (builder.Environment.IsDevelopment() ? "Memory" : "Postgres");
+if (string.Equals(tokenStoreProvider, "Postgres", StringComparison.OrdinalIgnoreCase))
+{
+    var tokenStoreConnection = builder.Configuration.GetConnectionString("DefaultConnection");
+    if (string.IsNullOrWhiteSpace(tokenStoreConnection))
+        throw new InvalidOperationException("TokenStore:Provider=Postgres üçün ConnectionStrings:DefaultConnection təyin olunmalıdır.");
+
+    tokenStoreConnection = new NpgsqlConnectionStringBuilder(tokenStoreConnection)
+    {
+        MaxPoolSize = builder.Configuration.GetValue<int?>("Database:MaxPoolSize") ?? 15,
+        MinPoolSize = builder.Configuration.GetValue<int?>("Database:MinPoolSize") ?? 1,
+        Timeout = builder.Configuration.GetValue<int?>("Database:ConnectionTimeoutSeconds") ?? 20
+    }.ConnectionString;
+
+    builder.Services.AddSingleton(NpgsqlDataSource.Create(tokenStoreConnection));
+    builder.Services.AddSingleton<ITokenStore, PostgresTokenStore>();
+    builder.Services.AddHostedService<TokenStoreCleanupService>();
+}
+else
+{
+    if (!builder.Environment.IsDevelopment() &&
+        !(builder.Configuration.GetValue<bool?>("TokenStore:AllowMemoryInProduction") ?? false))
+        throw new InvalidOperationException(
+            "TokenStore:Provider=Memory produksiyada restart zamanı bütün sessiyaları itirir. " +
+            "Postgres istifadə edin və ya şüurlu istisna üçün TokenStore:AllowMemoryInProduction=true qoyun.");
+
+    builder.Services.AddSingleton<ITokenStore, InMemoryTokenStore>();
+}
+
 builder.Services.AddScoped<BffTokenProvider>();
+builder.Services.AddScoped<SeoUrlService>();
 
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
     ?? throw new InvalidOperationException("Konfiqurasiyada 'ApiBaseUrl' təyin olunmayıb.");
@@ -77,11 +134,13 @@ var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
 builder.Services.AddHttpClient<AuthApiClient>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
-    client.Timeout = TimeSpan.FromSeconds(15);
+    client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("ApiClients:AuthTimeoutSeconds") ?? 15);
 });
 builder.Services.AddHttpClient<AcademicApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<ScheduleApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<AnnouncementApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+builder.Services.AddHttpClient<TwoFactorApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+builder.Services.AddHttpClient<AdminApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -112,33 +171,58 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 var app = builder.Build();
 
+app.UseForwardedHeadersSupport(app.Configuration, app.Environment);
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
-    app.UseHttpsRedirection();
 }
 
+app.UseSecurityHeaders();
+
+app.MapGet("/health/live", () => Results.Json(new { status = "Healthy" }));
+var readyHandler = async (ITokenStore store, CancellationToken ct) =>
+    store is PostgresTokenStore postgres && !await postgres.IsHealthyAsync(ct)
+        ? Results.Json(new { status = "Unhealthy", reason = "token-store" }, statusCode: StatusCodes.Status503ServiceUnavailable)
+        : Results.Json(new { status = "Healthy" });
+app.MapGet("/health/ready", readyHandler);
+app.MapGet("/health/startup", readyHandler);
+
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+
+// Health probları konteynerin daxilindən http ilə gəlir — onları https-ə yönləndirmək probu pozardı.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseWhen(
+        ctx => !ctx.Request.Path.StartsWithSegments("/health"),
+        branch => branch.UseHttpsRedirection());
+}
+
+app.UseAuthentication();
+
+// V7 kimi: admin paneli başqalarına ümumiyyətlə görünmür (403/login əvəzinə 404).
 app.Use(async (context, next) =>
 {
-    var headers = context.Response.Headers;
-    headers.XContentTypeOptions = "nosniff";
-    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    headers.XFrameOptions = "DENY";
+    if (context.Request.Path.StartsWithSegments("/admin") &&
+        !(context.User.Identity?.IsAuthenticated == true && context.User.IsInRole("Admin")))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
     await next();
 });
 
-app.MapGet("/health/live", () => Results.Json(new { status = "Healthy" }));
-
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.UseRateLimiter();
 
 app.MapAccountEndpoints();
+app.MapSeoEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+public partial class Program { }

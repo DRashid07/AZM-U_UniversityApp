@@ -8,16 +8,29 @@ Azərbaycan Memarlıq və İnşaat Universitetinin tələbələri üçün portal
 - **Admin paneli** — cədvəli, qrupları, elanları və semestr ayarlarını idarə etmək.
 
 Dizayn və quruluş **Project V7 (Kursolog)** əsasındadır: eyni tokenlər (`--kd-*`), açıq/tünd tema, Api + Blazor Web (BFF) + Shared qatları.
+Rənglər və loqo isə [azmiu.edu.az](https://www.azmiu.edu.az)-dandır: göy `#1C4385`, loqonun göyü `#2974B9`, narıncı `#F39313`
+(`wwwroot/css/theme.css`). Loqonun nişanı vektor komponentdir: `Components/Shared/AzmiuMark.razor` (favicon da eyni formadır).
 
-**Şriftlər:** başlıqlarda **Source Serif 4**, mətndə **Onest** (hər ikisi SIL OFL, saytda öz faylımızdan verilir). Hər iki şriftin `cmap` cədvəli yoxlanılıb: **Ə ə Ğ ğ I ı İ i Ö ö Ş ş Ü ü Ç ç** qlifləri şriftin özündədir, yəni söz içində şrift qarışmır. (Əvvəlki Manrope-da böyük **Ə** yox idi və ehtiyat şriftdən götürülürdü.) Manat işarəsi `₼` Onest-dədir.
+**Şriftlər:** başlıqlarda **Archivo**, mətndə **Onest** (hər ikisi SIL OFL, saytda öz faylımızdan verilir). Hər iki şriftin `cmap` cədvəli yoxlanılıb: **Ə ə Ğ ğ I ı İ i Ö ö Ş ş Ü ü Ç ç** qlifləri şriftin özündədir, yəni söz içində şrift qarışmır. (Əvvəlki Manrope-da böyük **Ə** yox idi və ehtiyat şriftdən götürülürdü.) Manat işarəsi `₼` Onest-dədir.
 
 ## Quruluş
 
+Quruluş V7 ilə eynidir:
+
 ```
 src/
-  Azmiu.Api      ASP.NET Core Web API — Identity, JWT + refresh token, EF Core (PostgreSQL / SQLite)
-  Azmiu.Web      Blazor Web App — cookie sessiya, tokenlər serverdə saxlanılır (BFF), SSR + InteractiveServer
-  Azmiu.Shared   DTO-lar, enum-lar, üst/alt həftə hesabı (SemesterCalendar)
+  Azmiu.Api          ASP.NET Core Web API — Identity, JWT + refresh token, 2FA, audit, OpenAPI/Scalar, EF Core (PostgreSQL / SQLite)
+  Azmiu.Web          Blazor Web App — cookie sessiya, tokenlər serverdə (BFF), CSP, SEO, SSR + InteractiveServer
+  Azmiu.Shared       DTO-lar, enum-lar, üst/alt həftə hesabı (SemesterCalendar)
+tests/
+  Azmiu.Tests        xUnit: API inteqrasiya (WebApplicationFactory + SQLite), Web, BffTokenProvider, ProductionGuard
+  Azmiu.E2E.Tests    Playwright: API və Web ayrıca proses kimi qalxır (SQLite, Docker lazım deyil)
+infra/               Bicep — Azure Container Apps, PostgreSQL, Key Vault, Storage, VNet, büdcə
+scripts/azure/       preflight, provision, set-secrets, run-migration, deploy, smoke-test, rollback, stop-start, destroy
+docs/                AZURE_DEPLOYMENT.md
+.github/workflows/   ci.yml (build, test, E2E, zəiflik auditi, gitleaks, Docker, Bicep), deploy.yml (əl ilə)
+docker-compose.yml       yalnız PostgreSQL (lokal inkişaf)
+docker-compose.app.yml   bütün tətbiq konteynerlərdə, produksiya rejimində
 ```
 
 ## Lokal işə salmaq (Docker lazım deyil)
@@ -48,7 +61,108 @@ Demo hesablar (yalnız development):
 - **Şifrəni unutdum** (`/forgot-password` → `/reset-password`): e-poçta 6 rəqəmli kod gedir, 15 dəqiqə etibarlıdır. Cavab e-poçtun qeydiyyatda olub-olmamasını bildirmir. Kod bazada şifrələnmiş saxlanılır, 5 səhv cəhddən sonra ləğv olunur, dəqiqədə ən çox bir dəfə yenilənir. Şifrə dəyişəndən sonra bütün sessiyalar bağlanır, hesab kilidi açılır və "şifrəniz dəyişdirildi" məktubu gedir.
 - **Outbox (`OutboxMessages` cədvəli):** qeydiyyat sorğusu yalnız şifrəni heşləyir və bir iş yazır; hesabın yaradılması, sıfırlama kodu və məktublar arxa planda görülür. Beləcə cavab müddəti nə SMTP-dən, nə də e-poçtun qeydiyyatda olub-olmamasından asılı deyil. İşlər bazada saxlanıldığı üçün API restartında itmir, uğursuz cəhdlər artan fasilələrlə (30 s → 1 dəq → … ≤ 60 dəq, 8 cəhd) təkrarlanır. İşin məzmunu (şifrə heşi, kod, məktub mətni) Data Protection ilə şifrələnir və iş bitəndə silinir; `/health/ready` dayandırılmış və ilişib qalmış işləri göstərir.
 - Telefon Azərbaycan formatında yoxlanılır və bazada `+994XXXXXXXXX` kimi saxlanılır; şifrə siyasəti həm brauzerdə, həm serverdə yoxlanılır.
-- Produksiyada `Email:Smtp:Host` və `Web:BaseUrl` təyin olunmasa, API başlamır.
+- Produksiya konfiqurasiyası `ProductionGuard`-da yoxlanılır: SMTP, https `Web:BaseUrl`, development JWT açarı, demo məlumat — boşluqların hamısı bir siyahıda göstərilir və API başlamır.
+
+## İki mərhələli doğrulama (2FA)
+
+Başlıqdakı menyu → **Hesab təhlükəsizliyi** (`/security`): QR kod (və ya açar) → autentifikator tətbiqindəki kod →
+10 ehtiyat kod (bir dəfə göstərilir, `.txt` kimi yüklənə bilər). Girişdə şifrədən sonra `/login-2fa` açılır.
+
+V7-dən götürülüb, amma iki boşluq bağlanıb:
+
+- **Ara token API-də giriş tokeni deyil.** Şifrədən sonra verilən 5 dəqiqəlik token ayrıca audience daşıyır
+  (`Azmiu.Web.2fa`) və `purpose` claim-li tokenlər JwtBearer-də rədd edilir. V7-də bu token adi access token kimi
+  qəbul olunurdu: yalnız şifrəni bilən biri kodsuz `[Authorize]` endpoint-lərinə, o cümlədən `2fa/disable`-a
+  müraciət edə bilirdi.
+- **Kod təxminləri kilidə yazılır.** V7-də hər uğurlu şifrə yoxlaması uğursuz cəhdlər sayğacını sıfırlayırdı, yəni
+  yenidən daxil olmaqla kodu limitsiz təxmin etmək olurdu. İndi 2FA açıq hesabda sayğac yalnız kod da düz olanda
+  sıfırlanır: 5 səhv kod 15 dəqiqəlik kilid deməkdir. Söndürmə və ehtiyat kod yeniləmə də eyni qaydaya tabedir.
+
+Başqa qaydalar:
+
+- İstifadə olunmuş kod 5 dəqiqə ərzində təkrar qəbul olunmur.
+- Ara token hesabın security stamp-ına bağlıdır: şifrə sıfırlananda və ya 2FA söndürüləndə gözləyən tokenlər etibarsız olur.
+- Ara token brauzerdə şifrələnmiş, `HttpOnly`, `SameSite=Strict`, yalnız `/account` yolunda olan 5 dəqiqəlik cookie-dədir.
+- 2FA aktiv olanda açar bir daha göstərilmir (`2fa/setup` → 409).
+- Söndürmək üçün kod (və ya ehtiyat kod) tələb olunur, yeni ehtiyat kodlar üçün isə yalnız tətbiqdəki kod.
+- Hər dəyişiklikdə hesab sahibinə məktub gedir.
+
+## Web təhlükəsizliyi və hosting (V7 kimi)
+
+- **CSP**: hər cavaba yeni nonce, inline skriptlər (tema, importmap) yalnız onunla işləyir. `frame-ancestors 'none'`,
+  `object-src 'none'`, `form-action 'self'`, xarici mənbə yalnız Font Awesome (cdnjs).
+- **Admin paneli** admin olmayanlara ümumiyyətlə görünmür: `/admin` → 404.
+- **Sessiyalar**: development-də yaddaşda, produksiyada PostgreSQL-də (`TokenStore:Provider`), Data Protection ilə şifrələnmiş.
+  Web restartı və yeni revision istifadəçiləri çıxış etdirmir.
+- **Data Protection açarları**: Azure-da Blob + Key Vault (`DataProtection:BlobUri`, `KeyVaultKeyUri`), Docker-də volume (`FileSystemPath`).
+- **Proxy başlıqları** yalnız etibarlı şəbəkədən (`ForwardedHeaders:KnownNetworks`) qəbul olunur.
+- Serverlə əlaqə kəsiləndə AZMİU üslubunda `ReconnectModal` göstərilir.
+- **API**: health `live` / `ready` (baza) / `startup` (+ outbox, gözləyən miqrasiyalar), Brotli/Gzip (auth cavablarından başqa),
+  anonim GET-lər üçün output cache (fakültələr 5 dəq, cədvəl 1 dəq, elanlar 30 san), dəyişiklikdə teq ilə dərhal silinir.
+- `--migrate-only` / `--bootstrap-admin`: API image-i baxım rejimində işləyib çıxır (Azure migrate job, Docker `migrate` servisi).
+
+## Audit jurnalı
+
+İdarəetmə əməliyyatları `AuditLogs` cədvəlində iz qoyur: kim (ad, rol, IP), nə vaxt, hansı resursla nə etdi.
+Qeydlər fakültə/qrup/dərs yaradılıb-silinəndə, semestr dəyişəndə, elan silinib-sancaqlananda, həmçinin qeydiyyat,
+parol bərpası və 2FA hadisələrində yazılır (`AuditActions` siyahısı).
+
+- Panel: `/admin?tab=audit` — əməliyyat növünə görə filtr və səhifələmə.
+- API: `GET /api/admin/audit?page=&pageSize=&action=` (yalnız Admin).
+- Qeydlər **yalnız oxunur** — silmə və redaktə endpoint-i qəsdən yoxdur. Audit yazısı əməliyyatın öz `SaveChanges`-indən
+  sonra yazılır: jurnal xətası əməliyyatı geri qaytarmır, sadəcə xəbərdarlıq loqlanır.
+
+## SEO (robots.txt və sitemap.xml)
+
+- `GET /robots.txt` — hesab və idarəetmə yolları (`/admin`, `/security`, `/login`, `/account/` və s.) robotlara qadağandır.
+- `GET /sitemap.xml` — ana səhifə, elanlar, cədvəl, qaydalar və elan detalları (ən çoxu 200, 10 dəqiqə keşlənir).
+- **Standart olaraq indeksləmə söndürülüdür**: `Seo:PublicBaseUrl` təyin olunmayıbsa robots.txt `Disallow: /` qaytarır,
+  sitemap isə 404 — müvəqqəti test hostu (məsələn `*.azurecontainerapps.io`) axtarış nəticələrinə düşmür.
+  Rəsmi domenə keçəndə `Seo:PublicBaseUrl=https://portal.azmiu.edu.az` qoyun; `Seo:IndexingEnabled` ilə açıq şəkildə də idarə olunur.
+
+## API sənədləri
+
+- `GET /scalar` — Scalar interfeysi (AZMİU rəngləri), `GET /openapi/v1.json` — OpenAPI 3.1 sənədi.
+- Endpoint-lərin izahı `OpenApi/Docs/*.cs` kataloqundadır; hər əməliyyatda rol tələbi (`x-roles`), real status kodları
+  və xəta modelləri (`ErrorResponse`, `ValidationProblemDetails`) göstərilir, parol/token sahələri `x-sensitive` ilə maskalanır.
+- Görünüş: inkişafda açıq, **produksiyada standart olaraq bağlı**. `ApiDocumentation:Enabled=true` (və ya `API_DOCS_ENABLED`)
+  ilə açılsa, `Visibility=admin` qalarkən yalnız Admin rolu görür — brauzerdən `/docs-login` ilə, API müştəriləri Bearer token ilə.
+
+## Testlər
+
+```powershell
+dotnet test tests/Azmiu.Tests          # 66 test: 2FA, hosting, keş, fakültələr, audit, API sənədləri, SEO, ProductionGuard, CSP, BffTokenProvider
+dotnet test tests/Azmiu.E2E.Tests      # 9 Playwright testi (Chromium lazımdır)
+```
+
+Chromium yoxdursa: `pwsh tests/Azmiu.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium`.
+E2E testləri API-ni `127.0.0.1:5396`, Web-i `127.0.0.1:5397` portunda, müvəqqəti SQLite bazası ilə qaldırır.
+
+Tətbiq `dotnet run` ilə işləyirsə, `bin` qovluğu kilidlidir — testləri ayrıca qovluğa yığın:
+
+```powershell
+dotnet test tests/Azmiu.Tests --artifacts-path ..\azmiu-artifacts
+```
+
+## Docker ilə tam stek
+
+```powershell
+Copy-Item .env.example .env        # APP_DB_PASSWORD, APP_JWT_KEY, APP_SEED_ADMIN_PASSWORD doldurun
+docker compose -f docker-compose.app.yml up --build
+```
+
+Sayt: <http://localhost:5487>, məktublar (Mailpit): <http://localhost:8025>, API: <http://localhost:5342>.
+Produksiya rejimidir: əvvəlcə `migrate` servisi miqrasiya edib çıxır, sonra API və Web qalxır. Sessiyalar Postgres-də,
+açarlar volume-dadır.
+
+## Azure
+
+Kursolog ilə eyni yanaşma (Container Apps, Bicep, Key Vault, GHCR). Addım-addım: [docs/AZURE_DEPLOYMENT.md](docs/AZURE_DEPLOYMENT.md).
+
+Azure for Students abunəliyində cəmi bir Container Apps mühitinə icazə verilir, ona görə AZMİU Kursolog-un mühitini
+paylaşır (`existingEnvironmentName`): app-lar öz resurs qrupundadır, mühit ortaqdır, baza isə public endpoint +
+yalnız həmin mühitin çıxış IP-sinə icazə verən firewall ilə işləyir. Kvota açılanda həmin parametri boş qoymaqla
+V7-dəki tam quruluş (öz mühit + VNet + privat baza) yaradılır.
 
 ```json
 {
@@ -59,6 +173,16 @@ Demo hesablar (yalnız development):
   }
 }
 ```
+
+## Dizayn prototipləri
+
+Yeni dizaynlar tətbiqə köçürülməzdən əvvəl `design/` qovluğunda işlək səhifə kimi yığılır və tətbiqin real CSS/şrift/JS fayllarını istifadə edir:
+
+```powershell
+node design/serve.mjs   # http://localhost:5390/design/ana-sehife/
+```
+
+Ətraflı: [design/README.md](design/README.md).
 
 ## PostgreSQL ilə (V7 kimi)
 
@@ -83,11 +207,13 @@ dotnet ef migrations add <Ad> --project src/Azmiu.Api --output-dir Data/Migratio
 
 ## Produksiya üçün qeydlər
 
-- `Jwt:Key` (≥ 32 simvol), `ConnectionStrings:DefaultConnection`, `SeedAdmin:*`, `Email:Smtp:*`, `Web:BaseUrl` environment variable ilə verilməlidir.
-- `DataProtection:FileSystemPath` davamlı diskə (məs. Docker volume) baxmalıdır — açarlar restartda itsə, təsdiq linkləri, sıfırlama kodları və outbox-da gözləyən işlər oxunmaz olur. API bu ayar olmadan produksiyada başlamır.
+- `Jwt:Key` (≥ 32 simvol), `ConnectionStrings:DefaultConnection`, `SeedAdmin:*`, `Email:Smtp:*`, `Web:BaseUrl` environment variable ilə verilməlidir. Nümunə: `appsettings.local.sample.json` (hər iki layihədə), `.env.example`.
+- Data Protection açarları davamlı yerdə olmalıdır (`DataProtection:BlobUri` və ya `FileSystemPath`) — itsə, təsdiq linkləri, sıfırlama kodları, outbox işləri və sessiyalar oxunmaz olur. API də, Web də bu ayar olmadan produksiyada başlamır.
 - Yeni entity əlavə edəndə Postgres üçün miqrasiya yaradın; development-dəki SQLite bazasına çatışmayan **cədvəllər** başlanğıcda avtomatik əlavə olunur (mövcud cədvələ yeni **sütun** əlavə olunubsa, `azmiu-dev.db` silinməlidir).
-- Web tokenləri yaddaşda saxlayır (`InMemoryTokenStore`) — restartda sessiyalar sıfırlanır. Bir neçə instansiya üçün V7-dəki kimi Postgres token store əlavə edin.
+- Produksiyada API startda miqrasiya etmir (`Database:MigrateOnStartup=false`) — miqrasiyanı `--migrate-only` edir; tətbiq olunmamış miqrasiya varsa `/health/startup` 503 qaytarır.
+- Output cache, 2FA kodlarının təkrar yoxlaması və Web-in 30 saniyəlik token keşi yaddaşdadır — hazırda bir replika (`maxReplicas=1`).
 - Tələbə elanları dərhal dərc olunur; admin istənilən elanı silə və ya sancaqlaya bilər. Bir tələbə 24 saatda ən çox 5 elan yerləşdirə bilər.
+- Boş bazada (demo məlumatsız) ilk addım admin panelindən **fakültə**, sonra **qrup** yaratmaqdır — qeydiyyat forması qrup seçimi tələb edir. Qrupu olan fakültə silinmir.
 
 ## Üst/alt həftə necə hesablanır
 

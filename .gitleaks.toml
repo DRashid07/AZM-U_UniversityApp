@@ -1,0 +1,12 @@
+title = "AZMİU Tələbə Portalı gitleaks konfiqurasiyası"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Yalnız development üçün açıq yazılmış demo dəyərlər: appsettings.Development.json-dakı DEV-ONLY JWT açarı (ProductionGuard produksiyada rədd edir) və nümunə fayllar."
+paths = [
+  '''src/Azmiu\.Api/appsettings\.Development\.json''',
+  '''.*appsettings\.local\.sample\.json''',
+  '''\.env\.example'''
+]

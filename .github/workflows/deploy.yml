@@ -1,0 +1,137 @@
+name: Deploy (Azure Container Apps)
+
+# V7 kimi: yalnız əl ilə, "production" environment təsdiqi ilə. Sıra: image → migrate job → API → Web → smoke.
+on:
+  workflow_dispatch:
+    inputs:
+      run_migration:
+        description: 'Migrate job işlədilsin?'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    outputs:
+      image_prefix: ${{ steps.prefix.outputs.value }}
+      api_digest: ${{ steps.api.outputs.digest }}
+      web_digest: ${{ steps.web.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # GHCR adları kiçik hərflə olmalıdır (DRashid07 → drashid07).
+      - name: Image prefiksi
+        id: prefix
+        run: echo "value=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: GHCR login
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: API image build + push
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/Azmiu.Api/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.prefix.outputs.value }}/azmiu-api:${{ github.sha }}
+            ${{ steps.prefix.outputs.value }}/azmiu-api:latest
+
+      - name: Web image build + push
+        id: web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/Azmiu.Web/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.prefix.outputs.value }}/azmiu-web:${{ github.sha }}
+            ${{ steps.prefix.outputs.value }}/azmiu-web:latest
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API_IMAGE: ${{ needs.build-push.outputs.image_prefix }}/azmiu-api@${{ needs.build-push.outputs.api_digest }}
+      WEB_IMAGE: ${{ needs.build-push.outputs.image_prefix }}/azmiu-web@${{ needs.build-push.outputs.web_digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC, client secret yoxdur)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Migrate job (yeni image ilə, rollout-dan əvvəl)
+        if: ${{ inputs.run_migration }}
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            RG='${{ vars.AZURE_RESOURCE_GROUP }}'
+            JOB='${{ vars.MIGRATE_JOB_NAME }}'
+            az containerapp job update -g "$RG" -n "$JOB" --image "$API_IMAGE" --output none
+            EXEC=$(az containerapp job start -g "$RG" -n "$JOB" --query name -o tsv)
+            echo "Execution: $EXEC"
+            for i in $(seq 1 60); do
+              sleep 10
+              STATUS=$(az containerapp job execution show -g "$RG" -n "$JOB" --job-execution-name "$EXEC" --query properties.status -o tsv)
+              echo "Status: $STATUS"
+              case "$STATUS" in
+                Succeeded) exit 0 ;;
+                Failed|Stopped) echo "::error::Migrate job uğursuz"; exit 1 ;;
+              esac
+            done
+            echo "::error::Migrate job vaxtı bitdi"; exit 1
+
+      - name: API deploy (immutable digest)
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az containerapp update -g '${{ vars.AZURE_RESOURCE_GROUP }}' -n '${{ vars.API_APP_NAME }}' --image "$API_IMAGE" --output none
+
+      - name: Web deploy (immutable digest)
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az containerapp update -g '${{ vars.AZURE_RESOURCE_GROUP }}' -n '${{ vars.WEB_APP_NAME }}' --image "$WEB_IMAGE" --output none
+
+      - name: Health + smoke test
+        shell: bash
+        run: |
+          API='${{ vars.API_FQDN }}'
+          WEB='${{ vars.WEB_FQDN }}'
+          check() {
+            local url=$1 expected=$2
+            for i in $(seq 1 30); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || echo 000)
+              if [ "$code" = "$expected" ]; then echo "OK  $url -> $code"; return 0; fi
+              echo "...gözlənilir $url ($code)"; sleep 10
+            done
+            echo "::error::$url gözlənilən $expected almadı"; return 1
+          }
+          # API defolt olaraq daxili ingress-dədir — onda API_FQDN boş qalır və Web-in yoxlaması kifayətdir.
+          if [ -n "$API" ]; then
+            check "https://$API/health/live" 200
+            check "https://$API/health/startup" 200
+          fi
+          check "https://$WEB/health/live" 200
+          check "https://$WEB/health/startup" 200
+          check "https://$WEB/" 200
+          check "https://$WEB/admin" 404
+          echo "Geri qayıtmaq lazım olarsa: scripts/azure/rollback.ps1"

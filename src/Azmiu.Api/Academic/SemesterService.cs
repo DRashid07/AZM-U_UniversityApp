@@ -1,7 +1,10 @@
 using System.Globalization;
+using Azmiu.Api.Audit;
 using Azmiu.Api.Data;
 using Azmiu.Api.Entities;
+using Azmiu.Shared;
 using Azmiu.Shared.Academic;
+using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Schedule;
 using Azmiu.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -32,11 +35,13 @@ public class SemesterService : ISemesterService
 
     private readonly AppDbContext _db;
     private readonly IMemoryCache _cache;
+    private readonly IAuditService _audit;
 
-    public SemesterService(AppDbContext db, IMemoryCache cache)
+    public SemesterService(AppDbContext db, IMemoryCache cache, IAuditService audit)
     {
         _db = db;
         _cache = cache;
+        _audit = audit;
     }
 
     public async Task<SemesterSettingsDto> GetAsync(CancellationToken ct = default)
@@ -78,6 +83,10 @@ public class SemesterService : ISemesterService
         await _db.SaveChangesAsync(ct);
 
         _cache.Remove(CacheKey);
+
+        await _audit.LogAsync(AuditActions.SemesterUpdated, "Semester", null,
+            $"{normalized.Title} · başlanğıc {normalized.StartDate:dd.MM.yyyy} · {Labels.Week(normalized.FirstWeek).ToLowerInvariant()}dən", ct);
+
         return normalized;
     }
 

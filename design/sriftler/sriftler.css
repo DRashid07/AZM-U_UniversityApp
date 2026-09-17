@@ -1,0 +1,74 @@
+/* Başlıq şriftinin müqayisəsi — yalnız prototip. */
+
+:root[data-display="onest"] { --kd-display: 'Onest', 'Segoe UI', system-ui, sans-serif; }
+:root[data-display="archivo"] { --kd-display: 'Archivo', 'Segoe UI', system-ui, sans-serif; }
+:root[data-display="jakarta"] { --kd-display: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
+:root[data-display="schibsted"] { --kd-display: 'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif; }
+:root[data-display="unbounded"] { --kd-display: 'Unbounded', 'Segoe UI', system-ui, sans-serif; }
+:root[data-display="serif"] { --kd-display: 'Source Serif 4', Georgia, 'Onest', serif; }
+
+/* Unbounded geniş şriftdir — iri başlıq bir az kiçildilir */
+:root[data-display="unbounded"] .az-hero-text h1 { font-size: clamp(28px, 3.6vw, 44px); letter-spacing: -.02em; }
+
+.az-page { padding-top: 92px; }
+
+.proto-specimen {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    margin-bottom: 18px;
+    padding: 18px 28px;
+    border: 1px solid var(--kd-line);
+    border-radius: var(--radius-xl);
+    background: var(--az-surface);
+}
+
+.proto-specimen-glyphs {
+    font-family: var(--kd-display);
+    font-size: 78px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: .04em;
+    color: var(--kd-primary-ink);
+}
+
+.proto-specimen-text { display: flex; flex-direction: column; gap: 6px; }
+.proto-specimen-text b { font-family: var(--kd-display); font-size: 26px; font-weight: 700; letter-spacing: .02em; }
+.proto-specimen-name { font-size: 13px; font-weight: 700; color: var(--kd-muted); }
+
+.proto-bar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 14px;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: #1A1A2E;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.proto-bar-label { padding: 0 10px 0 10px; color: rgba(255, 255, 255, .55); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+
+.proto-bar button {
+    min-height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, .8);
+}
+
+.proto-bar button[aria-pressed="true"] { background: #fff; color: #1A1A2E; }
+.proto-bar .proto-theme { padding: 0 12px; color: rgba(255, 255, 255, .8); }
+
+@media (max-width: 720px) {
+    .proto-bar { flex-wrap: wrap; justify-content: center; width: calc(100% - 24px); border-radius: 18px; }
+    .az-page { padding-top: 120px; }
+    .proto-specimen { flex-direction: column; align-items: flex-start; gap: 12px; }
+}

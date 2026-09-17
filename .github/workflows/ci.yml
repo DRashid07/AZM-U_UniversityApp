@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .NET quraşdır
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore Azmiu.slnx
+
+      - name: Release build
+        run: dotnet build Azmiu.slnx -c Release --no-restore
+
+      - name: Unit/integration testlər
+        run: dotnet test tests/Azmiu.Tests/Azmiu.Tests.csproj -c Release --no-build --logger "trx;LogFileName=results.trx"
+
+      - name: Zəiflik auditi (fail-closed)
+        shell: bash
+        run: |
+          dotnet list Azmiu.slnx package --vulnerable --include-transitive > vulnerable.txt || true
+          cat vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error::Zəif paket tapıldı"
+            exit 1
+          fi
+
+  # V7-dən fərqli olaraq E2E də CI-da işləyir: AZMİU testləri SQLite ilə qalxır, Postgres servisi lazım deyil.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .NET quraşdır
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build tests/Azmiu.E2E.Tests/Azmiu.E2E.Tests.csproj -c Release
+
+      - name: Chromium quraşdır
+        run: pwsh tests/Azmiu.E2E.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: E2E testlər (Playwright)
+        run: dotnet test tests/Azmiu.E2E.Tests/Azmiu.E2E.Tests.csproj -c Release --no-build --logger "trx;LogFileName=e2e.trx"
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: api
+            dockerfile: src/Azmiu.Api/Dockerfile
+          - name: web
+            dockerfile: src/Azmiu.Web/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker build (${{ matrix.name }})
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false
+          tags: azmiu-${{ matrix.name }}:ci
+
+  bicep-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bicep build + lint
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            az bicep install
+            az bicep build --file infra/main.bicep --stdout > /dev/null
+            az bicep lint --file infra/main.bicep

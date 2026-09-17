@@ -19,6 +19,12 @@ public class AcademicApiClient : ApiClientBase
     public Task<ApiResult<SemesterSettingsDto>> UpdateSemesterAsync(SemesterSettingsDto settings, CancellationToken ct = default) =>
         SendForResultAsync<SemesterSettingsDto>(HttpMethod.Put, "api/academic/semester", settings, ct);
 
+    public Task<ApiResult<FacultyDto>> CreateFacultyAsync(CreateFacultyRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<FacultyDto>(HttpMethod.Post, "api/academic/faculties", request, ct);
+
+    public Task<ApiResult<bool>> DeleteFacultyAsync(int id, CancellationToken ct = default) =>
+        SendForResultAsync<bool>(HttpMethod.Delete, $"api/academic/faculties/{id}", null, ct);
+
     public Task<ApiResult<GroupDto>> CreateGroupAsync(CreateGroupRequest request, CancellationToken ct = default) =>
         SendForResultAsync<GroupDto>(HttpMethod.Post, "api/academic/groups", request, ct);
 

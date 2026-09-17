@@ -37,6 +37,9 @@ public class AuthApiClient
     public Task<ApiAuthResult> LoginAsync(LoginRequest request, CancellationToken ct = default) =>
         PostForAuthAsync("api/auth/login", request, ct);
 
+    public Task<ApiAuthResult> LoginTwoFactorAsync(string twoFactorToken, string code, CancellationToken ct = default) =>
+        PostForAuthAsync("api/auth/login-2fa", new LoginTwoFactorRequest { TwoFactorToken = twoFactorToken, Code = code }, ct);
+
     public Task<ApiAuthResult> RefreshAsync(string refreshToken, CancellationToken ct = default) =>
         PostForAuthAsync("api/auth/refresh", new RefreshRequest { RefreshToken = refreshToken }, ct);
 

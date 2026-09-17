@@ -3,15 +3,15 @@ using System.Net;
 namespace Azmiu.Api.Email;
 
 /// <summary>
-/// V7-dəki şablonun AZMİU versiyası. Paraqraflar HTML kimi daxil edilir — istifadəçi mətni <see cref="Encode"/> ilə keçməlidir.
+/// V7-dəki şablonun AZMİU versiyası (rənglər azmiu.edu.az-ın göyüdür). Paraqraflar HTML kimi daxil edilir — istifadəçi mətni <see cref="Encode"/> ilə keçməlidir.
 /// </summary>
 public static class EmailTemplate
 {
     private const string Brand = "AZMİU Tələbə Portalı";
-    private const string AccentColor = "#6D28D9";
+    private const string AccentColor = "#1C4385";
     private const string TextColor = "#1f2937";
     private const string MutedColor = "#6b7280";
-    private const string BorderColor = "#E4DFF2";
+    private const string BorderColor = "#DCE3EF";
 
     public static string Build(
         string siteUrl,
@@ -51,7 +51,7 @@ public static class EmailTemplate
             : $"<p style=\"margin:0 0 14px;font-size:13px;line-height:1.6;color:{MutedColor};\">{footerNote}</p>";
 
         return $"""
-            <div style="background:#f6f4fe;padding:28px 12px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+            <div style="background:#f4f6f9;padding:28px 12px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
               <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid {BorderColor};
                           border-radius:18px;overflow:hidden;">
 
@@ -69,7 +69,7 @@ public static class EmailTemplate
                   {note}
                 </div>
 
-                <div style="padding:18px 28px;background:#fafafc;border-top:1px solid {BorderColor};">
+                <div style="padding:18px 28px;background:#f8fafc;border-top:1px solid {BorderColor};">
                   <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:{MutedColor};">
                     Bu məktub <a href="{safeSite}" style="color:{AccentColor};text-decoration:none;">{safeHost}</a>
                     saytındakı hesab əməliyyatı ilə əlaqədar avtomatik göndərilib.
