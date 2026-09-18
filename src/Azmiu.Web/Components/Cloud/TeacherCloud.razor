@@ -91,11 +91,25 @@
             var course = _detail.Course;
 
             <header class="az-admin-head">
-                <div>
-                    <h1>@course.Subject</h1>
+                <div class="az-grow">
+                    @if (_renamingCourse)
+                    {
+                        <span class="az-inline-edit">
+                            <input class="az-input" maxlength="150" aria-label="Fənnin adı" @bind="_courseName" />
+                            <button type="button" class="az-btn az-btn-sm" disabled="@_busy" @onclick="SaveCourseNameAsync">Yadda saxla</button>
+                            <button type="button" class="az-btn az-btn-ghost az-btn-sm" @onclick="() => _renamingCourse = false">Ləğv et</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <h1>@course.Subject</h1>
+                    }
                     <p>@course.GroupCode · @course.FacultyName · @_detail.Materials.Count material · @_detail.Assignments.Count tapşırıq</p>
                 </div>
                 <div class="az-admin-head-tools">
+                    <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(_busy || !_ready)" @onclick="StartRenameCourse">
+                        <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Adını dəyiş
+                    </button>
                     <button type="button" class="az-btn az-btn-ghost az-btn-sm is-danger" disabled="@_busy" @onclick="DeleteCourseAsync">
                         <i class="fa-solid fa-trash" aria-hidden="true"></i> Fənni sil
                     </button>
@@ -139,15 +153,31 @@
                         <ul class="az-file-list">
                             @foreach (var material in _detail.Materials)
                             {
+                                var currentMaterial = material;
                                 <li class="az-file-row">
                                     <i class="fa-regular fa-file-pdf az-file-ic" aria-hidden="true"></i>
                                     <span class="az-file-text">
-                                        <b>@material.Title</b>
+                                        @if (_renamingMaterialId == material.Id)
+                                        {
+                                            <span class="az-inline-edit">
+                                                <input class="az-input" maxlength="150" aria-label="Materialın başlığı" @bind="_materialName" />
+                                                <button type="button" class="az-icon-btn" aria-label="Yadda saxla" disabled="@_busy" @onclick="SaveMaterialNameAsync"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+                                                <button type="button" class="az-icon-btn" aria-label="Ləğv et" @onclick="() => _renamingMaterialId = null"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <b>@material.Title</b>
+                                        }
                                         <small>@material.FileName · @material.SizeText · @Format.DateTime(material.CreatedAt)</small>
                                     </span>
                                     <a class="az-btn az-btn-ghost az-btn-sm" href="/cloud/materials/@material.Id">
                                         <i class="fa-solid fa-download" aria-hidden="true"></i> Endir
                                     </a>
+                                    <button type="button" class="az-icon-btn" title="Başlığı dəyiş" aria-label="Başlığı dəyiş" disabled="@_busy"
+                                            @onclick="() => StartRenameMaterial(currentMaterial)">
+                                        <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+                                    </button>
                                     <button type="button" class="az-icon-btn is-danger" title="Sil" disabled="@_busy"
                                             @onclick="() => DeleteMaterialAsync(material.Id)">
                                         <i class="fa-solid fa-trash" aria-hidden="true"></i>
@@ -220,10 +250,37 @@
                             <span><b>@assignment.ReviewedCount</b> yoxlanılıb</span>
                         </div>
 
+                        @if (_editingAssignmentId == id)
+                        {
+                            <div class="az-form az-assignment-edit">
+                                <label class="az-field">
+                                    <span class="az-label">Başlıq</span>
+                                    <input class="az-input" maxlength="150" @bind="_editTitle" />
+                                </label>
+                                <label class="az-field">
+                                    <span class="az-label">İzah</span>
+                                    <textarea class="az-textarea" rows="3" maxlength="2000" @bind="_editDescription"></textarea>
+                                </label>
+                                <label class="az-field">
+                                    <span class="az-label">Son tarix (Bakı vaxtı)</span>
+                                    <input type="datetime-local" class="az-input" @bind="_editDue" />
+                                    <span class="az-hint">Son tarixi uzatmaq olar, keçmiş tapşırığı da: tələbələr yenidən göndərə bilər, yoxlanmış işlər dəyişmir. Tarix dəyişəndə qrupa bildiriş gedir.</span>
+                                </label>
+                                <div class="az-cloud-actions">
+                                    <button type="button" class="az-btn" disabled="@_busy" @onclick="SaveAssignmentAsync"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
+                                    <button type="button" class="az-btn az-btn-ghost" @onclick="() => _editingAssignmentId = null">Ləğv et</button>
+                                </div>
+                            </div>
+                        }
+
                         <div class="az-cloud-actions">
                             <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="() => ToggleSubmissionsAsync(id)">
                                 <i class="fa-solid fa-inbox" aria-hidden="true"></i>
                                 @(_openAssignmentId == id ? "Gizlə" : "Gələn işlər")
+                            </button>
+                            @{ var currentAssignment = assignment; }
+                            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(_busy || !_ready)" @onclick="() => StartEditAssignment(currentAssignment)">
+                                <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> @(assignment.IsClosed ? "Uzat / redaktə et" : "Redaktə et")
                             </button>
                             <button type="button" class="az-icon-btn is-danger" title="Tapşırığı sil" disabled="@_busy"
                                     @onclick="() => DeleteAssignmentAsync(id)">
@@ -378,6 +435,102 @@
             _error = "Fənn yüklənmədi.";
     }
 
+    /// <summary>Açıq fənni yenidən oxuyur — SelectCourseAsync-dən fərqli olaraq nəticə mesajını silmir.</summary>
+    private async Task ReloadDetailAsync()
+    {
+        if (_courseId is { } courseId)
+            _detail = await CloudApi.GetCourseAsync(courseId) ?? _detail;
+    }
+
+    // --- Redaktə -------------------------------------------------------------
+
+    private bool _renamingCourse;
+    private string _courseName = string.Empty;
+    private int? _renamingMaterialId;
+    private string _materialName = string.Empty;
+    private int? _editingAssignmentId;
+    private string _editTitle = string.Empty;
+    private string? _editDescription;
+    private DateTime _editDue;
+
+    private void StartRenameCourse() => (_renamingCourse, _courseName) = (true, _detail?.Course.Subject ?? string.Empty);
+
+    private async Task SaveCourseNameAsync()
+    {
+        if (_courseId is not { } courseId)
+            return;
+
+        _busy = true;
+        var result = await CloudApi.UpdateCourseAsync(courseId, new UpdateCourseRequest { Subject = _courseName });
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_notice, _error) = (null, result.Error);
+            return;
+        }
+
+        (_notice, _error, _renamingCourse) = ("Fənnin adı dəyişdirildi.", null, false);
+        await LoadCoursesAsync();
+        await ReloadDetailAsync();
+    }
+
+    private void StartRenameMaterial(MaterialDto material) => (_renamingMaterialId, _materialName) = (material.Id, material.Title);
+
+    private async Task SaveMaterialNameAsync()
+    {
+        if (_renamingMaterialId is not { } materialId)
+            return;
+
+        _busy = true;
+        var result = await CloudApi.UpdateMaterialAsync(materialId, new UpdateMaterialRequest { Title = _materialName });
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_notice, _error) = (null, result.Error);
+            return;
+        }
+
+        (_notice, _error, _renamingMaterialId) = ("Materialın başlığı dəyişdirildi.", null, null);
+        await ReloadDetailAsync();
+    }
+
+    private void StartEditAssignment(AssignmentDto assignment)
+    {
+        _editingAssignmentId = assignment.Id;
+        _editTitle = assignment.Title;
+        _editDescription = assignment.Description;
+        // Keçmiş son tarixi uzadanda forma gələcək bir vaxtla açılsın.
+        _editDue = assignment.IsClosed
+            ? AzClock.Now.Date.AddDays(7).AddHours(23).AddMinutes(59)
+            : assignment.DueAt.ToAz();
+    }
+
+    private async Task SaveAssignmentAsync()
+    {
+        if (_editingAssignmentId is not { } assignmentId)
+            return;
+
+        _busy = true;
+        var result = await CloudApi.UpdateAssignmentAsync(assignmentId, new CreateAssignmentRequest
+        {
+            Title = _editTitle,
+            Description = _editDescription,
+            DueAt = AzClock.FromAz(_editDue)
+        });
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_notice, _error) = (null, result.Error);
+            return;
+        }
+
+        (_notice, _error, _editingAssignmentId) = ("Tapşırıq yeniləndi. Son tarix dəyişibsə, tələbələrə bildiriş getdi.", null, null);
+        await ReloadDetailAsync();
+    }
+
     private void ShowNewCourse()
     {
         _courseId = null;
@@ -467,7 +620,7 @@
         _notice = "Material yükləndi.";
         _materialFile = null;
         _materialTitle = null;
-        await SelectCourseAsync(courseId);
+        await ReloadDetailAsync();
     }
 
     private async Task DeleteMaterialAsync(int materialId)
@@ -484,7 +637,7 @@
 
         _notice = "Material silindi.";
         if (_courseId is { } courseId)
-            await SelectCourseAsync(courseId);
+            await ReloadDetailAsync();
     }
 
     private async Task CreateAssignmentAsync()
@@ -508,7 +661,7 @@
 
         _notice = "Tapşırıq yaradıldı — qrupun tələbələri onu buludda görür.";
         ResetAssignmentForm();
-        await SelectCourseAsync(courseId);
+        await ReloadDetailAsync();
     }
 
     private async Task DeleteAssignmentAsync(int assignmentId)
@@ -526,7 +679,7 @@
         _notice = "Tapşırıq və ona göndərilmiş işlər silindi.";
         _openAssignmentId = null;
         if (_courseId is { } courseId)
-            await SelectCourseAsync(courseId);
+            await ReloadDetailAsync();
     }
 
     private async Task ToggleSubmissionsAsync(int assignmentId)

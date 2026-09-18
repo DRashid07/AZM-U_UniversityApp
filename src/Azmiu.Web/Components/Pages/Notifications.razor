@@ -1,0 +1,146 @@
+@page "/notifications"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using Azmiu.Shared.Dtos.Notifications
+@inject NotificationApiClient NotificationApi
+@inject NavigationManager Nav
+
+<PageTitle>Bildirişlər | AZMİU</PageTitle>
+
+<SiteHeader Section="notifications" />
+
+<main class="az-page az-notifications">
+    <header class="az-admin-head">
+        <div>
+            <h1>Bildirişlər</h1>
+            <p>Buluddakı yeniliklər, qiymətlər, son tarix xatırlatmaları, rəsmi elanlar və hesab hadisələri. Oxunmuşlar 90 gündən sonra silinir.</p>
+        </div>
+        @if (_list is { UnreadCount: > 0 })
+        {
+            <button type="button" class="az-btn az-btn-ghost" disabled="@(_busy || !_ready)" @onclick="MarkAllAsync">
+                <i class="fa-solid fa-check-double" aria-hidden="true"></i> Hamısını oxunmuş et
+            </button>
+        }
+    </header>
+
+    @if (_list is null)
+    {
+        <div class="az-feed" aria-busy="true">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="az-skel az-skel-ann" aria-hidden="true"></div>
+            }
+        </div>
+    }
+    else if (_items.Count == 0)
+    {
+        <BrandedState Icon="fa-regular fa-bell-slash" Variant="neutral" Title="Bildiriş yoxdur"
+                      Description="Yeni tapşırıq, material, qiymət və ya rəsmi elan olanda burada görünəcək." />
+    }
+    else
+    {
+        <ul class="az-card az-notice-list">
+            @foreach (var item in _items)
+            {
+                var current = item;
+                <li class="az-notice @(item.IsRead ? null : "is-unread")">
+                    <span class="az-notice-icon tone-@Labels.NotificationTone(item.Type)" aria-hidden="true"><i class="@Labels.NotificationIcon(item.Type)"></i></span>
+                    <button type="button" class="az-notice-body" disabled="@(!_ready)" @onclick="() => OpenAsync(current)">
+                        <b>@item.Title</b>
+                        <span>@item.Message</span>
+                        <time datetime="@item.CreatedAt.ToString("O")">@Format.Ago(item.CreatedAt)</time>
+                    </button>
+                    @if (!item.IsRead)
+                    {
+                        <button type="button" class="az-icon-btn" aria-label="Oxunmuş et" title="Oxunmuş et" disabled="@(!_ready)" @onclick="() => MarkAsync(current)">
+                            <i class="fa-solid fa-check" aria-hidden="true"></i>
+                        </button>
+                    }
+                </li>
+            }
+        </ul>
+
+        @if (_hasMore)
+        {
+            <div class="az-pager">
+                <button type="button" class="az-btn az-btn-ghost" disabled="@(_busy || !_ready)" @onclick="LoadMoreAsync">Daha çox</button>
+            </div>
+        }
+    }
+</main>
+
+<SiteFooter />
+
+@code {
+    private const int PageSize = 20;
+
+    private NotificationListDto? _list;
+    private readonly List<NotificationDto> _items = new();
+    private bool _hasMore;
+    private bool _busy;
+
+    // Səhifə əvvəlcə statik render olunur: circuit qoşulana qədər düymələr sönülüdür (klik itməsin).
+    private bool _ready;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _list = await NotificationApi.ListAsync(PageSize) ?? new NotificationListDto();
+        _items.AddRange(_list.Items);
+        _hasMore = _list.HasMore;
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        _busy = true;
+        var next = await NotificationApi.ListAsync(PageSize, _items.Count);
+        _busy = false;
+        if (next is null)
+            return;
+
+        _items.AddRange(next.Items);
+        _hasMore = next.HasMore;
+        _list!.UnreadCount = next.UnreadCount;
+    }
+
+    private async Task MarkAsync(NotificationDto item)
+    {
+        var result = await NotificationApi.MarkReadAsync(item.Id);
+        if (!result.Succeeded)
+            return;
+
+        item.IsRead = true;
+        _list!.UnreadCount = result.Value;
+    }
+
+    private async Task MarkAllAsync()
+    {
+        _busy = true;
+        var result = await NotificationApi.MarkAllReadAsync();
+        _busy = false;
+        if (!result.Succeeded)
+            return;
+
+        foreach (var item in _items)
+            item.IsRead = true;
+        _list!.UnreadCount = 0;
+    }
+
+    /// <summary>Bildiriş oxunmuş sayılır və linki varsa ora keçilir (tam yükləmə — başlıqdakı say da yenilənsin).</summary>
+    private async Task OpenAsync(NotificationDto item)
+    {
+        if (!item.IsRead)
+            await MarkAsync(item);
+
+        if (!string.IsNullOrWhiteSpace(item.Link) && item.Link.StartsWith('/') && !item.Link.StartsWith("//"))
+            Nav.NavigateTo(item.Link, forceLoad: true);
+    }
+}

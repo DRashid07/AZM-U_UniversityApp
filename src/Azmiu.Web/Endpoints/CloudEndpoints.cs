@@ -22,7 +22,7 @@ public static class CloudEndpoints
             await StreamAsync(ctx, await cloud.OpenSubmissionAsync(id, ct), ct));
     }
 
-    private static async Task<IResult> StreamAsync(HttpContext ctx, HttpResponseMessage response, CancellationToken ct)
+    internal static async Task<IResult> StreamAsync(HttpContext ctx, HttpResponseMessage response, CancellationToken ct)
     {
         using (response)
         {

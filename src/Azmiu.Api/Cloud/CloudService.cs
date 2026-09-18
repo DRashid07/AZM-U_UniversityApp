@@ -1,10 +1,14 @@
 using Azmiu.Api.Audit;
 using Azmiu.Api.Common;
 using Azmiu.Api.Data;
+using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
+using Azmiu.Api.Notifications;
 using Azmiu.Api.Storage;
 using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Cloud;
+using Azmiu.Shared.Dtos.Notifications;
+using Azmiu.Shared.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Azmiu.Api.Cloud;
@@ -25,13 +29,15 @@ public class CloudService : ICloudService
     private readonly AppDbContext _db;
     private readonly IFileStorage _storage;
     private readonly IAuditService _audit;
+    private readonly INotificationService _notifications;
     private readonly ILogger<CloudService> _logger;
 
-    public CloudService(AppDbContext db, IFileStorage storage, IAuditService audit, ILogger<CloudService> logger)
+    public CloudService(AppDbContext db, IFileStorage storage, IAuditService audit, INotificationService notifications, ILogger<CloudService> logger)
     {
         _db = db;
         _storage = storage;
         _audit = audit;
+        _notifications = notifications;
         _logger = logger;
     }
 
@@ -54,7 +60,11 @@ public class CloudService : ICloudService
 
     public async Task<List<CourseDto>> GetStudentCoursesAsync(Guid studentId, CancellationToken ct = default)
     {
-        var groupId = await _db.Users.Where(u => u.Id == studentId).Select(u => u.GroupId).FirstOrDefaultAsync(ct);
+        // Təsdiq gözləyən hesab qrupun buludunu görmür (qrupu qeydiyyatda özü seçib, hələ yoxlanmayıb).
+        var groupId = await _db.Users
+            .Where(u => u.Id == studentId && u.Approval == AccountApproval.Approved)
+            .Select(u => u.GroupId)
+            .FirstOrDefaultAsync(ct);
         if (groupId is null)
             return new List<CourseDto>();
 
@@ -293,6 +303,15 @@ public class CloudService : ICloudService
         await _audit.LogAsync(AuditActions.MaterialUploaded, "CourseMaterial", material.Id.ToString(),
             $"{course.Subject} · {material.FileName}", ct);
 
+        await _notifications.NotifyAsync(await _notifications.GroupStudentsAsync(course.GroupId, ct), new NotificationMessage(
+            NotificationTypes.Material,
+            "Yeni dərs materialı",
+            $"«{course.Subject}»: {material.Title}",
+            "/cloud",
+            "Materiala bax",
+            new[] { $"<strong>{EmailTemplate.Encode(course.Subject)}</strong> fənninə yeni material yükləndi: «{EmailTemplate.Encode(material.Title)}»." }),
+            NotificationEmail.IfEnabled, ct);
+
         return ServiceResult<MaterialDto>.Ok(new MaterialDto
         {
             Id = material.Id,
@@ -359,6 +378,19 @@ public class CloudService : ICloudService
 
         await _audit.LogAsync(AuditActions.AssignmentCreated, "Assignment", assignment.Id.ToString(),
             $"{course.Subject} · {title}", ct);
+
+        var due = Notifications.DeadlineReminders.FormatBaku(assignment.DueAt);
+        await _notifications.NotifyAsync(await _notifications.GroupStudentsAsync(course.GroupId, ct), new NotificationMessage(
+            NotificationTypes.Assignment,
+            "Yeni sərbəst iş",
+            $"«{course.Subject}»: {title} — son tarix {due}",
+            "/cloud",
+            "Tapşırığa bax",
+            new[]
+            {
+                $"<strong>{EmailTemplate.Encode(course.Teacher!.FullName)}</strong> «{EmailTemplate.Encode(course.Subject)}» fənnindən yeni sərbəst iş verdi: <strong>{EmailTemplate.Encode(title)}</strong>.",
+                $"Son tarix: <strong>{due}</strong> (Bakı vaxtı). İşi portalın «Bulud» bölməsindən göndərin."
+            }), NotificationEmail.IfEnabled, ct);
 
         return ServiceResult<AssignmentDto>.Ok(new AssignmentDto
         {
@@ -487,6 +519,13 @@ public class CloudService : ICloudService
 
         var name = await _db.Users.Where(u => u.Id == studentId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
 
+        // Müəllimə yalnız saytda: hər göndərişə məktub çox olardı.
+        await _notifications.NotifyAsync(new[] { assignment.Course.TeacherId }, new NotificationMessage(
+            NotificationTypes.Submission,
+            existing is null ? "Yeni sərbəst iş göndərildi" : "Sərbəst iş yeniləndi",
+            $"{name}: «{assignment.Title}»",
+            "/cloud"), NotificationEmail.None, ct);
+
         return ServiceResult<SubmissionDto>.Ok(new SubmissionDto
         {
             Id = submission.Id,
@@ -544,6 +583,22 @@ public class CloudService : ICloudService
         await _audit.LogAsync(AuditActions.SubmissionReviewed, "Submission", submissionId.ToString(),
             $"{submission.Assignment.Title} · {submission.Student!.FullName}" +
             (submission.Score is { } value ? $" · {value} bal" : string.Empty), ct);
+
+        var scoreText = submission.Score is { } points ? $"{points}/10 bal" : "bal qoyulmayıb";
+        var paragraphs = new List<string>
+        {
+            $"«{EmailTemplate.Encode(submission.Assignment.Course!.Subject)}» fənnindən «{EmailTemplate.Encode(submission.Assignment.Title)}» sərbəst işiniz yoxlanıldı: <strong>{scoreText}</strong>."
+        };
+        if (submission.Feedback is not null)
+            paragraphs.Add($"Müəllimin rəyi: «{EmailTemplate.Encode(submission.Feedback)}»");
+
+        await _notifications.NotifyAsync(new[] { submission.StudentId }, new NotificationMessage(
+            NotificationTypes.Grade,
+            "Sərbəst işiniz yoxlanıldı",
+            $"«{submission.Assignment.Title}» — {scoreText}",
+            "/cloud",
+            "Nəticəyə bax",
+            paragraphs), NotificationEmail.IfEnabled, ct);
 
         return ServiceResult<SubmissionDto>.Ok(new SubmissionDto
         {
@@ -613,10 +668,142 @@ public class CloudService : ICloudService
         }
     }
 
+    // --- Redaktə -----------------------------------------------------------
+
+    public async Task<ServiceResult<CourseDto>> UpdateCourseAsync(Guid teacherId, int courseId, UpdateCourseRequest request, CancellationToken ct = default)
+    {
+        var course = await _db.Courses.FirstOrDefaultAsync(c => c.Id == courseId, ct);
+        if (course is null)
+            return ServiceResult<CourseDto>.NotFound(CourseNotFound);
+        if (course.TeacherId != teacherId)
+            return ServiceResult<CourseDto>.Forbidden(NoAccess);
+
+        var subject = request.Subject.Trim();
+        if (subject.Length < 3)
+            return ServiceResult<CourseDto>.Invalid("Fənnin adı ən azı 3 simvol olmalıdır.");
+
+        // (müəllim, qrup, fənn) unikaldır — eyni qrupda eyni adlı ikinci fənn olmasın.
+        var others = await _db.Courses
+            .Where(c => c.TeacherId == teacherId && c.GroupId == course.GroupId && c.Id != courseId)
+            .Select(c => c.Subject)
+            .ToListAsync(ct);
+        if (others.Any(s => string.Equals(s, subject, StringComparison.OrdinalIgnoreCase)))
+            return ServiceResult<CourseDto>.Invalid("Bu qrupda həmin adda fənniniz artıq var.");
+
+        var before = course.Subject;
+        course.Subject = subject;
+        await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(AuditActions.CourseUpdated, "Course", courseId.ToString(), $"{before} → {subject}", ct);
+        return ServiceResult<CourseDto>.Ok((await CourseQuery().FirstAsync(c => c.Id == courseId, ct)));
+    }
+
+    public async Task<ServiceResult<MaterialDto>> UpdateMaterialAsync(Guid teacherId, int materialId, UpdateMaterialRequest request, CancellationToken ct = default)
+    {
+        var material = await _db.CourseMaterials.Include(m => m.Course).FirstOrDefaultAsync(m => m.Id == materialId, ct);
+        if (material is null)
+            return ServiceResult<MaterialDto>.NotFound("Material tapılmadı.");
+        if (material.Course!.TeacherId != teacherId)
+            return ServiceResult<MaterialDto>.Forbidden(NoAccess);
+
+        var title = request.Title.Trim();
+        if (title.Length < 2)
+            return ServiceResult<MaterialDto>.Invalid("Başlıq ən azı 2 simvol olmalıdır.");
+
+        material.Title = title.Length > 150 ? title[..150] : title;
+        await _db.SaveChangesAsync(ct);
+
+        return ServiceResult<MaterialDto>.Ok(new MaterialDto
+        {
+            Id = material.Id,
+            CourseId = material.CourseId,
+            Title = material.Title,
+            FileName = material.FileName,
+            SizeBytes = material.SizeBytes,
+            CreatedAt = material.CreatedAt
+        });
+    }
+
+    /// <summary>
+    /// Başlıq, izah və son tarix dəyişir. Son tarix gələcəkdə olmalıdır — keçmiş tapşırığı uzatmaq da olur
+    /// (tələbələr yenidən göndərə bilir, yoxlanmış işlər isə dəyişmir). Tarix dəyişəndə tələbələrə bildiriş gedir
+    /// və «24 saat qaldı» xatırlatması yeni tarix üçün yenidən işləyir.
+    /// </summary>
+    public async Task<ServiceResult<AssignmentDto>> UpdateAssignmentAsync(Guid teacherId, int assignmentId, CreateAssignmentRequest request, CancellationToken ct = default)
+    {
+        var assignment = await _db.Assignments
+            .Include(a => a.Course)!.ThenInclude(c => c!.Group)
+            .Include(a => a.Course)!.ThenInclude(c => c!.Teacher)
+            .FirstOrDefaultAsync(a => a.Id == assignmentId, ct);
+        if (assignment is null)
+            return ServiceResult<AssignmentDto>.NotFound("Tapşırıq tapılmadı.");
+        var course = assignment.Course!;
+        if (course.TeacherId != teacherId)
+            return ServiceResult<AssignmentDto>.Forbidden(NoAccess);
+
+        var title = (request.Title ?? string.Empty).Trim();
+        if (title.Length < 3)
+            return ServiceResult<AssignmentDto>.Invalid("Başlıq ən azı 3 simvol olmalıdır.");
+        if (request.DueAt is not { } dueAt)
+            return ServiceResult<AssignmentDto>.Invalid("Son tarix vacibdir.");
+
+        var dueUtc = dueAt.Kind == DateTimeKind.Utc ? dueAt : dueAt.ToUniversalTime();
+        var dueChanged = Math.Abs((dueUtc - assignment.DueAt).TotalMinutes) >= 1;
+        if (dueChanged && dueUtc <= DateTime.UtcNow)
+            return ServiceResult<AssignmentDto>.Invalid("Yeni son tarix gələcəkdə olmalıdır.");
+
+        var previousDue = assignment.DueAt;
+        assignment.Title = title;
+        assignment.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        if (dueChanged)
+        {
+            assignment.DueAt = dueUtc;
+            assignment.ReminderSentAt = null;
+        }
+        await _db.SaveChangesAsync(ct);
+
+        var dueText = Notifications.DeadlineReminders.FormatBaku(assignment.DueAt);
+        await _audit.LogAsync(AuditActions.AssignmentUpdated, "Assignment", assignmentId.ToString(),
+            dueChanged
+                ? $"{course.Subject} · {title} · son tarix {Notifications.DeadlineReminders.FormatBaku(previousDue)} → {dueText}"
+                : $"{course.Subject} · {title}", ct);
+
+        if (dueChanged)
+        {
+            var extended = assignment.DueAt > previousDue;
+            await _notifications.NotifyAsync(await _notifications.GroupStudentsAsync(course.GroupId, ct), new NotificationMessage(
+                NotificationTypes.Deadline,
+                extended ? "Son tarix uzadıldı" : "Son tarix dəyişdi",
+                $"«{course.Subject}»: {title} — yeni son tarix {dueText}",
+                "/cloud",
+                "Tapşırığa bax",
+                new[]
+                {
+                    $"«{EmailTemplate.Encode(course.Subject)}» fənnindən «{EmailTemplate.Encode(title)}» sərbəst işinin son tarixi dəyişdi.",
+                    $"Yeni son tarix: <strong>{dueText}</strong> (Bakı vaxtı)."
+                }), NotificationEmail.IfEnabled, ct);
+        }
+
+        return ServiceResult<AssignmentDto>.Ok(new AssignmentDto
+        {
+            Id = assignment.Id,
+            CourseId = assignment.CourseId,
+            Subject = course.Subject,
+            GroupCode = course.Group!.Code,
+            TeacherName = course.Teacher!.FullName,
+            Title = assignment.Title,
+            Description = assignment.Description,
+            DueAt = assignment.DueAt,
+            CreatedAt = assignment.CreatedAt,
+            SubmissionCount = await _db.Submissions.CountAsync(s => s.AssignmentId == assignmentId, ct),
+            ReviewedCount = await _db.Submissions.CountAsync(s => s.AssignmentId == assignmentId && s.IsReviewed, ct)
+        });
+    }
+
     // --- Köməkçilər --------------------------------------------------------
 
     private Task<bool> IsGroupMemberAsync(Guid userId, int groupId, CancellationToken ct) =>
-        _db.Users.AnyAsync(u => u.Id == userId && u.GroupId == groupId, ct);
+        _db.Users.AnyAsync(u => u.Id == userId && u.GroupId == groupId && u.Approval == AccountApproval.Approved, ct);
 
     private static async Task<UploadCheck> ValidateAsync(UploadPayload file, IReadOnlyList<string> extensions, long maxBytes, CancellationToken ct)
     {

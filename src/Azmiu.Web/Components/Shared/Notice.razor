@@ -1,0 +1,15 @@
+@* Formanın üstündəki nəticə: uğur (yaşıl) və ya xəta (qırmızı). İkisi də boşdursa heç nə göstərmir. *@
+
+@if (!string.IsNullOrEmpty(Error))
+{
+    <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@Error</span></div>
+}
+else if (!string.IsNullOrEmpty(Text))
+{
+    <div class="az-alert ok" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>@Text</span></div>
+}
+
+@code {
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Error { get; set; }
+}

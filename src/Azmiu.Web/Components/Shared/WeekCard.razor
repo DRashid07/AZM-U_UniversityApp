@@ -1,6 +1,7 @@
-@* Bu həftənin üst/alt olduğunu göstərən kart — ana səhifədə və cədvəldə eyni görünür. *@
+@* Bu həftənin üst/alt olduğunu göstərən kart — ana səhifədə və cədvəldə eyni görünür.
+   Tədris dövründən kənarda (dərslər başlamayıb, imtahan sessiyası, tətil) üst/alt yerinə dövrün adı yazılır. *@
 
-<div class="az-week @(Week.WeekType == WeekType.Lower ? "is-lower" : "is-upper") @(Compact ? "is-compact" : null)">
+<div class="az-week @ToneClass @(Compact ? "is-compact" : null)">
     <div class="az-week-top">
         <span class="az-week-kicker"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Bu həftə</span>
         <span class="az-week-range">@Format.Date(Week.WeekStart) – @Format.Date(Week.WeekEnd)</span>
@@ -8,19 +9,27 @@
 
     <div class="az-week-main">
         <span class="az-week-glyph" aria-hidden="true">
-            <i class="fa-solid @(Week.WeekType == WeekType.Lower ? "fa-arrow-down" : "fa-arrow-up")"></i>
+            <i class="fa-solid @Glyph"></i>
         </span>
         <div>
-            <b class="az-week-type">@Labels.Week(Week.WeekType)</b>
+            <b class="az-week-type">@Title</b>
             <span class="az-week-num">@WeekLine</span>
         </div>
     </div>
+
+    @if (TodayHoliday is { } holiday)
+    {
+        <div class="az-week-holiday">
+            <i class="fa-solid fa-flag" aria-hidden="true"></i>
+            <span>Bu gün bayramdır: <b>@holiday.Name</b> — dərs keçirilmir</span>
+        </div>
+    }
 
     @if (!Compact)
     {
         <div class="az-week-foot">
             <span>@Week.SemesterTitle</span>
-            <span>Gələn həftə: <b>@Labels.Week(SemesterCalendar.Opposite(Week.WeekType))</b></span>
+            <span>@FootNote</span>
         </div>
     }
 </div>
@@ -29,7 +38,59 @@
     [Parameter, EditorRequired] public WeekInfoDto Week { get; set; } = default!;
     [Parameter] public bool Compact { get; set; }
 
-    private string WeekLine => Week.WeekNumber >= 1
-        ? $"Semestrin {Format.Ordinal(Week.WeekNumber)} həftəsi"
-        : $"Semestr {Format.Date(Week.SemesterStart)} tarixində başlayır";
+    private bool IsTeaching => Week.Phase == SemesterPhase.Teaching;
+
+    private HolidayDto? TodayHoliday => IsTeaching ? SemesterCalendar.HolidayOn(Week.Holidays, Week.Date) : null;
+
+    private string ToneClass => Week.Phase switch
+    {
+        SemesterPhase.Teaching => Week.WeekType == WeekType.Lower ? "is-lower" : "is-upper",
+        SemesterPhase.Exams => "is-exams",
+        _ => "is-off"
+    };
+
+    private string Glyph => Week.Phase switch
+    {
+        SemesterPhase.Teaching => Week.WeekType == WeekType.Lower ? "fa-arrow-down" : "fa-arrow-up",
+        SemesterPhase.Exams => "fa-file-pen",
+        SemesterPhase.BeforeStart => "fa-hourglass-start",
+        _ => "fa-umbrella-beach"
+    };
+
+    private string Title => IsTeaching ? Labels.Week(Week.WeekType) : Labels.Phase(Week.Phase);
+
+    private string WeekLine => Week.Phase switch
+    {
+        SemesterPhase.Teaching => $"Semestrin {Format.Ordinal(Week.WeekNumber)} həftəsi · cəmi {Week.TotalWeeks}",
+        SemesterPhase.BeforeStart => $"Semestr {Format.Date(Week.SemesterStart)} tarixində başlayır",
+        SemesterPhase.Exams => $"{Format.Date(Week.ExamStart!.Value)} – {Format.Date(Week.ExamEnd!.Value)} · dərslər keçirilmir",
+        _ => Week.ExamEnd is { } examEnd && Week.Date > examEnd
+            ? "İmtahan sessiyası başa çatıb"
+            : $"Dərslər {Format.Date(Week.SemesterEnd)} tarixində bitib"
+    };
+
+    private string FootNote
+    {
+        get
+        {
+            if (Week.Phase == SemesterPhase.Teaching)
+                return Week.WeekEnd >= Week.SemesterEnd
+                    ? $"Son dərs günü: {Format.Date(Week.SemesterEnd)}"
+                    : $"Gələn həftə: {Labels.Week(SemesterCalendar.Opposite(Week.WeekType))}";
+
+            if (Week.Phase == SemesterPhase.BeforeStart)
+            {
+                // Həftələr başlanğıcdan növbə ilə sayılır: bu həftə ilə ilk həftə arasındakı fərq cütdürsə, növ eynidir.
+                var sameAsFirst = SemesterCalendar.WeekIndex(Week.SemesterStart, Week.Date) % 2 == 0;
+                return $"İlk həftə: {Labels.Week(sameAsFirst ? Week.WeekType : SemesterCalendar.Opposite(Week.WeekType))}";
+            }
+
+            if (Week.Phase == SemesterPhase.Exams)
+                return $"Dərslər {Format.Date(Week.SemesterEnd)} tarixində bitib";
+
+            return Week.ExamStart is { } examStart && Week.Date < examStart
+                ? $"İmtahan sessiyası: {Format.Date(examStart)}"
+                : "Növbəti semestr elan olunacaq";
+        }
+    }
 }

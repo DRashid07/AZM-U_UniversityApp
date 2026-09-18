@@ -4,6 +4,7 @@ using Azmiu.Shared.Academic;
 using Azmiu.Shared.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Azmiu.Api.Data;
 
@@ -28,7 +29,11 @@ public static class DbInitializer
             if (db.Database.IsNpgsql())
                 await db.Database.MigrateAsync();
             else if (!await db.Database.EnsureCreatedAsync())
-                await CreateMissingSqliteTablesAsync(db, sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer"));
+            {
+                var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
+                await CreateMissingSqliteTablesAsync(db, logger);
+                await AddMissingSqliteColumnsAsync(db, logger);
+            }
         }
 
         if (run.SeedCore || run.SeedAdmin || run.SeedDemo)
@@ -43,7 +48,23 @@ public static class DbInitializer
             await SeedDemoStudentAsync(sp, db);
             await SeedDemoTeacherAsync(sp, db);
             await SeedAnnouncementsAsync(sp, db);
+            await SeedHolidaysAsync(db);
         }
+    }
+
+    /// <summary>Demo: semestrə düşən bayram — cədvəldə və ana səhifədə «bayram günü» görünüşünü yoxlamaq üçün.</summary>
+    private static async Task SeedHolidaysAsync(AppDbContext db)
+    {
+        if (await db.Holidays.AnyAsync())
+            return;
+
+        db.Holidays.Add(new Holiday
+        {
+            Name = "Zəfər Günü və Dövlət Bayrağı Günü",
+            StartDate = new DateOnly(2026, 11, 8),
+            EndDate = new DateOnly(2026, 11, 9)
+        });
+        await db.SaveChangesAsync();
     }
 
     /// <summary>
@@ -82,6 +103,88 @@ public static class DbInitializer
 
         logger.LogInformation("SQLite: çatışmayan cədvəllər yaradıldı: {Tables}", string.Join(", ", missing));
     }
+
+    /// <summary>
+    /// Yalnız development (SQLite): mövcud cədvələ əlavə olunmuş sütunlar ALTER TABLE ilə yaradılır.
+    /// Boş buraxıla bilən sütun NULL ilə, məcburi sütun isə köhnə sətirlər üçün entity-nin başlanğıc dəyəri ilə
+    /// (məs. <c>EmailNotifications = true</c>) əlavə olunur. Dəyəri SQL-ə yazıla bilməyən tip olarsa, bazanı silmək lazımdır.
+    /// </summary>
+    private static async Task AddMissingSqliteColumnsAsync(AppDbContext db, ILogger logger)
+    {
+        var added = new List<string>();
+        foreach (var entity in db.Model.GetEntityTypes())
+        {
+            var table = entity.GetTableName();
+            if (table is null || entity.GetSchema() is not null)
+                continue;
+
+            var store = StoreObjectIdentifier.Table(table);
+            var existing = await db.Database
+                .SqlQuery<string>($"SELECT name AS \"Value\" FROM pragma_table_info({table})")
+                .ToListAsync();
+            if (existing.Count == 0)
+                continue;
+
+            object? template = null;
+            foreach (var property in entity.GetProperties())
+            {
+                var column = property.GetColumnName(store);
+                if (column is null || existing.Contains(column, StringComparer.OrdinalIgnoreCase))
+                    continue;
+
+                var type = property.GetColumnType(store);
+                string definition;
+                if (property.IsColumnNullable(store))
+                {
+                    definition = "NULL";
+                }
+                else
+                {
+                    template ??= CreateTemplate(entity.ClrType);
+                    var value = template is null ? null : property.PropertyInfo?.GetValue(template);
+                    if (SqliteLiteral(value ?? DefaultOf(property.ClrType)) is not { } literal)
+                    {
+                        logger.LogWarning("SQLite: {Table}.{Column} avtomatik əlavə olunmur — azmiu-dev.db faylını silin.", table, column);
+                        continue;
+                    }
+                    definition = $"NOT NULL DEFAULT {literal}";
+                }
+
+                // Ad parametr ola bilmir; cədvəl, sütun və tip istifadəçidən yox, EF modelindən gəlir.
+                var alter = $"ALTER TABLE \"{table}\" ADD COLUMN \"{column}\" {type} {definition}";
+                await db.Database.ExecuteSqlRawAsync(alter);
+                existing.Add(column);
+                added.Add($"{table}.{column}");
+            }
+        }
+
+        if (added.Count > 0)
+            logger.LogInformation("SQLite: çatışmayan sütunlar əlavə olundu: {Columns}", string.Join(", ", added));
+    }
+
+    private static object? CreateTemplate(Type type)
+    {
+        try
+        {
+            return Activator.CreateInstance(type);
+        }
+        catch (MissingMethodException)
+        {
+            return null;
+        }
+    }
+
+    private static object? DefaultOf(Type type) =>
+        type.IsValueType && Nullable.GetUnderlyingType(type) is null ? Activator.CreateInstance(type) : null;
+
+    private static string? SqliteLiteral(object? value) => value switch
+    {
+        bool b => b ? "1" : "0",
+        Enum e => Convert.ToInt64(e, System.Globalization.CultureInfo.InvariantCulture).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        int or long or short or byte => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
+        string s => "'" + s.Replace("'", "''") + "'",
+        _ => null
+    };
 
     private static async Task SeedRolesAsync(IServiceProvider sp)
     {
@@ -250,6 +353,21 @@ public static class DbInitializer
                 return;
 
             await users.AddToRoleAsync(teacher, Roles.Teacher);
+        }
+
+        // Müəllimin öz cədvəli boş görünməsin: İT qruplarının «Ali riyaziyyat» dərsləri onun hesabına bağlanır
+        // (bu slotlar qruplar arasında toqquşmur). Köhnə dev bazasında da bir dəfə işləyir.
+        if (!await db.Lessons.AnyAsync(l => l.TeacherId != null))
+        {
+            var lessons = await db.Lessons
+                .Where(l => l.Subject == "Ali riyaziyyat" && l.Group!.Code.StartsWith("İT-"))
+                .ToListAsync();
+            foreach (var lesson in lessons)
+            {
+                lesson.TeacherId = teacher.Id;
+                lesson.Teacher = "dos. A. Məmmədova";
+            }
+            await db.SaveChangesAsync();
         }
 
         if (await db.Courses.AnyAsync())

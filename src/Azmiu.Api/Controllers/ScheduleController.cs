@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Azmiu.Api.Academic;
 using Azmiu.Api.Auth;
 using Azmiu.Api.Common;
@@ -5,6 +6,7 @@ using Azmiu.Api.Hosting;
 using Azmiu.Api.Schedule;
 using Azmiu.Shared.Academic;
 using Azmiu.Shared.Dtos.Schedule;
+using Azmiu.Shared.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
@@ -36,6 +38,54 @@ public class ScheduleController : ControllerBase
     [HttpGet("groups/{groupId:int}")]
     public async Task<ActionResult> GetGroupSchedule(int groupId, [FromQuery] DateOnly? date, CancellationToken ct) =>
         (await _schedule.GetGroupScheduleAsync(groupId, date ?? AzClock.Today, ct)).ToActionResult(this);
+
+    /// <summary>Müəllimin bütün qruplardakı dərsləri — şəxsi olduğu üçün keşlənmir.</summary>
+    [Authorize(Roles = Roles.Teacher)]
+    [HttpGet("mine")]
+    public async Task<ActionResult> GetMySchedule([FromQuery] DateOnly? date, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var teacherId))
+            return Unauthorized();
+
+        return (await _schedule.GetTeacherScheduleAsync(teacherId, date ?? AzClock.Today, ct)).ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Excel (.xlsx) və ya CSV faylından toplu idxal. <c>apply=false</c> — yalnız yoxlama; xəta varsa heç nə yazılmır.
+    /// </summary>
+    [Authorize(Roles = Roles.Admin)]
+    [RequestSizeLimit(ScheduleTransferService.MaxFileBytes + 64 * 1024)]
+    [HttpPost("import")]
+    public async Task<ActionResult<ScheduleImportResultDto>> Import(
+        [FromForm] IFormFile? file,
+        [FromForm] ImportMode mode,
+        [FromForm] bool apply,
+        [FromServices] IScheduleTransferService transfer,
+        CancellationToken ct)
+    {
+        if (file is null)
+            return BadRequest(new { error = "Fayl seçilməyib." });
+
+        await using var content = file.OpenReadStream();
+        var result = await transfer.ImportAsync(content, file.FileName, mode, apply, ct);
+        if (result.Succeeded && result.Value!.Applied)
+            await _cache.EvictByTagAsync(OutputCachePolicies.Schedule, ct);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>İdxal formatında fayl: bütün cədvəl və ya bir qrup (<c>groupId</c>), <c>format=csv</c> ilə CSV.</summary>
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("export")]
+    public async Task<ActionResult> Export([FromQuery] int? groupId, [FromQuery] string? format, [FromServices] IScheduleTransferService transfer, CancellationToken ct)
+    {
+        var export = await transfer.ExportAsync(groupId, string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase), ct);
+        return File(export.Content, export.ContentType, export.FileName);
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPost("copy")]
+    public async Task<ActionResult> Copy(CopyScheduleRequest request, [FromServices] IScheduleTransferService transfer, CancellationToken ct) =>
+        await EvictAfterAsync(await transfer.CopyAsync(request, ct), ct);
 
     [Authorize(Roles = Roles.Admin)]
     [HttpPost("lessons")]

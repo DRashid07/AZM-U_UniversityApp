@@ -19,11 +19,34 @@ public static class EmailTemplate
         IEnumerable<string> paragraphs,
         string? buttonText = null,
         string? buttonUrl = null,
-        string? footerNote = null)
+        string? footerNote = null,
+        bool notification = false)
     {
         var host = Uri.TryCreate(siteUrl, UriKind.Absolute, out var uri) ? uri.Host : siteUrl;
         var safeSite = WebUtility.HtmlEncode(siteUrl);
         var safeHost = WebUtility.HtmlEncode(host);
+
+        // Bildiriş məktubu (tapşırıq, qiymət, elan) hesab əməliyyatı deyil — altlıqda söndürmə yolu yazılır.
+        var footer = notification
+            ? $"""
+               <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:{MutedColor};">
+                 Bu bildiriş <a href="{safeSite}" style="color:{AccentColor};text-decoration:none;">{safeHost}</a>
+                 portalındakı hesabınıza görə göndərilib.
+               </p>
+               <p style="margin:0;font-size:12px;line-height:1.6;color:{MutedColor};">
+                 Bildiriş məktublarını <a href="{safeSite}/profile" style="color:{AccentColor};text-decoration:none;">profilinizdə</a>
+                 söndürə bilərsiniz — portaldakı zəngdə yenə görünəcək.
+               </p>
+               """
+            : $"""
+               <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:{MutedColor};">
+                 Bu məktub <a href="{safeSite}" style="color:{AccentColor};text-decoration:none;">{safeHost}</a>
+                 saytındakı hesab əməliyyatı ilə əlaqədar avtomatik göndərilib.
+               </p>
+               <p style="margin:0;font-size:12px;line-height:1.6;color:{MutedColor};">
+                 Bu əməliyyatı siz etməmisinizsə, bu məktubu nəzərə almayın — heç bir dəyişiklik baş verməyəcək.
+               </p>
+               """;
 
         var body = string.Join("\n", paragraphs.Select(p =>
             $"<p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;color:{TextColor};\">{p}</p>"));
@@ -70,13 +93,7 @@ public static class EmailTemplate
                 </div>
 
                 <div style="padding:18px 28px;background:#f8fafc;border-top:1px solid {BorderColor};">
-                  <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:{MutedColor};">
-                    Bu məktub <a href="{safeSite}" style="color:{AccentColor};text-decoration:none;">{safeHost}</a>
-                    saytındakı hesab əməliyyatı ilə əlaqədar avtomatik göndərilib.
-                  </p>
-                  <p style="margin:0;font-size:12px;line-height:1.6;color:{MutedColor};">
-                    Bu əməliyyatı siz etməmisinizsə, bu məktubu nəzərə almayın — heç bir dəyişiklik baş verməyəcək.
-                  </p>
+                  {footer}
                 </div>
 
               </div>

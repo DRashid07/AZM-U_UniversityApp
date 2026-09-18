@@ -44,6 +44,50 @@ public static partial class ApiDocCatalog
             }
         };
 
+        map["PUT /api/cloud/courses/{id}"] = new()
+        {
+            Id = "cloud_course_update",
+            Tag = tag,
+            Summary = "Fənnin adının dəyişdirilməsi (müəllim)",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Yenilənmiş fənn.",
+                [400] = "Ad qısadır və ya bu qrupda həmin adda fənn var.",
+                [403] = "Fənn sizin deyil.",
+                [404] = "Fənn tapılmadı."
+            }
+        };
+
+        map["PUT /api/cloud/materials/{id}"] = new()
+        {
+            Id = "cloud_material_update",
+            Tag = tag,
+            Summary = "Materialın başlığının dəyişdirilməsi (müəllim)",
+            Description = "Fayl dəyişmir — başqa fayl üçün materialı silib yenisini yükləyin.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Yenilənmiş material.",
+                [403] = "Material sizin fənninizdə deyil.",
+                [404] = "Material tapılmadı."
+            }
+        };
+
+        map["PUT /api/cloud/assignments/{id}"] = new()
+        {
+            Id = "cloud_assignment_update",
+            Tag = tag,
+            Summary = "Tapşırığın dəyişdirilməsi və son tarixin uzadılması (müəllim)",
+            Description = "Başlıq, izah və son tarix. Yeni son tarix gələcəkdə olmalıdır — keçmiş tapşırığı da uzatmaq olur (yoxlanmış işlər dəyişmir). "
+                          + "Tarix dəyişəndə qrupun tələbələrinə bildiriş və məktub gedir, «24 saat qaldı» xatırlatması yeni tarix üçün yenidən işləyir.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Yenilənmiş tapşırıq.",
+                [400] = "Başlıq qısadır və ya son tarix keçmişdədir.",
+                [403] = "Tapşırıq sizin fənninizdə deyil.",
+                [404] = "Tapşırıq tapılmadı."
+            }
+        };
+
         map["DELETE /api/cloud/courses/{id}"] = new()
         {
             Id = "cloud_course_delete",

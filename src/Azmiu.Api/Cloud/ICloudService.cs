@@ -36,6 +36,13 @@ public interface ICloudService
 
     Task<ServiceResult<SubmissionDto>> ReviewSubmissionAsync(Guid teacherId, int submissionId, ReviewSubmissionRequest request, CancellationToken ct = default);
 
+    Task<ServiceResult<CourseDto>> UpdateCourseAsync(Guid teacherId, int courseId, UpdateCourseRequest request, CancellationToken ct = default);
+
+    Task<ServiceResult<MaterialDto>> UpdateMaterialAsync(Guid teacherId, int materialId, UpdateMaterialRequest request, CancellationToken ct = default);
+
+    /// <summary>Son tarixin uzadılması da buradandır.</summary>
+    Task<ServiceResult<AssignmentDto>> UpdateAssignmentAsync(Guid teacherId, int assignmentId, CreateAssignmentRequest request, CancellationToken ct = default);
+
     Task<ServiceResult<FileDownload>> OpenMaterialAsync(Guid userId, int materialId, CancellationToken ct = default);
 
     Task<ServiceResult<FileDownload>> OpenSubmissionAsync(Guid userId, int submissionId, CancellationToken ct = default);

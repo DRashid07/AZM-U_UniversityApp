@@ -30,4 +30,7 @@ public class Announcement
     public ApplicationUser? Author { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Dərcdən sonrakı son redaktə — elanda «redaktə olunub» kimi göstərilir.</summary>
+    public DateTime? UpdatedAt { get; set; }
 }

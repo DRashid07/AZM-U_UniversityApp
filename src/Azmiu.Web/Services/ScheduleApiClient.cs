@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Azmiu.Shared.Dtos.Schedule;
+using Azmiu.Shared.Enums;
 using Azmiu.Web.Auth;
 
 namespace Azmiu.Web.Services;
@@ -19,6 +22,10 @@ public class ScheduleApiClient : ApiClientBase
     public Task<GroupScheduleDto?> GetGroupScheduleAsync(int groupId, DateOnly? date = null, CancellationToken ct = default) =>
         GetOrDefaultAsync<GroupScheduleDto>($"api/schedule/groups/{groupId}" + DateQuery(date), ct);
 
+    /// <summary>Müəllimin öz cədvəli (yalnız müəllim hesabı ilə).</summary>
+    public Task<TeacherScheduleDto?> GetMyScheduleAsync(DateOnly? date = null, CancellationToken ct = default) =>
+        GetOrDefaultAsync<TeacherScheduleDto>("api/schedule/mine" + DateQuery(date), ct);
+
     public Task<ApiResult<LessonDto>> CreateLessonAsync(LessonUpsertRequest request, CancellationToken ct = default) =>
         SendForResultAsync<LessonDto>(HttpMethod.Post, "api/schedule/lessons", request, ct);
 
@@ -27,4 +34,40 @@ public class ScheduleApiClient : ApiClientBase
 
     public Task<ApiResult<bool>> DeleteLessonAsync(int id, CancellationToken ct = default) =>
         SendForResultAsync<bool>(HttpMethod.Delete, $"api/schedule/lessons/{id}", null, ct);
+
+    /// <summary>Excel/CSV idxalı: <paramref name="apply"/> false — yalnız yoxlama.</summary>
+    public async Task<ApiResult<ScheduleImportResultDto>> ImportAsync(Stream content, string fileName, ImportMode mode, bool apply, CancellationToken ct = default)
+    {
+        try
+        {
+            using var form = new MultipartFormDataContent();
+            var file = new StreamContent(content);
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            form.Add(file, "file", fileName);
+            form.Add(new StringContent(mode.ToString()), "mode");
+            form.Add(new StringContent(apply ? "true" : "false"), "apply");
+
+            using var response = await SendContentAsync(HttpMethod.Post, "api/schedule/import", form, ct);
+            if (!response.IsSuccessStatusCode)
+                return ApiResult<ScheduleImportResultDto>.Fail(await ApiErrorReader.ExtractAsync(response, ct));
+
+            return ApiResult<ScheduleImportResultDto>.Ok((await response.Content.ReadFromJsonAsync<ScheduleImportResultDto>(ct))!);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult<ScheduleImportResultDto>.Fail("Fayl serverə göndərilmədi. Bir az sonra yenidən cəhd edin.");
+        }
+    }
+
+    public Task<ApiResult<CopyScheduleResultDto>> CopyAsync(CopyScheduleRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<CopyScheduleResultDto>(HttpMethod.Post, "api/schedule/copy", request, ct);
+
+    /// <summary>İxrac faylı axınla — Web onu brauzerə ötürür.</summary>
+    public Task<HttpResponseMessage> OpenExportAsync(int? groupId, bool csv, CancellationToken ct = default)
+    {
+        var query = new List<string>();
+        if (groupId is { } id) query.Add($"groupId={id}");
+        if (csv) query.Add("format=csv");
+        return OpenStreamAsync("api/schedule/export" + (query.Count > 0 ? "?" + string.Join("&", query) : string.Empty), ct);
+    }
 }

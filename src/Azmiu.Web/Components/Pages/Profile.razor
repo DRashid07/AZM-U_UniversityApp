@@ -1,0 +1,422 @@
+@page "/profile"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using Azmiu.Shared.Dtos.Profile
+@inject ProfileApiClient ProfileApi
+@inject AcademicApiClient AcademicApi
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Profil | AZMİU</PageTitle>
+
+<SiteHeader Section="profile" />
+
+<main class="az-page az-profile-page">
+    @if (_profile is null)
+    {
+        @if (_loaded)
+        {
+            <BrandedState Icon="fa-solid fa-plug-circle-exclamation" Variant="warning" Title="Profil yüklənmədi"
+                          Description="Serverə qoşulmaq alınmadı. Bir az sonra yenidən yoxlayın." />
+        }
+        else
+        {
+            <div class="az-skel az-skel-article" aria-hidden="true"></div>
+        }
+    }
+    else
+    {
+        <header class="az-profile-hero az-card">
+            <span class="az-av az-av-lg" aria-hidden="true">@Format.Initials(_profile.FullName)</span>
+            <div>
+                <h1>@_profile.FullName</h1>
+                <p>@_profile.Email</p>
+                <div class="az-ann-tags">
+                    @foreach (var role in _profile.Roles)
+                    {
+                        <span class="az-pill pri">@RoleLabel(role)</span>
+                    }
+                    @if (_profile.GroupCode is not null)
+                    {
+                        <span class="az-pill">@_profile.GroupCode · @Format.Ordinal(_profile.GroupCourse ?? 1) kurs</span>
+                    }
+                    <span class="az-pill @(_profile.Approval == AccountApproval.Pending ? "warn" : "ok")">@Labels.Approval(_profile.Approval)</span>
+                </div>
+            </div>
+        </header>
+
+        @if (_profile.Approval == AccountApproval.Pending)
+        {
+            <PendingApprovalAlert />
+        }
+
+        <div class="az-profile">
+            <div class="az-profile-col">
+                <EditForm EditContext="_infoContext" OnValidSubmit="SaveInfoAsync" class="az-card">
+                    <fieldset class="az-fieldset" disabled="@(!_ready)">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-h"><h2><i class="fa-regular fa-id-card" aria-hidden="true"></i> Şəxsi məlumat</h2></div>
+                    <div class="az-card-b az-form">
+                        <Notice Text="@_infoNotice" Error="@_infoError" />
+                        <label class="az-field">
+                            <span class="az-label">Ad və soyad</span>
+                            <InputText class="az-input" @bind-Value="_info.FullName" autocomplete="name" />
+                            <ValidationMessage For="() => _info.FullName" />
+                        </label>
+                        <label class="az-field">
+                            <span class="az-label">Telefon <small class="az-hint">(istəyə bağlı, başqalarına görünmür)</small></span>
+                            <InputText class="az-input" type="tel" @bind-Value="_info.Phone" placeholder="+994 50 123 45 67" />
+                            <ValidationMessage For="() => _info.Phone" />
+                        </label>
+                        <label class="az-check">
+                            <InputCheckbox @bind-Value="_info.EmailNotifications" />
+                            <span>
+                                <b>Bildirişləri e-poçtla da göndər</b>
+                                <small>Yeni tapşırıq və material, qiymət, son tarix xatırlatması, rəsmi elanlar. Şifrə və hesab məktubları həmişə gedir.</small>
+                            </span>
+                        </label>
+                    </div>
+                    <div class="az-card-f">
+                        <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
+                    </div>
+                    </fieldset>
+                </EditForm>
+
+                @if (IsStudent)
+                {
+                    <section class="az-card">
+                        <div class="az-card-h"><h2><i class="fa-solid fa-users-rectangle" aria-hidden="true"></i> Qrup</h2></div>
+                        <div class="az-card-b az-form">
+                            <Notice Text="@_groupNotice" Error="@_groupError" />
+                            @if (_profile.GroupId is null)
+                            {
+                                <p class="az-hint">Qrupun təyin olunmayıb — cədvəl və bulud qrupa görə açılır.</p>
+                                <a class="az-btn" href="/choose-group"><i class="fa-solid fa-users-rectangle" aria-hidden="true"></i> Qrupunu seç</a>
+                            }
+                            else
+                            {
+                                <div class="az-profile-group">
+                                    <b>@_profile.GroupCode</b>
+                                    <span>@_profile.FacultyName · @Format.Ordinal(_profile.GroupCourse ?? 1) kurs</span>
+                                </div>
+
+                                @if (_profile.PendingGroupRequest is { } pending)
+                                {
+                                    <div class="az-alert info" role="status">
+                                        <i class="fa-regular fa-hourglass-half" aria-hidden="true"></i>
+                                        <span><b>@pending.FromGroupCode → @pending.ToGroupCode</b> keçid sorğun tədris şöbəsinin təsdiqini gözləyir (@Format.DateTime(pending.CreatedAt)).</span>
+                                    </div>
+                                    <div>
+                                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="CancelGroupRequestAsync">Sorğunu ləğv et</button>
+                                    </div>
+                                }
+                                else if (_profile.Approval == AccountApproval.Approved)
+                                {
+                                    <p class="az-hint">Başqa qrupa keçmək üçün sorğu göndər — tədris şöbəsi təsdiqləyəndə cədvəlin və buludun yeni qrupa görə açılacaq.</p>
+                                    <label class="az-field">
+                                        <span class="az-label">Yeni qrup</span>
+                                        <select class="az-select" @bind="_requestGroupId">
+                                            <option value="0">Seçin…</option>
+                                            @foreach (var faculty in _faculties)
+                                            {
+                                                <optgroup label="@faculty.Name">
+                                                    @foreach (var group in faculty.Groups.Where(g => g.Id != _profile.GroupId))
+                                                    {
+                                                        <option value="@group.Id">@group.Code — @Format.Ordinal(group.Course) kurs</option>
+                                                    }
+                                                </optgroup>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label class="az-field">
+                                        <span class="az-label">Səbəb <small class="az-hint">(istəyə bağlı)</small></span>
+                                        <input class="az-input" maxlength="300" placeholder="Məs. fakültəni dəyişmişəm" @bind="_requestReason" />
+                                    </label>
+                                    <div>
+                                        <button type="button" class="az-btn az-btn-ghost" disabled="@(_busy || _requestGroupId == 0 || !_ready)" @onclick="RequestGroupAsync">
+                                            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Sorğu göndər
+                                        </button>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+
+            <div class="az-profile-col">
+                <EditForm EditContext="_emailContext" OnValidSubmit="ChangeEmailAsync" class="az-card">
+                    <fieldset class="az-fieldset" disabled="@(!_ready)">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-h"><h2><i class="fa-regular fa-envelope" aria-hidden="true"></i> E-poçt</h2></div>
+                    <div class="az-card-b az-form">
+                        <Notice Text="@_emailNotice" Error="@_emailError" />
+                        <p class="az-hint">Hazırkı ünvan: <b>@_profile.Email</b>. Yeni ünvana təsdiq linki gedəcək; link açılana qədər ünvan dəyişmir.</p>
+                        <label class="az-field">
+                            <span class="az-label">Yeni e-poçt</span>
+                            <InputText class="az-input" type="email" @bind-Value="_email.NewEmail" autocomplete="email" />
+                            <ValidationMessage For="() => _email.NewEmail" />
+                        </label>
+                        <label class="az-field">
+                            <span class="az-label">Şifrə</span>
+                            <InputText class="az-input" type="password" @bind-Value="_email.Password" autocomplete="current-password" />
+                            <ValidationMessage For="() => _email.Password" />
+                        </label>
+                    </div>
+                    <div class="az-card-f">
+                        <button type="submit" class="az-btn az-btn-ghost" disabled="@_busy"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Təsdiq linki göndər</button>
+                    </div>
+                    </fieldset>
+                </EditForm>
+
+                <EditForm EditContext="_passwordContext" OnValidSubmit="ChangePasswordAsync" class="az-card">
+                    <fieldset class="az-fieldset" disabled="@(!_ready)">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-h">
+                        <h2><i class="fa-solid fa-key" aria-hidden="true"></i> Şifrə</h2>
+                        <a class="az-link" href="/security">2FA ayarları</a>
+                    </div>
+                    <div class="az-card-b az-form">
+                        <Notice Text="@_passwordNotice" Error="@_passwordError" />
+                        <label class="az-field">
+                            <span class="az-label">Cari şifrə</span>
+                            <InputText class="az-input" type="password" @bind-Value="_password.CurrentPassword" autocomplete="current-password" />
+                            <ValidationMessage For="() => _password.CurrentPassword" />
+                        </label>
+                        <div class="az-form-row">
+                            <label class="az-field">
+                                <span class="az-label">Yeni şifrə</span>
+                                <InputText class="az-input" type="password" @bind-Value="_password.NewPassword" autocomplete="new-password" />
+                                <ValidationMessage For="() => _password.NewPassword" />
+                            </label>
+                            <label class="az-field">
+                                <span class="az-label">Yeni şifrə təkrar</span>
+                                <InputText class="az-input" type="password" @bind-Value="_password.ConfirmPassword" autocomplete="new-password" />
+                                <ValidationMessage For="() => _password.ConfirmPassword" />
+                            </label>
+                        </div>
+                        <span class="az-hint">Ən azı 8 simvol: böyük hərf, kiçik hərf və rəqəm. Dəyişəndən sonra başqa cihazlardakı sessiyalar bağlanır.</span>
+                    </div>
+                    <div class="az-card-f">
+                        <button type="submit" class="az-btn" disabled="@_busy"><i class="fa-solid fa-key" aria-hidden="true"></i> Şifrəni dəyiş</button>
+                    </div>
+                    </fieldset>
+                </EditForm>
+
+                <section class="az-card az-danger-zone">
+                    <div class="az-card-h"><h2><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Hesabı sil</h2></div>
+                    @if (_profile.Roles.Contains("Admin"))
+                    {
+                        <div class="az-card-b">
+                            <p class="az-hint">Admin hesabı buradan silinmir — əvvəlcə başqa admin sizin admin hüququnuzu götürməlidir.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <EditForm EditContext="_deleteContext" OnValidSubmit="DeleteAsync">
+                            <fieldset class="az-fieldset" disabled="@(!_ready)">
+                            <DataAnnotationsValidator />
+                            <div class="az-card-b az-form">
+                                <Notice Error="@_deleteError" />
+                                <p class="az-hint">
+                                    Hesabla birlikdə elanların, göndərdiyin sərbəst işlər və bildirişlər silinir. Bu geri qaytarılmır.
+                                    @if (_profile.Roles.Contains("Teacher"))
+                                    {
+                                        <text> Buludda fənnin varsa, əvvəlcə onları silməlisən.</text>
+                                    }
+                                </p>
+                                <div class="az-form-row">
+                                    <label class="az-field">
+                                        <span class="az-label">Şifrə</span>
+                                        <InputText class="az-input" type="password" @bind-Value="_delete.Password" autocomplete="current-password" />
+                                        <ValidationMessage For="() => _delete.Password" />
+                                    </label>
+                                    <label class="az-field">
+                                        <span class="az-label">Təsdiq üçün <b>@DeleteAccountRequest.ConfirmationWord</b> yaz</span>
+                                        <InputText class="az-input" @bind-Value="_delete.Confirmation" autocomplete="off" />
+                                        <ValidationMessage For="() => _delete.Confirmation" />
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="az-card-f">
+                                <button type="submit" class="az-btn az-btn-danger" disabled="@_busy"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Hesabı birdəfəlik sil</button>
+                            </div>
+                            </fieldset>
+                        </EditForm>
+                    }
+                </section>
+            </div>
+        </div>
+    }
+</main>
+
+<SiteFooter />
+
+@code {
+    private ProfileDto? _profile;
+    private List<FacultyDto> _faculties = new();
+    private bool _loaded;
+    private bool _busy;
+
+    // Səhifə əvvəlcə statik render olunur: circuit qoşulana qədər formalar sönülüdür.
+    private bool _ready;
+
+    private UpdateProfileRequest _info = new();
+    private EditContext _infoContext = default!;
+    private string? _infoNotice, _infoError;
+
+    private ChangeEmailRequest _email = new();
+    private EditContext _emailContext = default!;
+    private string? _emailNotice, _emailError;
+
+    private ChangePasswordRequest _password = new();
+    private EditContext _passwordContext = default!;
+    private string? _passwordNotice, _passwordError;
+
+    private DeleteAccountRequest _delete = new();
+    private EditContext _deleteContext = default!;
+    private string? _deleteError;
+
+    private int _requestGroupId;
+    private string? _requestReason;
+    private string? _groupNotice, _groupError;
+
+    private bool IsStudent => _profile?.Roles.Contains("Student") == true;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _emailContext = new EditContext(_email);
+        _passwordContext = new EditContext(_password);
+        _deleteContext = new EditContext(_delete);
+        _infoContext = new EditContext(_info);
+
+        var facultiesTask = AcademicApi.GetFacultiesAsync();
+        await LoadAsync();
+        _faculties = await facultiesTask;
+    }
+
+    private async Task LoadAsync()
+    {
+        _profile = await ProfileApi.GetAsync();
+        _loaded = true;
+        if (_profile is null)
+            return;
+
+        _info = new UpdateProfileRequest
+        {
+            FullName = _profile.FullName,
+            Phone = _profile.Phone,
+            EmailNotifications = _profile.EmailNotifications
+        };
+        _infoContext = new EditContext(_info);
+    }
+
+    private async Task SaveInfoAsync()
+    {
+        _busy = true;
+        var result = await ProfileApi.UpdateAsync(_info);
+        _busy = false;
+
+        _infoNotice = result.Succeeded ? "Yadda saxlanıldı. Yeni ad növbəti girişdə başlıqda da görünəcək." : null;
+        _infoError = result.Succeeded ? null : result.Error;
+        if (result.Value is { } profile)
+            _profile = profile;
+    }
+
+    private async Task ChangeEmailAsync()
+    {
+        _busy = true;
+        var result = await ProfileApi.RequestEmailChangeAsync(_email);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_emailNotice, _emailError) = (null, result.Error);
+            return;
+        }
+
+        (_emailNotice, _emailError) = ($"Təsdiq linki {_email.NewEmail} ünvanına göndərildi. Linki açandan sonra yeni ünvanla daxil ol.", null);
+        _email = new ChangeEmailRequest();
+        _emailContext = new EditContext(_email);
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _busy = true;
+        var result = await ProfileApi.ChangePasswordAsync(_password);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_passwordNotice, _passwordError) = (null, result.Error);
+            return;
+        }
+
+        (_passwordNotice, _passwordError) = ("Şifrə dəyişdirildi. Bu cihazda sessiya davam edir, başqa cihazlarda yenidən daxil olmaq lazımdır.", null);
+        _password = new ChangePasswordRequest();
+        _passwordContext = new EditContext(_password);
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", "Hesabın, elanların və göndərdiyin işlər birdəfəlik silinəcək. Davam edilsin?"))
+            return;
+
+        _busy = true;
+        var result = await ProfileApi.DeleteAccountAsync(_delete);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _deleteError = result.Error;
+            return;
+        }
+
+        // Sessiyanın tokenləri silinib — tam yükləmədə cookie rədd olunur və istifadəçi çıxmış olur.
+        Nav.NavigateTo("/?deleted=1", forceLoad: true);
+    }
+
+    private async Task RequestGroupAsync()
+    {
+        _busy = true;
+        var result = await ProfileApi.RequestGroupChangeAsync(new CreateGroupChangeRequest { GroupId = _requestGroupId, Reason = _requestReason });
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_groupNotice, _groupError) = (null, result.Error);
+            return;
+        }
+
+        (_groupNotice, _groupError) = ("Sorğu göndərildi — tədris şöbəsi baxandan sonra bildiriş alacaqsan.", null);
+        (_requestGroupId, _requestReason) = (0, null);
+        _profile = await ProfileApi.GetAsync() ?? _profile;
+    }
+
+    private async Task CancelGroupRequestAsync()
+    {
+        _busy = true;
+        var result = await ProfileApi.CancelGroupChangeAsync();
+        _busy = false;
+
+        _groupNotice = result.Succeeded ? "Sorğu ləğv edildi." : null;
+        _groupError = result.Succeeded ? null : result.Error;
+        _profile = await ProfileApi.GetAsync() ?? _profile;
+    }
+
+    private static string RoleLabel(string role) => role switch
+    {
+        "Admin" => "Admin",
+        "Teacher" => "Müəllim",
+        _ => "Tələbə"
+    };
+}

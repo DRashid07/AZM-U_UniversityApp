@@ -18,11 +18,19 @@ public class AnnouncementDto
     public string AuthorName { get; set; } = string.Empty;
     public string? AuthorGroup { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Elan dərcdən sonra redaktə olunubsa, son dəyişikliyin vaxtı.</summary>
+    public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>Müəllif və admin redaktə edib silə bilir.</summary>
     public bool CanDelete { get; set; }
+
+    public bool CanEdit => CanDelete;
 }
 
 public class AnnouncementListRequest
 {
+    /// <summary><see cref="AnnouncementSource.University"/> universitet lentidir: rəsmi və müəllim elanları birlikdə.</summary>
     public AnnouncementSource? Source { get; set; }
     public AnnouncementCategory? Category { get; set; }
     public string? Search { get; set; }
@@ -53,9 +61,9 @@ public class CreateAnnouncementRequest
     [StringLength(120, ErrorMessage = "Əlaqə məlumatı ən çox 120 simvol ola bilər.")]
     public string? ContactInfo { get; set; }
 
-    /// <summary>Yalnız admin üçün nəzərə alınır — rəsmi universitet elanı.</summary>
+    /// <summary>Yalnız admin üçün nəzərə alınır — rəsmi universitet elanı. Müəllimin elanı həmişə «Müəllim elanı»dır.</summary>
     public bool Official { get; set; }
 
-    /// <summary>Rəsmi elanın hədəf fakültəsi; boşdursa bütün tələbələr üçündür.</summary>
+    /// <summary>Rəsmi və ya müəllim elanının hədəf fakültəsi; boşdursa bütün tələbələr üçündür.</summary>
     public int? FacultyId { get; set; }
 }

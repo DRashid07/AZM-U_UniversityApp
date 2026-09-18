@@ -122,5 +122,33 @@ public static partial class ApiDocCatalog
             Description = "Access tokenin sahibinin adı, e-poçtu, qrupu və rolları.",
             Responses = new Dictionary<int, string> { [200] = "İstifadəçi məlumatı qaytarılır." }
         };
+
+        map["POST /api/Auth/confirm-email-change"] = new()
+        {
+            Id = "auth_confirm_email_change",
+            Tag = tag,
+            Summary = "Yeni e-poçtun təsdiqi",
+            Description = "`POST /api/profile/email` məktubundakı linkdən (24 saat etibarlı). Ünvan dəyişir, bütün sessiyalar bağlanır, köhnə ünvana "
+                          + "xəbər gedir. Təsdiq gözləyən hesab universitet ünvanına keçəndə avtomatik təsdiqlənir.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "E-poçt dəyişdi.",
+                [400] = "Link etibarsızdır/vaxtı bitib və ya ünvan başqa hesabdadır."
+            }
+        };
+
+        map["PUT /api/Auth/me/group"] = new()
+        {
+            Id = "auth_me_group",
+            Tag = tag,
+            Summary = "Qrupsuz tələbənin qrup seçməsi (tələbə)",
+            Description = "Qrupu silinmiş (və ya heç təyin olunmamış) tələbə özünə qrup seçir. Qrupu olan tələbə buradan dəyişə bilməz — "
+                          + "əks halda başqa qrupun buludunu görə bilərdi.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Yenilənmiş istifadəçi məlumatı qaytarılır.",
+                [400] = "Qrup artıq təyin olunub və ya belə qrup yoxdur."
+            }
+        };
     }
 }

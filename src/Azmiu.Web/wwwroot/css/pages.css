@@ -246,6 +246,26 @@
 .az-week.is-compact .az-week-glyph { width: 46px; height: 46px; font-size: 19px; border-radius: 14px; }
 .az-week.is-compact .az-week-type { font-size: 24px; }
 
+/* Tədris dövründən kənar: imtahan sessiyası qırmızı tonda, tətil və semestrdən əvvəlki günlər səssiz */
+.az-week.is-exams { --tone: var(--az-bad-ink); --tone-tint: var(--az-bad-tint); }
+.az-week.is-off { --tone: var(--kd-muted); --tone-tint: var(--kd-tint-strong); }
+
+.az-week-holiday {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--az-warn-tint);
+    color: var(--az-warn-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.az-week-holiday i { margin-top: 3px; }
+.az-week-holiday b { color: inherit; }
+
 /* ===== dərs sətri ===== */
 .az-lesson {
     --type: var(--kd-primary);
@@ -295,6 +315,8 @@
 }
 
 .az-lesson-meta i { color: var(--kd-muted); font-size: 11px; margin-right: 3px; }
+.az-lesson-meta .az-lesson-groups { font-weight: 700; color: var(--kd-primary-ink); }
+.az-lesson-meta .az-lesson-linked { margin: 0 0 0 5px; font-size: 10px; color: var(--kd-primary-ink); }
 .az-lesson-actions { display: flex; flex-direction: column; gap: 6px; }
 .az-lesson-actions .az-icon-btn { width: 32px; height: 32px; font-size: 13px; border-radius: 10px; }
 
@@ -532,6 +554,21 @@
 .az-day-b { display: grid; gap: 8px; padding: 12px; }
 .az-day-empty { padding: 18px 8px; text-align: center; color: var(--kd-muted); font-size: 13.5px; font-weight: 600; }
 .az-day.is-empty .az-day-b { background: repeating-linear-gradient(135deg, transparent 0 10px, var(--kd-tint) 10px 11px); }
+
+/* Bayram və ya semestrdən kənar gün: səbəb yuxarıda, dərslər solğun görünür */
+.az-day-off {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--az-warn-tint);
+    color: var(--az-warn-ink);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+}
 
 .az-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 20px; font-size: 13px; color: var(--kd-body); font-weight: 600; }
 .az-legend > span:not(.az-pill) { display: inline-flex; align-items: center; gap: 7px; }
@@ -822,7 +859,8 @@
 .az-admin-nav-item.is-on { background: color-mix(in srgb, var(--kd-primary) 9%, transparent); border-color: color-mix(in srgb, var(--kd-primary) 24%, transparent); color: var(--kd-primary-ink); }
 .az-admin-nav-item.is-on i { color: currentColor; }
 
-.az-admin-main { min-width: 0; display: grid; gap: 16px; align-content: start; }
+/* Sütun minmax(0, 1fr): enli cədvəl səhifəni yox, öz .az-table-wrap-ını sürüşdürsün */
+.az-admin-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 
 .az-admin-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .az-admin-head h1 { font-size: 28px; }
@@ -856,6 +894,8 @@
 .az-pin-mark { color: var(--kd-primary-ink); font-size: 11px; margin-right: 6px; }
 
 .az-semester { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.az-semester-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.az-card-f .az-grow { flex: 1; min-width: 0; }
 
 .az-timeline { list-style: none; padding: 8px; display: grid; gap: 2px; max-height: 520px; overflow-y: auto; }
 
@@ -871,6 +911,14 @@
 
 .az-timeline li span:not(.az-pill) { color: var(--kd-body); }
 .az-timeline li.is-current { background: var(--kd-tint-strong); }
+.az-timeline li.is-exams { margin-top: 6px; border-top: 1px dashed var(--kd-line); border-radius: 0 0 10px 10px; }
+.az-timeline-note { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--az-warn-ink); }
+.az-timeline-note i { font-size: 10px; margin-right: 3px; }
+
+/* Qrupu silinmiş tələbəyə xəbərdarlıq: düymə sağda, dar ekranda alt sətirdə */
+.az-group-missing, .az-pending-approval { align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.az-group-missing > span, .az-pending-approval > span { flex: 1 1 280px; }
+.az-group-missing i, .az-pending-approval i { margin-top: 0; }
 
 /* ===== responsiv ===== */
 @media (max-width: 1080px) {
@@ -878,7 +926,7 @@
     .az-detail, .az-create { grid-template-columns: 1fr; }
     .az-detail-side, .az-create-side { position: static; }
     .az-sched-tools { grid-template-columns: 1fr 1fr; }
-    .az-admin { grid-template-columns: 1fr; }
+    .az-admin { grid-template-columns: minmax(0, 1fr); }
     .az-admin-rail { position: static; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; }
     .az-admin-rail-h { display: none; }
     .az-semester { grid-template-columns: 1fr; }
@@ -921,4 +969,83 @@
     .az-carousel-nav { margin-top: 18px; gap: 8px; }
     .az-carousel-btn[data-prev],
     .az-carousel-btn[data-next] { display: none; }
+}
+
+/* ===== profil ===== */
+.az-profile-hero { display: flex; align-items: center; gap: 18px; padding: 22px 24px; margin-bottom: 16px; }
+.az-profile-hero .az-av-lg { width: 64px; height: 64px; font-size: 22px; }
+.az-profile-hero h1 { font-size: 28px; }
+.az-profile-hero p { color: var(--kd-body); margin: 2px 0 8px; }
+.az-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.az-profile-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
+.az-profile-group { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--kd-tint); }
+.az-profile-group b { font-family: var(--kd-display); font-size: 20px; }
+.az-profile-group span { color: var(--kd-body); font-size: 13.5px; }
+.az-danger-zone { border-color: color-mix(in srgb, var(--az-bad) 35%, var(--kd-line)); }
+.az-danger-zone .az-card-h h2 { color: var(--az-bad-ink); }
+.az-check small { display: block; font-weight: 500; color: var(--kd-muted); font-size: 12.5px; margin-top: 2px; }
+
+/* ===== bildirişlər ===== */
+.az-notice-list { list-style: none; padding: 6px; display: grid; gap: 2px; }
+.az-notice { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 12px; }
+.az-notice.is-unread { background: color-mix(in srgb, var(--kd-primary) 6%, transparent); }
+.az-notice.is-unread .az-notice-body b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--az-orange); margin-right: 7px; vertical-align: 2px; }
+.az-notice-icon { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--kd-tint-strong); color: var(--az-on-tint); }
+.az-notice-icon.tone-ok { background: var(--az-ok-tint); color: var(--az-ok-ink); }
+.az-notice-icon.tone-warn { background: var(--az-warn-tint); color: var(--az-warn-ink); }
+.az-notice-icon.tone-acc { background: var(--kd-accent-tint); color: var(--kd-accent-ink); }
+.az-notice-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.az-notice-body b { font-size: 14.5px; }
+.az-notice-body span { color: var(--kd-body); font-size: 13.5px; }
+.az-notice-body time { color: var(--kd-muted); font-size: 12px; }
+.az-mnav-badge { margin-left: auto; }
+
+/* ===== elan: şikayət ===== */
+.az-report { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--kd-line); }
+.az-report-open { border: 0; background: none; color: var(--kd-muted); font-size: 13px; }
+.az-report-open:hover { color: var(--az-bad-ink); }
+.az-report-done { color: var(--az-ok-ink); font-size: 13.5px; font-weight: 600; }
+.az-report-form { box-shadow: none; }
+
+/* ===== admin: nişanlar, istifadəçilər, şikayətlər ===== */
+.az-admin-badge { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--az-orange); color: var(--kd-deep); font-style: normal; font-size: 11.5px; font-weight: 800; text-align: center; }
+.az-users-tools .az-card-b { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.az-users-tools .az-search { flex: 1 1 260px; }
+.az-users-tools .az-select { width: auto; min-width: 170px; }
+.az-users-table td small { max-width: 280px; overflow-wrap: anywhere; }
+.az-users-table .az-users-group { white-space: nowrap; }
+.az-inline-edit { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.az-inline-edit .az-input, .az-inline-edit .az-select { min-width: 160px; padding-block: 7px; }
+.az-icon-btn.az-icon-btn-xs { width: 26px; height: 26px; font-size: 11px; margin-left: 4px; }
+.az-row-edit td { background: var(--kd-tint); }
+.az-row-edit .az-input, .az-row-edit .az-select { padding-block: 7px; }
+.az-report-list { display: grid; gap: 12px; }
+.az-report-item.is-open { border-color: color-mix(in srgb, var(--az-warn) 50%, var(--kd-line)); }
+.az-report-item h3 { font-size: 17px; margin: 8px 0 2px; }
+.az-report-comment { margin: 10px 0 0; padding: 10px 14px; border-left: 3px solid var(--kd-line); background: var(--kd-tint); border-radius: 0 10px 10px 0; font-size: 14px; }
+
+/* ===== admin: cədvəlin toplu idxalı ===== */
+.az-transfer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.az-transfer-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; }
+.az-transfer-block h3 { font-size: 15px; }
+.az-transfer-links, .az-transfer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.az-import-summary { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; color: var(--kd-body); }
+.az-import-errors { max-height: 260px; overflow-y: auto; border: 1px solid var(--kd-line); border-radius: 10px; }
+.az-import-errors .az-table td:first-child { width: 60px; font-variant-numeric: tabular-nums; }
+.az-select.az-multi { height: auto; padding: 6px; }
+.az-assignment-edit { padding: 12px; border-radius: 12px; background: var(--kd-tint); }
+
+@media (max-width: 1080px) {
+    .az-profile { grid-template-columns: minmax(0, 1fr); }
+    .az-transfer-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+    .az-profile-hero { padding: 18px; gap: 14px; }
+    .az-profile-hero h1 { font-size: 22px; }
+    .az-users-tools .az-select { flex: 1 1 100%; }
+    /* Dar ekranda sütunlar sıxılmasın — cədvəl kartın içində üfüqi sürüşür */
+    .az-admin-main .az-table-wrap > .az-table { min-width: 640px; }
+    .az-admin-main .az-table-wrap > .az-users-table { min-width: 820px; }
+    .az-header-right .az-bell { width: 36px; height: 36px; }
 }

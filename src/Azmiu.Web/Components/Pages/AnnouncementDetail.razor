@@ -27,11 +27,11 @@
     }
     else
     {
-        @if (Created == 1)
+        @if (Created == 1 || Updated == 1)
         {
             <div class="az-alert ok az-mb" role="status">
                 <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                <span>Elanın dərc olundu və artıq hamı üçün görünür.</span>
+                <span>@(Updated == 1 ? "Dəyişikliklər yadda saxlanıldı." : "Elanın dərc olundu və artıq hamı üçün görünür.")</span>
             </div>
         }
         @if (_error is not null)
@@ -51,9 +51,9 @@
                         {
                             <span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span>
                         }
-                        <span class="az-pill @(_item.Source == AnnouncementSource.University ? "ok" : null)">
-                            <i class="fa-solid @(_item.Source == AnnouncementSource.University ? "fa-building-columns" : "fa-user-group")" aria-hidden="true"></i>
-                            @(_item.Source == AnnouncementSource.University ? "Rəsmi universitet elanı" : "Tələbə elanı")
+                        <span class="az-pill @SourceTone(_item.Source)">
+                            <i class="@Labels.SourceIcon(_item.Source)" aria-hidden="true"></i>
+                            @Labels.Source(_item.Source)
                         </span>
                         <span class="az-pill tone-@Labels.CategoryTone(_item.Category)">@Labels.Category(_item.Category)</span>
                         @if (!string.IsNullOrWhiteSpace(_item.FacultyName))
@@ -74,6 +74,10 @@
                                     @(_item.AuthorGroup + " · ")
                                 }
                                 <time datetime="@_item.CreatedAt.ToString("O")">@Format.DateTime(_item.CreatedAt)</time>
+                                @if (_item.UpdatedAt is { } updated)
+                                {
+                                    <span class="az-muted"> · redaktə olunub @Format.DateTime(updated)</span>
+                                }
                             </span>
                         </div>
                     </div>
@@ -108,17 +112,69 @@
                     @if (_item.CanDelete || _isAdmin)
                     {
                         <div class="az-article-actions">
+                            @if (_item.CanEdit)
+                            {
+                                <a class="az-btn az-btn-ghost az-btn-sm" href="/announcements/@_item.Id/edit">
+                                    <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Redaktə et
+                                </a>
+                            }
                             @if (_isAdmin)
                             {
-                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="TogglePinAsync">
+                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(_busy || !_ready)" @onclick="TogglePinAsync">
                                     <i class="fa-solid fa-thumbtack" aria-hidden="true"></i> @(_item.IsPinned ? "Sancağı götür" : "Sancaqla")
                                 </button>
                             }
                             @if (_item.CanDelete)
                             {
-                                <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@_busy" @onclick="DeleteAsync">
+                                <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@(_busy || !_ready)" @onclick="DeleteAsync">
                                     <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Elanı sil
                                 </button>
+                            }
+                        </div>
+                    }
+
+                    @* Şikayət: daxil olmuş, elanın müəllifi olmayan istifadəçi üçün. Qərarı admin verir. *@
+                    @if (_userId is { } me && me != _item.AuthorId)
+                    {
+                        <div class="az-report">
+                            @if (_reported)
+                            {
+                                <p class="az-report-done"><i class="fa-solid fa-flag" aria-hidden="true"></i> Şikayətin qeydə alındı — admin baxıb qərar verəcək.</p>
+                            }
+                            else if (!_reportOpen)
+                            {
+                                <button type="button" class="az-link az-report-open" disabled="@(!_ready)" @onclick="() => _reportOpen = true">
+                                    <i class="fa-regular fa-flag" aria-hidden="true"></i> Qaydanı pozur? Şikayət et
+                                </button>
+                            }
+                            else
+                            {
+                                <form class="az-card az-report-form" @onsubmit="ReportAsync" @onsubmit:preventDefault>
+                                    <div class="az-card-b az-form">
+                                        <Notice Error="@_reportError" />
+                                        <div class="az-field">
+                                            <span class="az-label">Səbəb</span>
+                                            <div class="az-chips" role="radiogroup" aria-label="Şikayətin səbəbi">
+                                                @foreach (var reason in Labels.ReportReasons)
+                                                {
+                                                    var value = reason;
+                                                    <button type="button" role="radio" class="az-chip @(_reportReason == value ? "is-on" : null)"
+                                                            aria-checked="@(_reportReason == value ? "true" : "false")" @onclick="() => _reportReason = value">
+                                                        @Labels.Report(value)
+                                                    </button>
+                                                }
+                                            </div>
+                                        </div>
+                                        <label class="az-field">
+                                            <span class="az-label">Şərh <small class="az-hint">(istəyə bağlı)</small></span>
+                                            <textarea class="az-textarea" rows="3" maxlength="500" @bind="_reportComment"></textarea>
+                                        </label>
+                                    </div>
+                                    <div class="az-card-f">
+                                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" @onclick="() => _reportOpen = false">Ləğv et</button>
+                                        <button type="submit" class="az-btn az-btn-sm" disabled="@_busy"><i class="fa-solid fa-flag" aria-hidden="true"></i> Göndər</button>
+                                    </div>
+                                </form>
                             }
                         </div>
                     }
@@ -151,26 +207,71 @@
 @code {
     [Parameter] public int Id { get; set; }
     [SupplyParameterFromQuery(Name = "created")] public int? Created { get; set; }
+    [SupplyParameterFromQuery(Name = "updated")] public int? Updated { get; set; }
 
     private AnnouncementDto? _item;
     private List<AnnouncementDto> _related = new();
     private bool _loading = true;
     private bool _busy;
     private bool _isAdmin;
+    private Guid? _userId;
     private string? _error;
 
+    // Səhifə əvvəlcə statik render olunur: circuit qoşulana qədər düymələr sönülüdür (klik itməsin).
+    private bool _ready;
+
+    private bool _reportOpen;
+    private bool _reported;
+    private ReportReason _reportReason = ReportReason.Spam;
+    private string? _reportComment;
+    private string? _reportError;
+
+    private async Task ReportAsync()
+    {
+        if (_item is null)
+            return;
+
+        _busy = true;
+        var result = await AnnouncementApi.ReportAsync(_item.Id, new CreateReportRequest { Reason = _reportReason, Comment = _reportComment });
+        _busy = false;
+
+        if (result.Succeeded)
+            (_reported, _reportOpen, _reportError) = (true, false, null);
+        else
+            _reportError = result.Error;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || _ready)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
     private string BackHref => _item?.Source == AnnouncementSource.Student ? "/announcements?tab=student" : "/announcements";
+
+    private static string? SourceTone(AnnouncementSource source) => source switch
+    {
+        AnnouncementSource.University => "ok",
+        AnnouncementSource.Teacher => "pri",
+        _ => null
+    };
 
     protected override async Task OnParametersSetAsync()
     {
         var state = await AuthState.GetAuthenticationStateAsync();
         _isAdmin = state.User.IsInRole("Admin");
+        _userId = Guid.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) ? userId : null;
 
         _loading = true;
         _item = await AnnouncementApi.GetAsync(Id);
         if (_item is not null)
         {
-            var related = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = _item.Source, PageSize = 5 });
+            // Müəllim elanının «digər elanları» universitet lentidir (rəsmi + müəllim).
+            var feed = _item.Source.IsStaff() ? AnnouncementSource.University : AnnouncementSource.Student;
+            var related = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = feed, PageSize = 5 });
             _related = related?.Items.Where(a => a.Id != _item.Id).Take(4).ToList() ?? new();
         }
         _loading = false;

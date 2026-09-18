@@ -1,3 +1,4 @@
+using Azmiu.Shared.Dtos.Auth;
 using Azmiu.Web.Services;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -21,6 +22,36 @@ public class BffTokenProvider
         _store = store;
         _authApi = authApi;
         _authState = authState;
+    }
+
+    /// <summary>
+    /// Cari sessiyanın tokenlərini dəyişir: şifrə dəyişəndə API bütün köhnə refresh tokenləri ləğv edib bu sessiya
+    /// üçün yenilərini qaytarır — saxlanmasa, istifadəçi növbəti refresh-də çıxış etmiş olardı.
+    /// </summary>
+    public async Task ReplaceSessionTokensAsync(AuthResponse auth, CancellationToken ct = default)
+    {
+        if (await SessionIdAsync() is not { } sid)
+            return;
+
+        await _store.SaveAsync(sid, new TokenSet
+        {
+            AccessToken = auth.AccessToken,
+            RefreshToken = auth.RefreshToken,
+            AccessTokenExpiresAt = auth.AccessTokenExpiresAt
+        }, ct);
+    }
+
+    /// <summary>Sessiyanı bitirir (hesab silinəndə): cookie növbəti sorğuda rədd olunur, çünki tokenləri yoxdur.</summary>
+    public async Task EndSessionAsync(CancellationToken ct = default)
+    {
+        if (await SessionIdAsync() is { } sid)
+            await _store.RemoveAsync(sid, ct);
+    }
+
+    private async Task<string?> SessionIdAsync()
+    {
+        var state = await _authState.GetAuthenticationStateAsync();
+        return state.User.FindFirst(BffClaims.SessionId)?.Value;
     }
 
     public async Task<string?> GetAccessTokenAsync(CancellationToken ct = default)

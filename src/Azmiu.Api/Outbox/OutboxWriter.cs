@@ -25,6 +25,9 @@ public interface IOutboxWriter
     Task EnqueueAsync<T>(string type, T payload, string purpose, CancellationToken ct = default);
 
     Task EnqueueEmailAsync(EmailMessage message, CancellationToken ct = default);
+
+    /// <summary>Çoxlu məktub (məs. qrupun bütün tələbələrinə bildiriş) — bir SaveChanges ilə.</summary>
+    Task EnqueueEmailsAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken ct = default);
 }
 
 public sealed class OutboxWriter : IOutboxWriter
@@ -62,6 +65,28 @@ public sealed class OutboxWriter : IOutboxWriter
 
     public Task EnqueueEmailAsync(EmailMessage message, CancellationToken ct = default) =>
         EnqueueAsync(OutboxTypes.Email, message, message.Purpose, ct);
+
+    public async Task EnqueueEmailsAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken ct = default)
+    {
+        if (messages.Count == 0)
+            return;
+
+        var now = DateTime.UtcNow;
+        foreach (var message in messages)
+        {
+            _db.OutboxMessages.Add(new OutboxMessage
+            {
+                Type = OutboxTypes.Email,
+                Purpose = message.Purpose,
+                Payload = _protector.Protect(JsonSerializer.Serialize(message)),
+                CreatedAt = now,
+                NextAttemptAt = now
+            });
+        }
+
+        await _db.SaveChangesAsync(ct);
+        _signal.Notify();
+    }
 }
 
 /// <summary>Yeni iş yazılanda emal edəni gözləmə fasiləsini bitirmədən oyadır.</summary>

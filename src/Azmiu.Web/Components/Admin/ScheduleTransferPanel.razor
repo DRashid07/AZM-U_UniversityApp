@@ -1,0 +1,248 @@
+@* Admin: cədvəlin toplu işlənməsi — Excel/CSV ixracı, fayldan idxal (əvvəlcə yoxlama, sonra tətbiq) və
+   seçilmiş qrupun cədvəlinin başqa qruplara köçürülməsi. InputFile ayrıca komponentdədir və handler method group-dur:
+   dövr və ya lambda içində OnChange işləmirdi. *@
+@inject ScheduleApiClient ScheduleApi
+@inject IJSRuntime JS
+
+<section class="az-card az-transfer">
+    <div class="az-card-h">
+        <h2><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Toplu idxal, ixrac və köçürmə</h2>
+        <button type="button" class="az-link" disabled="@(!Ready)" @onclick="() => _open = !_open" aria-expanded="@(_open ? "true" : "false")">
+            @(_open ? "Gizlət" : "Aç")
+        </button>
+    </div>
+
+    @if (_open)
+    {
+        <div class="az-card-b az-transfer-grid">
+            <div class="az-transfer-block">
+                <h3>1. Faylı endir</h3>
+                <p class="az-hint">İxrac faylı idxal formatındadır: onu Excel-də doldurub və ya düzəldib geri yükləyə bilərsiniz. Sütunların izahı faylın «İzah» vərəqindədir.</p>
+                <div class="az-transfer-links">
+                    <a class="az-btn az-btn-ghost az-btn-sm" href="/admin/export/schedule" download><i class="fa-solid fa-download" aria-hidden="true"></i> Bütün cədvəl (.xlsx)</a>
+                    @if (GroupId is { } groupId)
+                    {
+                        <a class="az-btn az-btn-ghost az-btn-sm" href="/admin/export/schedule?groupId=@groupId" download><i class="fa-solid fa-download" aria-hidden="true"></i> @GroupCode (.xlsx)</a>
+                        <a class="az-btn az-btn-ghost az-btn-sm" href="/admin/export/schedule?groupId=@groupId&format=csv" download>@GroupCode (.csv)</a>
+                    }
+                </div>
+            </div>
+
+            <div class="az-transfer-block">
+                <h3>2. Fayldan yüklə</h3>
+                <label class="az-field">
+                    <span class="az-label">Excel (.xlsx) və ya CSV (UTF-8), ən çox 2 MB</span>
+                    <InputFile class="az-file" accept=".xlsx,.csv" OnChange="OnFileSelected" disabled="@(!Ready || _busy)" />
+                    @if (_fileName is not null)
+                    {
+                        <span class="az-field-foot az-muted">@_fileName · @Azmiu.Shared.Dtos.Cloud.CloudLimits.Size(_bytes?.Length ?? 0)</span>
+                    }
+                </label>
+                <div class="az-field">
+                    <span class="az-label">Rejim</span>
+                    <label class="az-check">
+                        <input type="radio" name="az-import-mode" checked="@(_mode == ImportMode.Merge)" @onchange="() => SetMode(ImportMode.Merge)" />
+                        <span><b>Əlavə et</b> <small>Mövcud dərslər qalır; toqquşan para xəta sayılır.</small></span>
+                    </label>
+                    <label class="az-check">
+                        <input type="radio" name="az-import-mode" checked="@(_mode == ImportMode.ReplaceGroups)" @onchange="() => SetMode(ImportMode.ReplaceGroups)" />
+                        <span><b>Fayldakı qrupların cədvəlini əvəz et</b> <small>Yeni semestr üçün: bu qrupların köhnə dərsləri silinir.</small></span>
+                    </label>
+                </div>
+                <div class="az-transfer-actions">
+                    <button type="button" class="az-btn az-btn-ghost" disabled="@(!Ready || _busy || _bytes is null)" @onclick="() => ImportAsync(apply: false)">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Yoxla
+                    </button>
+                    <button type="button" class="az-btn" disabled="@(!Ready || _busy || !CanApply)" @onclick="() => ImportAsync(apply: true)">
+                        <i class="fa-solid fa-file-import" aria-hidden="true"></i> Tətbiq et
+                    </button>
+                </div>
+                <Notice Text="@_importNotice" Error="@_importError" />
+                @if (_result is { } result)
+                {
+                    <div class="az-import-summary">
+                        <span><b>@result.Rows</b> sətir</span>
+                        <span><b>@result.Created</b> dərs @(result.Applied ? "yaradıldı" : "yaradılacaq")</span>
+                        @if (_mode == ImportMode.ReplaceGroups)
+                        {
+                            <span><b>@result.Removed</b> köhnə dərs @(result.Applied ? "silindi" : "silinəcək")</span>
+                        }
+                        <span>Qruplar: @string.Join(", ", result.Groups)</span>
+                    </div>
+                    @if (result.Errors.Count > 0)
+                    {
+                        <div class="az-table-wrap az-import-errors">
+                            <table class="az-table">
+                                <thead><tr><th>Sətir</th><th>Xəta</th></tr></thead>
+                                <tbody>
+                                    @foreach (var error in result.Errors)
+                                    {
+                                        <tr><td>@error.Row</td><td>@error.Message</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div class="az-transfer-block">
+                <h3>3. Başqa qruplara köçür</h3>
+                @if (GroupId is null)
+                {
+                    <p class="az-hint">Əvvəlcə yuxarıda mənbə qrupu seçin.</p>
+                }
+                else
+                {
+                    <p class="az-hint"><b>@GroupCode</b> qrupunun bütün dərsləri (müəllim hesabları ilə) seçilən qruplara köçürülür — məs. eyni axının paralel qruplarına.</p>
+                    <label class="az-field">
+                        <span class="az-label">Hədəf qruplar (Ctrl ilə bir neçəsini seçin)</span>
+                        <select class="az-select az-multi" multiple size="6" @onchange="OnTargetsChanged">
+                            @foreach (var faculty in Faculties)
+                            {
+                                <optgroup label="@faculty.Name">
+                                    @foreach (var group in faculty.Groups.Where(g => g.Id != GroupId))
+                                    {
+                                        <option value="@group.Id" selected="@_targets.Contains(group.Id)">@group.Code (@group.LessonCount dərs)</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                    </label>
+                    <label class="az-check">
+                        <input type="checkbox" @bind="_replace" />
+                        <span><b>Hədəf qrupların köhnə cədvəlini sil</b> <small>Seçilməyibsə, toqquşan para olanda heç nə köçmür.</small></span>
+                    </label>
+                    <div class="az-transfer-actions">
+                        <button type="button" class="az-btn" disabled="@(!Ready || _busy || _targets.Count == 0)" @onclick="CopyAsync">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Köçür (@_targets.Count qrup)
+                        </button>
+                    </div>
+                    <Notice Text="@_copyNotice" Error="@_copyError" />
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public List<FacultyDto> Faculties { get; set; } = new();
+
+    /// <summary>Cədvəl bölməsində seçilmiş qrup — ixracda və köçürmədə mənbədir.</summary>
+    [Parameter] public int? GroupId { get; set; }
+
+    [Parameter] public bool Ready { get; set; }
+
+    /// <summary>İdxal və ya köçürmədən sonra valideyn cədvəli və qrup saylarını yeniləyir.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private const long MaxBytes = 2 * 1024 * 1024;
+
+    private bool _open;
+    private bool _busy;
+    private byte[]? _bytes;
+    private string? _fileName;
+    private ImportMode _mode = ImportMode.Merge;
+    private ScheduleImportResultDto? _result;
+    private string? _importNotice, _importError;
+
+    private readonly HashSet<int> _targets = new();
+    private bool _replace;
+    private string? _copyNotice, _copyError;
+
+    private string? GroupCode => Faculties.SelectMany(f => f.Groups).FirstOrDefault(g => g.Id == GroupId)?.Code;
+
+    /// <summary>Tətbiq yalnız eyni fayl və rejimlə xətasız yoxlamadan sonra.</summary>
+    private bool CanApply => _bytes is not null && _result is { Applied: false, Errors.Count: 0 };
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        (_result, _importNotice, _importError) = (null, null, null);
+        if (e.File.Size > MaxBytes)
+        {
+            (_bytes, _fileName, _importError) = (null, null, "Fayl 2 MB-dan böyük ola bilməz.");
+            return;
+        }
+
+        // Fayl yaddaşa bir dəfə oxunur: «Yoxla» və «Tətbiq et» eyni məzmunu göndərir.
+        using var buffer = new MemoryStream();
+        await using (var stream = e.File.OpenReadStream(MaxBytes))
+            await stream.CopyToAsync(buffer);
+        (_bytes, _fileName) = (buffer.ToArray(), e.File.Name);
+    }
+
+    private void SetMode(ImportMode mode)
+    {
+        _mode = mode;
+        _result = null;
+    }
+
+    private async Task ImportAsync(bool apply)
+    {
+        if (_bytes is null || _fileName is null)
+            return;
+
+        if (apply && _mode == ImportMode.ReplaceGroups && _result is { Removed: > 0 } &&
+            !await JS.InvokeAsync<bool>("azmiu.confirm", $"{_result.Groups.Count} qrupun {_result.Removed} köhnə dərsi silinib yerinə {_result.Created} dərs yazılacaq. Davam edilsin?"))
+            return;
+
+        _busy = true;
+        var result = await ScheduleApi.ImportAsync(new MemoryStream(_bytes), _fileName, _mode, apply);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_result, _importNotice, _importError) = (null, null, result.Error);
+            return;
+        }
+
+        _result = result.Value;
+        _importError = _result!.Errors.Count > 0 ? $"{_result.Errors.Count} sətirdə xəta var — heç nə yazılmadı. Faylı düzəldib yenidən seçin." : null;
+        _importNotice = _result.Errors.Count > 0 ? null
+            : _result.Applied ? $"Cədvəl yükləndi: {_result.Created} dərs."
+            : "Xəta yoxdur — «Tətbiq et» ilə yazın.";
+
+        if (_result.Applied)
+            await OnChanged.InvokeAsync();
+    }
+
+    private void OnTargetsChanged(ChangeEventArgs e)
+    {
+        _targets.Clear();
+        var values = e.Value switch
+        {
+            string[] many => many,
+            string one => new[] { one },
+            _ => Array.Empty<string>()
+        };
+        foreach (var value in values)
+        {
+            if (int.TryParse(value, out var id))
+                _targets.Add(id);
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        if (GroupId is not { } source)
+            return;
+
+        if (_replace && !await JS.InvokeAsync<bool>("azmiu.confirm", $"Seçilən {_targets.Count} qrupun köhnə cədvəli silinib {GroupCode} cədvəli yazılacaq. Davam edilsin?"))
+            return;
+
+        _busy = true;
+        var result = await ScheduleApi.CopyAsync(new CopyScheduleRequest { SourceGroupId = source, TargetGroupIds = _targets.ToList(), Replace = _replace });
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_copyNotice, _copyError) = (null, result.Error);
+            return;
+        }
+
+        var copy = result.Value!;
+        (_copyNotice, _copyError) = ($"{copy.Copied} dərs köçürüldü: {string.Join(", ", copy.TargetGroups)}" + (copy.Removed > 0 ? $" ({copy.Removed} köhnə dərs silindi)." : "."), null);
+        _targets.Clear();
+        await OnChanged.InvokeAsync();
+    }
+}

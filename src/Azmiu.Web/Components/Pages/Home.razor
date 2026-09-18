@@ -1,6 +1,7 @@
 @page "/"
 @inject ScheduleApiClient ScheduleApi
 @inject AnnouncementApiClient AnnouncementApi
+@inject AccountApiClient AccountApi
 @inject AuthenticationStateProvider AuthState
 
 <PageTitle>AZMİU Tələbə Portalı</PageTitle>
@@ -75,18 +76,38 @@
         }
     </section>
 
-    @if (_schedule is not null && _week is not null)
+    @if (Deleted == 1)
+    {
+        <div class="az-alert ok az-mb" role="status">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span>Hesabın və ona bağlı məlumatlar silindi. Bu barədə məktub e-poçtuna göndərildi.</span>
+        </div>
+    }
+    @if (_group is { PendingApproval: true })
+    {
+        <PendingApprovalAlert ShowProfileLink="true" />
+    }
+    @if (_group is { IsMissing: true })
+    {
+        <GroupMissingAlert />
+    }
+
+    @if (_todayLabel is not null && _week is not null)
     {
         <section class="az-card az-today">
             <div class="az-card-h">
                 <h2><i class="fa-regular fa-clock" aria-hidden="true"></i> Bu günün dərsləri</h2>
                 <span class="az-today-sub">
-                    <span class="az-pill pri">@_schedule.Group.Code</span>
+                    <span class="az-pill pri">@_todayLabel</span>
                     @SemesterCalendar.DayName(SemesterCalendar.IsoDay(_week.Date)), @Format.Date(_week.Date)
                 </span>
             </div>
             <div class="az-card-b">
-                @if (_todayLessons.Count == 0)
+                @if (DayOff is { } off)
+                {
+                    <BrandedState Compact="true" Variant="info" Icon="@off.Icon" Title="@off.Title" Description="@off.Description" />
+                }
+                else if (_todayLessons.Count == 0)
                 {
                     <BrandedState Compact="true" Variant="success" Icon="fa-solid fa-mug-hot"
                                   Title="Bu gün dərs yoxdur"
@@ -95,9 +116,9 @@
                 else
                 {
                     <div class="az-today-list">
-                        @foreach (var lesson in _todayLessons)
+                        @foreach (var item in _todayLessons)
                         {
-                            <LessonItem Lesson="lesson" IsNow="IsNow(lesson)" />
+                            <LessonItem Lesson="item.Lesson" Groups="@(_isTeacher ? item.Groups : null)" IsNow="IsNow(item.Lesson)" />
                         }
                     </div>
                 }
@@ -154,9 +175,15 @@
 <SiteFooter />
 
 @code {
+    [SupplyParameterFromQuery(Name = "deleted")] public int? Deleted { get; set; }
+
     private WeekInfoDto? _week;
-    private GroupScheduleDto? _schedule;
-    private List<LessonDto> _todayLessons = new();
+    private StudentGroup? _group;
+    private bool _isTeacher;
+
+    // «Bu günün dərsləri»: tələbədə qrupun kodu, müəllimdə öz cədvəli (dərslərin yanında qruplar yazılır).
+    private string? _todayLabel;
+    private List<MergedLesson> _todayLessons = new();
     private IReadOnlyList<AnnouncementDto> _university = Array.Empty<AnnouncementDto>();
     private IReadOnlyList<AnnouncementDto> _student = Array.Empty<AnnouncementDto>();
 
@@ -171,8 +198,14 @@
         var studentTask = AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = AnnouncementSource.Student, PageSize = 4 });
 
         var state = await AuthState.GetAuthenticationStateAsync();
-        if (int.TryParse(state.User.FindFirst(BffClaims.GroupId)?.Value, out var groupId))
-            _schedule = await ScheduleApi.GetGroupScheduleAsync(groupId);
+        _isTeacher = state.User.IsInRole("Teacher");
+        _group = await AccountApi.GetStudentGroupAsync(state.User);
+
+        IReadOnlyList<LessonDto>? lessons = null;
+        if (_group?.Id is int groupId && await ScheduleApi.GetGroupScheduleAsync(groupId) is { } schedule)
+            (lessons, _todayLabel) = (schedule.Lessons, schedule.Group.Code);
+        else if (_isTeacher && await ScheduleApi.GetMyScheduleAsync() is { Lessons.Count: > 0 } mine)
+            (lessons, _todayLabel) = (mine.Lessons, "Müəllim");
 
         _week = await weekTask;
         _university = (await universityTask)?.Items ?? Array.Empty<AnnouncementDto>();
@@ -183,13 +216,36 @@
         if (_student.FirstOrDefault() is { } student)
             _slides.Add(student);
 
-        if (_schedule is not null && _week is not null)
+        if (lessons is not null && _week is not null)
         {
             var today = SemesterCalendar.IsoDay(_week.Date);
-            _todayLessons = _schedule.Lessons
-                .Where(l => l.DayOfWeek == today && SemesterCalendar.OccursIn(l.WeekType, _week.WeekType))
-                .OrderBy(l => l.StartTime)
-                .ToList();
+            var todays = lessons.Where(l => l.DayOfWeek == today && SemesterCalendar.OccursIn(l.WeekType, _week.WeekType));
+            _todayLessons = _isTeacher
+                ? LessonGrouping.MergeStreams(todays)
+                : todays.OrderBy(l => l.StartTime).Select(l => new MergedLesson(l, Array.Empty<string>())).ToList();
+        }
+    }
+
+    /// <summary>Bu gün dərs keçirilmirsə səbəbi: bayram, dərslərin başlamaması, imtahan sessiyası və ya tətil.</summary>
+    private (string Icon, string Title, string Description)? DayOff
+    {
+        get
+        {
+            if (_week is null)
+                return null;
+
+            return _week.Phase switch
+            {
+                SemesterPhase.BeforeStart => ("fa-solid fa-hourglass-start", "Dərslər hələ başlamayıb",
+                    $"Semestr {Format.Date(_week.SemesterStart)} tarixində başlayır."),
+                SemesterPhase.Exams => ("fa-solid fa-file-pen", "İmtahan sessiyası gedir",
+                    $"{Format.Date(_week.ExamStart!.Value)} – {Format.Date(_week.ExamEnd!.Value)}: adi dərslər keçirilmir."),
+                SemesterPhase.Break => ("fa-solid fa-umbrella-beach", "Tətildir",
+                    $"Dərslər {Format.Date(_week.SemesterEnd)} tarixində bitib."),
+                _ => SemesterCalendar.HolidayOn(_week.Holidays, _week.Date) is { } holiday
+                    ? ("fa-solid fa-flag", "Bu gün bayramdır", $"{holiday.Name} — dərs keçirilmir.")
+                    : null
+            };
         }
     }
 

@@ -15,6 +15,7 @@ public static partial class ApiDocCatalog
         var map = new Dictionary<string, OperationDoc>(StringComparer.Ordinal);
         AddAuth(map);
         AddTwoFactor(map);
+        AddProfile(map);
         AddAcademic(map);
         AddSchedule(map);
         AddAnnouncements(map);

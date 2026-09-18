@@ -229,6 +229,47 @@
 .az-header.is-pill .az-nav a:hover { color: #fff; background: rgba(255, 255, 255, .1); }
 .az-header.is-pill .az-nav a[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, .16); }
 
+/* Bildiriş zəngi: say narıncı nişanda (tünd göy yazı — ağ narıncıda oxunmur) */
+.az-bell {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid var(--kd-line-soft);
+    color: var(--kd-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: background var(--motion-base), border-color var(--motion-base);
+}
+
+.az-bell:hover { background: var(--kd-tint); border-color: var(--kd-primary); }
+.az-bell-count {
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--az-orange);
+    color: var(--kd-deep);
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 19px;
+    text-align: center;
+}
+
+.az-header.is-pill .az-bell { border-color: var(--az-pill-line); color: #fff; }
+.az-header.is-pill .az-bell:hover,
+.az-header.is-pill .az-bell[aria-current="page"] { background: rgba(255, 255, 255, .1); border-color: #fff; }
+
+.az-muted { color: var(--kd-muted); }
+.az-grow { flex: 1; min-width: 0; }
+.az-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 .az-header.is-pill .az-theme-toggle,
 .az-header.is-pill .az-burger { border-color: var(--az-pill-line); color: #fff; }
 .az-header.is-pill .az-theme-toggle:hover,
@@ -456,6 +497,8 @@
 
 .az-link { font-size: 13px; font-weight: 700; color: var(--kd-primary-ink); }
 .az-link:hover { text-decoration: underline; }
+button.az-link { border: 0; background: none; padding: 0; cursor: pointer; }
+button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
 
 /* ===== tablar, çiplər, seqment ===== */
 .az-tabs {

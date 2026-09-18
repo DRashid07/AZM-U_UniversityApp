@@ -22,6 +22,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<AnnouncementReport> AnnouncementReports => Set<AnnouncementReport>();
+    public DbSet<GroupChangeRequest> GroupChangeRequests => Set<GroupChangeRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -65,6 +69,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .WithMany(g => g.Lessons)
                 .HasForeignKey(l => l.GroupId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Müəllimin öz cədvəli bu indekslə oxunur; hesab silinəndə dərs qalır, sadəcə bağlantı qopur.
+            entity.HasIndex(l => l.TeacherId);
+            entity.HasOne(l => l.TeacherUser)
+                .WithMany()
+                .HasForeignKey(l => l.TeacherId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Holiday>(entity =>
+        {
+            entity.HasIndex(h => h.StartDate);
         });
 
         modelBuilder.Entity<Announcement>(entity =>
@@ -129,6 +145,50 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             entity.HasOne(s => s.Student)
                 .WithMany()
                 .HasForeignKey(s => s.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ApplicationUser>(entity =>
+        {
+            // Admin siyahısı təsdiq gözləyənləri və bloklananları ayrıca süzür.
+            entity.HasIndex(u => u.Approval);
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            // Zəng: istifadəçinin ən yeni bildirişləri və oxunmamışların sayı.
+            entity.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt });
+            entity.HasOne(n => n.User)
+                .WithMany()
+                .HasForeignKey(n => n.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AnnouncementReport>(entity =>
+        {
+            entity.HasIndex(r => new { r.Status, r.CreatedAt });
+            entity.HasIndex(r => new { r.ReporterId, r.AnnouncementId }).IsUnique();
+            entity.HasOne(r => r.Announcement)
+                .WithMany()
+                .HasForeignKey(r => r.AnnouncementId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(r => r.Reporter)
+                .WithMany()
+                .HasForeignKey(r => r.ReporterId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GroupChangeRequest>(entity =>
+        {
+            entity.HasIndex(r => new { r.Status, r.CreatedAt });
+            entity.HasIndex(r => r.UserId);
+            entity.HasOne(r => r.User)
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(r => r.ToGroup)
+                .WithMany()
+                .HasForeignKey(r => r.ToGroupId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

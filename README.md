@@ -2,11 +2,12 @@
 
 Azərbaycan Memarlıq və İnşaat Universitetinin tələbələri üçün portal:
 
-- **Üst / alt həftə** — bu günün hansı həftə olduğu semestrin başlama tarixindən avtomatik hesablanır.
-- **Dərs cədvəli** — fakültə və qrup üzrə; hər dərs "hər həftə", "yalnız üst" və ya "yalnız alt" həftə kimi işarələnir.
-- **Elanlar** — universitetin rəsmi elanları və tələbələrin öz yerləşdirdiyi elanlar (itirilmiş əşya, kitab, yaşayış, dərnək və s.).
+- **Üst / alt həftə** — bu günün hansı həftə olduğu semestrin başlama tarixindən avtomatik hesablanır; semestrin sonu, imtahan sessiyası və bayram günləri də nəzərə alınır.
+- **Dərs cədvəli** — fakültə və qrup üzrə; hər dərs "hər həftə", "yalnız üst" və ya "yalnız alt" həftə kimi işarələnir. Müəllim öz dərslərini bütün qruplardan bir yerdə görür.
+- **Elanlar** — universitet lenti (rəsmi və müəllim elanları) və tələbələrin öz yerləşdirdiyi elanlar (itirilmiş əşya, kitab, yaşayış, dərnək və s.).
 - **Tələbə buludu** — müəllim qrupu üçün fənn açır, PDF dərs materiallarını yükləyir və sərbəst iş tapşırığı verir; tələbə materialları endirir və işini son tarixə qədər göndərir.
-- **Admin paneli** — cədvəli, qrupları, müəllimləri, elanları və semestr ayarlarını idarə etmək.
+- **Profil və bildirişlər** — ad, telefon, e-poçt və şifrə dəyişmək, qrup dəyişmə sorğusu, hesabı silmək; buluddakı yeniliklər, qiymət, son tarix xatırlatması və rəsmi elanlar saytda (başlıqdakı zəng) və e-poçtla.
+- **Admin paneli** — cədvəli (Excel/CSV idxal-ixrac, başqa qruplara köçürmə), qrupları, müəllimləri, istifadəçiləri (təsdiq, blok, qrup, admin hüququ), elanları, şikayətləri və semestr ayarlarını idarə etmək.
 
 Dizayn və quruluş **Project V7 (Kursolog)** əsasındadır: eyni tokenlər (`--kd-*`), açıq/tünd tema, Api + Blazor Web (BFF) + Shared qatları.
 Rənglər və loqo isə [azmiu.edu.az](https://www.azmiu.edu.az)-dandır: göy `#1C4385`, loqonun göyü `#2974B9`, narıncı `#F39313`
@@ -53,6 +54,8 @@ Demo hesablar (yalnız development):
 | Tələbə  | telebe@azmiu.edu.az   | Telebe12345   |
 | Müəllim | muellim@azmiu.edu.az  | Muellim12345  |
 | Admin   | admin@azmiu.edu.az    | Admin12345    |
+
+Demo müəllimə İT qruplarının «Ali riyaziyyat» dərsləri bağlıdır (`/schedule` → «Mənim cədvəlim»), 8–9 noyabr isə demo bayramdır.
 
 ## Qeydiyyat və təhlükəsizlik (V7 kimi)
 
@@ -125,11 +128,102 @@ Qaydalar:
   Produksiyada disk anbarı `Storage:AllowLocalInProduction=true` olmadan qəbul edilmir — `ProductionGuard` API-ni qaldırmır.
 - Fənn və ya tapşırıq silinəndə ona bağlı bütün fayllar da anbardan silinir; fənləri olan müəllim hesabı silinmir.
 
+## Müəllimin cədvəli və elanları
+
+- **Dərs müəllim hesabına bağlanır:** admin dərs formasında «Müəllim hesabı»nı seçir (ad sahəsi boşdursa hesabdakı ad yazılır,
+  «dos. A. Məmmədova» kimi dəqiqləşdirmək olar). Adla avtomatik uyğunlaşdırma yoxdur — adlar eyni yazılmaya bilər.
+- Müəllim `/schedule`-a girəndə **«Mənim cədvəlim»** açılır (`GET /api/schedule/mine`): bütün qruplardakı dərsləri, hər birinin
+  yanında qrup kodu. Axın mühazirəsi (eyni vaxt, fənn və otaqda bir neçə qrup) bir sətirdir. Ana səhifədəki «Bu günün dərsləri»
+  də müəllimin öz dərsləridir. Müəllim üçün para toqquşması yoxlanılmır — mühazirə bir neçə qrupa eyni vaxtda ola bilər.
+- Müəllim hesabı silinəndə dərs qalır, sadəcə hesabdan ayrılır (`ON DELETE SET NULL`).
+- **Müəllim elanı** (`Source=Teacher`) «Tələbə elanı» deyil: universitet kateqoriyaları ilə, «Universitet elanları» lentində
+  «Müəllim» nişanı ilə görünür. `source=University` sorğusu rəsmi və müəllim elanlarını birlikdə qaytarır. Miqrasiya müəllimlərin
+  əvvəl yazdığı elanları da bu növə keçirir.
+
+## Qrup silinəndə
+
+- Admin silmədən əvvəl nələrin gedəcəyini görür (`GET /api/academic/groups/{id}/usage`): dərslər, buluddakı fənlər, materiallar,
+  tapşırıqlar, tələbələrin göndərdiyi işlər və qrupsuz qalacaq tələbələrin sayı.
+- Tələbə hesabları silinmir. Qrupsuz tələbə ana səhifədə, cədvəldə və buludda xəbərdarlıq görür və **`/choose-group`**-da qrupunu
+  özü seçir (`PUT /api/Auth/me/group`). Bu yalnız qrup boş olanda işləyir — qrupu olan tələbə başqa qrupa yalnız profildən
+  sorğu göndərib admin təsdiqi ilə keçir.
+- Qrup məlumatı səhifələrdə cookie-dən yox, API-dən oxunur: tələbə giriş etdikdən sonra qrupu silinsə belə, köhnə qrupun boş
+  cədvəli yox, xəbərdarlıq görünür. Qrup seçiləndə cookie-dəki qrup məlumatı da yenilənir (sessiya qalır).
+
+## Tələbə doğrulaması
+
+- **Universitet e-poçtu** (`@azmiu.edu.az` və alt domenləri, `Registration:TrustedEmailDomains`) ilə qeydiyyat dərhal təsdiqlənir.
+- Başqa ünvanla açılan hesab **«Təsdiq gözləyir»**: cədvəl və elanlara baxmaq olur, bulud, elan yerləşdirmək, şikayət və qrup
+  sorğusu isə bağlıdır (API 403 qaytarır, səhifələrdə xəbərdarlıq görünür). Profildə e-poçtu universitet ünvanına dəyişmək hesabı
+  dərhal təsdiqləyir.
+- Admin `/admin?tab=users` → «Təsdiq gözləyənlər»: tək-tək və ya seçilənləri birlikdə təsdiqləyir; rədd etmək hesabı silir, səbəb
+  məktubla gedir. Paneldəki nişan yalnız e-poçtunu təsdiqləmiş gözləyənləri sayır — qalanlarına hələ baxmağa ehtiyac yoxdur.
+- Miqrasiyadan əvvəl yaranmış hesablar təsdiqli sayılır (`ApprovedAt` = qeydiyyat tarixi).
+
+## Profil (`/profile`)
+
+- **Şəxsi məlumat:** ad, telefon (istəyə bağlı, başqalarına görünmür) və bildirişlərin e-poçtla getməsi.
+- **Şifrə:** cari şifrə ilə dəyişilir. Başqa cihazlardakı sessiyalar bağlanır, bu cihazda isə sessiya yeni tokenlərlə davam edir
+  (BFF `ReplaceSessionTokensAsync`). Refresh token təkrarı yalnız **fırladılmış** token üçün bütün sessiyaları bağlayır —
+  şifrə dəyişəndə ləğv olunmuş köhnə token yeni sessiyanı öldürmür.
+- **E-poçt:** yeni ünvana təsdiq linki gedir (`/confirm-email-change`); link açılana qədər köhnə ünvan qalır, köhnə ünvana da
+  xəbərdarlıq məktubu gedir.
+- **Qrup dəyişmə:** tələbə sorğu göndərir (bir anda bir gözləyən sorğu), admin «İstifadəçilər» bölməsində təsdiqləyir və ya
+  səbəb yazıb rədd edir; nəticə bildirişlə gəlir. Qrupu silinmiş tələbə isə əvvəlki kimi `/choose-group`-da özü seçir.
+- **Hesabı silmək:** şifrə + «SİL» sözü. Elanlar, göndərilmiş sərbəst işlər və bildirişlər də silinir. Admin hesabı buradan
+  silinmir; buludda fənni olan müəllim əvvəlcə fənlərini silməlidir.
+
+## İstifadəçilərin idarəsi (`/admin?tab=users`)
+
+- Axtarış (ad, e-poçt) və rol, qrup, vəziyyət (hamısı / təsdiq gözləyən / bloklanan) filtrləri.
+- **Blok** (səbəb ilə): hesabın bütün sessiyaları bağlanır, API bloklanmış istifadəçinin access tokenini ən gec 1 dəqiqə ərzində
+  rədd edir (`BlockedUsers` keşi, blok/açılışda dərhal yenilənir). Blok hesab kilidindən ayrıdır — şifrə bərpası onu açmır.
+  Admin və öz hesabı bloklanmır.
+- Tələbənin qrupunu dəyişmək, **admin hüququ** vermək və götürmək (öz hüququnu və sonuncu adminin hüququnu götürmək olmur).
+
+## Bildirişlər
+
+- Saytda: başlıqdakı zəng (oxunmamışların sayı) və `/notifications`; bildirişə klik onu oxunmuş edir və aid səhifəni açır.
+- Hadisələr: yeni material və sərbəst iş, son tarixə **24 saat** qalanda xatırlatma (hələ işini göndərməyənlərə), qiymət və rəy,
+  müəllimə yeni göndərilmiş iş, rəsmi elan (hədəf fakültə varsa, yalnız ona), hesab hadisələri (təsdiq, blok, admin hüququ,
+  qrup sorğusunun nəticəsi), adminlərə yeni qrup dəyişmə sorğusu və şikayət. Təsdiq gözləyən və bloklanmış hesablara getmir.
+- **E-poçt:** tələbə hadisələri profildəki seçimə görə (`EmailNotifications`, standart olaraq açıq); hesabın təsdiqi, rəddi, bloku
+  və qrup sorğusunun nəticəsi həmişə gedir. Məktublar outbox ilə göndərilir.
+- Xatırlatma xidməti: `Notifications:Reminders:Enabled` (standart `true`), `Notifications:Reminders:IntervalMinutes` (standart 15).
+  Son tarix dəyişəndə xatırlatma yenidən planlanır. Oxunmuş bildirişlər 90 gündən sonra silinir.
+
+## Redaktə
+
+- **Admin:** fakültənin adı, qrupun kodu və kursu (sətirdə redaktə), **«Yeni tədris ili: kursları artır»** — bütün qrupların
+  kursu bir artır (6-cı kursdakılar siyahıda göstərilir, dəyişmir).
+- **Elan** (`/announcements/{id}/edit`): müəllif və admin; redaktə olunmuş elanda «redaktə olunub» qeydi görünür.
+- **Bulud (müəllim):** fənnin və materialın adı, tapşırığın mətni və son tarixi. Yeni son tarix gələcəkdə olmalıdır — keçmiş
+  tapşırığın müddətini uzadıb onu yenidən açmaq olar; tələbələrə bildiriş gedir və xatırlatma yenidən planlanır.
+
+## Elan şikayətləri
+
+- Daxil olmuş, təsdiqlənmiş istifadəçi başqasının elanına səbəb (spam, reklam, təhqir, şəxsi məlumat, digər) və şərhlə şikayət edir;
+  bir elana bir dəfə.
+- Admin `/admin?tab=reports`: **rədd et** (pozuntu yoxdur), **qəbul et, elan qalsın** və ya **elanı sil**. Qərar elanın bütün açıq
+  şikayətlərinə aiddir, şikayətçilər nəticəni (adminin qeydi ilə) bildirişdə görür.
+
+## Cədvəlin toplu yüklənməsi (`/admin?tab=schedule` → «Toplu idxal, ixrac və köçürmə»)
+
+- **İxrac:** bütün cədvəl və ya bir qrup — `.xlsx` («Cədvəl» + sütunları izah edən «İzah» vərəqi) və ya `.csv` (UTF-8, `;`).
+  İxrac faylı idxal formatındadır: endirib Excel-də düzəldib geri yükləmək olar.
+- **İdxal:** `.xlsx` və ya CSV (UTF-8; ayırıcı `;`, `,` və ya Tab avtomatik tapılır), ən çox 2 MB və 5000 sətir. Sütunlar:
+  Qrup, Gün, Para, Başlayır, Bitir, Fənn, Növ, Həftə, Müəllim, Müəllim e-poçtu, Otaq (Qrup, Gün, Para, Fənn vacibdir).
+  Gün, növ və həftə sözlə də yazıla bilər («Bazar ertəsi», «Ç.a.», «lab», «üst»); müəllim hesabı e-poçtla bağlanır.
+- Əvvəlcə **«Yoxla»**: hər xəta sətir nömrəsi ilə göstərilir və heç nə yazılmır; xəta yoxdursa **«Tətbiq et»**.
+  Rejim: **əlavə et** (toqquşan para xətadır) və ya **fayldakı qrupların cədvəlini əvəz et** (yeni semestr üçün).
+- **Köçürmə:** seçilmiş qrupun cədvəlini başqa qruplara (məs. paralel qruplara) — köhnə cədvəli silməklə və ya silmədən.
+
 ## Audit jurnalı
 
 İdarəetmə əməliyyatları `AuditLogs` cədvəlində iz qoyur: kim (ad, rol, IP), nə vaxt, hansı resursla nə etdi.
-Qeydlər fakültə/qrup/dərs yaradılıb-silinəndə, semestr dəyişəndə, elan silinib-sancaqlananda, həmçinin qeydiyyat,
-parol bərpası və 2FA hadisələrində yazılır (`AuditActions` siyahısı).
+Qeydlər fakültə/qrup/dərs yaradılıb-dəyişdirilib-silinəndə, cədvəl idxal və köçürüləndə, semestr dəyişəndə, elan redaktə olunub-silinib-sancaqlananda,
+şikayətə qərar veriləndə, istifadəçi təsdiqlənib-rədd edilib-bloklananda, qrupu və admin hüququ dəyişəndə, həmçinin qeydiyyat,
+parol bərpası və dəyişməsi, e-poçt dəyişməsi, hesabın silinməsi və 2FA hadisələrində yazılır (`AuditActions` siyahısı).
 
 - Panel: `/admin?tab=audit` — əməliyyat növünə görə filtr və səhifələmə.
 - API: `GET /api/admin/audit?page=&pageSize=&action=` (yalnız Admin).
@@ -138,7 +232,7 @@ parol bərpası və 2FA hadisələrində yazılır (`AuditActions` siyahısı).
 
 ## SEO (robots.txt və sitemap.xml)
 
-- `GET /robots.txt` — hesab və idarəetmə yolları (`/admin`, `/security`, `/login`, `/account/` və s.) robotlara qadağandır.
+- `GET /robots.txt` — hesab və idarəetmə yolları (`/admin`, `/security`, `/profile`, `/notifications`, `/login`, `/account/` və s.) robotlara qadağandır.
 - `GET /sitemap.xml` — ana səhifə, elanlar, cədvəl, qaydalar və elan detalları (ən çoxu 200, 10 dəqiqə keşlənir).
 - **Standart olaraq indeksləmə söndürülüdür**: `Seo:PublicBaseUrl` təyin olunmayıbsa robots.txt `Disallow: /` qaytarır,
   sitemap isə 404 — müvəqqəti test hostu (məsələn `*.azurecontainerapps.io`) axtarış nəticələrinə düşmür.
@@ -155,8 +249,8 @@ parol bərpası və 2FA hadisələrində yazılır (`AuditActions` siyahısı).
 ## Testlər
 
 ```powershell
-dotnet test tests/Azmiu.Tests          # 90 test: 2FA, hosting, keş, fakültələr, bulud, müəllim hesabları, audit, API sənədləri, SEO, ProductionGuard, CSP, BffTokenProvider
-dotnet test tests/Azmiu.E2E.Tests      # 11 Playwright testi (Chromium lazımdır)
+dotnet test tests/Azmiu.Tests          # 143 test: 2FA, hosting, keş, fakültələr, semestr təqvimi, bulud, müəllim cədvəli və elanları, qrup silmə, profil, təsdiq və blok, bildirişlər, şikayətlər, redaktə, cədvəl idxalı, audit, API sənədləri, SEO, ProductionGuard, CSP, BffTokenProvider
+dotnet test tests/Azmiu.E2E.Tests      # 18 Playwright testi (Chromium lazımdır)
 ```
 
 Chromium yoxdursa: `pwsh tests/Azmiu.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium`.
@@ -233,7 +327,7 @@ dotnet ef migrations add <Ad> --project src/Azmiu.Api --output-dir Data/Migratio
 
 - `Jwt:Key` (≥ 32 simvol), `ConnectionStrings:DefaultConnection`, `SeedAdmin:*`, `Email:Smtp:*`, `Web:BaseUrl` environment variable ilə verilməlidir. Nümunə: `appsettings.local.sample.json` (hər iki layihədə), `.env.example`.
 - Data Protection açarları davamlı yerdə olmalıdır (`DataProtection:BlobUri` və ya `FileSystemPath`) — itsə, təsdiq linkləri, sıfırlama kodları, outbox işləri və sessiyalar oxunmaz olur. API də, Web də bu ayar olmadan produksiyada başlamır.
-- Yeni entity əlavə edəndə Postgres üçün miqrasiya yaradın; development-dəki SQLite bazasına çatışmayan **cədvəllər** başlanğıcda avtomatik əlavə olunur (mövcud cədvələ yeni **sütun** əlavə olunubsa, `azmiu-dev.db` silinməlidir).
+- Yeni entity əlavə edəndə Postgres üçün miqrasiya yaradın; development-dəki SQLite bazasına çatışmayan **cədvəllər** və boş buraxıla bilən yeni **sütunlar** başlanğıcda avtomatik əlavə olunur (mövcud cədvələ **məcburi** sütun əlavə olunubsa, `azmiu-dev.db` silinməlidir — API konsolda bunu yazır).
 - Produksiyada API startda miqrasiya etmir (`Database:MigrateOnStartup=false`) — miqrasiyanı `--migrate-only` edir; tətbiq olunmamış miqrasiya varsa `/health/startup` 503 qaytarır.
 - Output cache, 2FA kodlarının təkrar yoxlaması və Web-in 30 saniyəlik token keşi yaddaşdadır — hazırda bir replika (`maxReplicas=1`).
 - Tələbə elanları dərhal dərc olunur; admin istənilən elanı silə və ya sancaqlaya bilər. Bir tələbə 24 saatda ən çox 5 elan yerləşdirə bilər.
@@ -242,3 +336,16 @@ dotnet ef migrations add <Ad> --project src/Azmiu.Api --output-dir Data/Migratio
 ## Üst/alt həftə necə hesablanır
 
 Admin panelində semestrin başlama tarixi və ilk həftənin növü (üst/alt) təyin olunur. Başlama tarixinin düşdüyü həftə (bazar ertəsindən) 1-ci həftədir, sonrakı hər həftə növbə ilə dəyişir. Hesab Bakı vaxtı ilə aparılır.
+
+Semestrin təqvimi də oradadır (`/admin?tab=semester`):
+
+- **Dərslərin son günü** — bundan sonra həftə kartı «Tətil» (və ya sessiyaya qədər «İmtahan sessiyası: …») göstərir, «Bu günün
+  dərsləri» çıxmır. Son gün əvvəllər saxlanılmırdı: köhnə bazada semestr standart **15 həftə** sayılır (15-ci həftənin şənbəsi),
+  admin dəyişə bilər.
+- **İmtahan sessiyası** (istəyə bağlı) — dərslər bitdikdən sonra; bu dövrdə kart «İmtahan sessiyası» yazır, cədvəl isə semestrin
+  həftəlik şablonu kimi, tarixsiz göstərilir.
+- **Bayram və qeyri-iş günləri** — bir gün və ya aralıq (ən çox 31 gün). O gün ana səhifədə «Bu gün bayramdır», cədvəldə isə günün
+  kartında bayramın adı görünür və dərslər solğun olur. Dini bayramların və köçürülmüş iş günlərinin tarixi hər il dəyişdiyi üçün
+  avtomatik doldurulmur — Nazirlər Kabinetinin qərarına əsasən admin daxil edir.
+- API: `GET /api/schedule/week` cavabında `phase` (BeforeStart / Teaching / Exams / Break), `semesterEnd`, `totalWeeks`,
+  `examStart`/`examEnd` və bu və gələn həftənin bayramları (`holidays`) var; bayramlar `GET/POST/DELETE /api/academic/holidays`.

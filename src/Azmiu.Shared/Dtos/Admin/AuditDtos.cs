@@ -43,6 +43,31 @@ public static class AuditActions
     public const string AssignmentCreated = "AssignmentCreated";
     public const string AssignmentDeleted = "AssignmentDeleted";
     public const string SubmissionReviewed = "SubmissionReviewed";
+    public const string HolidayCreated = "HolidayCreated";
+    public const string HolidayDeleted = "HolidayDeleted";
+    public const string StudentGroupChosen = "StudentGroupChosen";
+    public const string FacultyUpdated = "FacultyUpdated";
+    public const string GroupUpdated = "GroupUpdated";
+    public const string CoursesAdvanced = "CoursesAdvanced";
+    public const string ScheduleImported = "ScheduleImported";
+    public const string ScheduleCopied = "ScheduleCopied";
+    public const string AnnouncementUpdated = "AnnouncementUpdated";
+    public const string ReportResolved = "ReportResolved";
+    public const string ReportDismissed = "ReportDismissed";
+    public const string PasswordChanged = "PasswordChanged";
+    public const string EmailChanged = "EmailChanged";
+    public const string AccountDeleted = "AccountDeleted";
+    public const string UserApproved = "UserApproved";
+    public const string UserRejected = "UserRejected";
+    public const string UserBlocked = "UserBlocked";
+    public const string UserUnblocked = "UserUnblocked";
+    public const string UserGroupChanged = "UserGroupChanged";
+    public const string AdminGranted = "AdminGranted";
+    public const string AdminRevoked = "AdminRevoked";
+    public const string GroupRequestApproved = "GroupRequestApproved";
+    public const string GroupRequestRejected = "GroupRequestRejected";
+    public const string CourseUpdated = "CourseUpdated";
+    public const string AssignmentUpdated = "AssignmentUpdated";
     public const string TwoFactorEnabled = "TwoFactorEnabled";
     public const string TwoFactorDisabled = "TwoFactorDisabled";
     public const string RecoveryCodesRegenerated = "RecoveryCodesRegenerated";
@@ -50,14 +75,17 @@ public static class AuditActions
     /// <summary>Admin panelindəki filtr siyahısı.</summary>
     public static readonly string[] All =
     {
-        FacultyCreated, FacultyDeleted, GroupCreated, GroupDeleted, SemesterUpdated,
-        LessonCreated, LessonUpdated, LessonDeleted,
-        AnnouncementDeleted, AnnouncementPinned, AnnouncementUnpinned,
-        UserRegistered, PasswordReset,
+        FacultyCreated, FacultyUpdated, FacultyDeleted, GroupCreated, GroupUpdated, GroupDeleted, CoursesAdvanced,
+        SemesterUpdated, HolidayCreated, HolidayDeleted,
+        LessonCreated, LessonUpdated, LessonDeleted, ScheduleImported, ScheduleCopied,
+        AnnouncementUpdated, AnnouncementDeleted, AnnouncementPinned, AnnouncementUnpinned, ReportResolved, ReportDismissed,
+        UserRegistered, UserApproved, UserRejected, UserBlocked, UserUnblocked, UserGroupChanged, AdminGranted, AdminRevoked,
+        StudentGroupChosen, GroupRequestApproved, GroupRequestRejected,
+        PasswordReset, PasswordChanged, EmailChanged, AccountDeleted,
         TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRegenerated,
         TeacherCreated, TeacherInvited, TeacherDeleted,
-        CourseCreated, CourseDeleted, MaterialUploaded, MaterialDeleted,
-        AssignmentCreated, AssignmentDeleted, SubmissionReviewed
+        CourseCreated, CourseUpdated, CourseDeleted, MaterialUploaded, MaterialDeleted,
+        AssignmentCreated, AssignmentUpdated, AssignmentDeleted, SubmissionReviewed
     };
 }
 

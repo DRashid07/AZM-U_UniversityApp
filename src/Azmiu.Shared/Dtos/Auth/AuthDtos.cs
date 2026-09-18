@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
+using Azmiu.Shared.Enums;
 
 namespace Azmiu.Shared.Dtos.Auth;
 
@@ -48,6 +49,10 @@ public class RegisterRequest : IValidatableObject
 
     public static string NormalizePhone(string? phone) =>
         Regex.Replace(phone ?? string.Empty, @"[\s\-()]", string.Empty);
+
+    /// <summary>Bazada nömrə həmişə +994XXXXXXXXX kimi saxlanılır.</summary>
+    public static string ToInternationalPhone(string normalized) =>
+        normalized.StartsWith('0') ? "+994" + normalized[1..] : normalized;
 
     public static bool IsValidAzPhone(string normalized) =>
         Regex.IsMatch(normalized, @"^(\+994|0)(50|51|55|60|70|77|99)\d{7}$");
@@ -160,4 +165,14 @@ public class UserDto
     public int? GroupId { get; set; }
     public string? GroupCode { get; set; }
     public List<string> Roles { get; set; } = new();
+
+    /// <summary>Təsdiq gözləyən hesab buluda və elan yazmağa çıxış almır.</summary>
+    public AccountApproval Approval { get; set; }
+}
+
+/// <summary>Qrupsuz qalmış tələbənin (məs. qrupu silinib) özünə qrup seçməsi.</summary>
+public class ChooseGroupRequest
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Qrupunu seç.")]
+    public int GroupId { get; set; }
 }

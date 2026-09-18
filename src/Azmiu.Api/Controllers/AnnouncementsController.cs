@@ -3,6 +3,7 @@ using Azmiu.Api.Announcements;
 using Azmiu.Api.Auth;
 using Azmiu.Api.Common;
 using Azmiu.Api.Hosting;
+using Azmiu.Api.Reports;
 using Azmiu.Shared.Dtos;
 using Azmiu.Shared.Dtos.Announcements;
 using Microsoft.AspNetCore.Authorization;
@@ -56,7 +57,29 @@ public class AnnouncementsController : ControllerBase
         if (CurrentUserId is not { } userId)
             return Unauthorized();
 
-        return await EvictAfterAsync(await _announcements.CreateAsync(userId, IsAdmin, request, ct), ct);
+        return await EvictAfterAsync(await _announcements.CreateAsync(userId, IsAdmin, User.IsInRole(Roles.Teacher), request, ct), ct);
+    }
+
+    [Authorize]
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult> Update(int id, CreateAnnouncementRequest request, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } userId)
+            return Unauthorized();
+
+        return await EvictAfterAsync(await _announcements.UpdateAsync(id, userId, IsAdmin, request, ct), ct);
+    }
+
+    /// <summary>Qaydanı pozan elan barədə adminə şikayət (bir istifadəçi — bir elana bir dəfə).</summary>
+    [Authorize]
+    [EnableRateLimiting("social")]
+    [HttpPost("{id:int}/report")]
+    public async Task<ActionResult> Report(int id, CreateReportRequest request, [FromServices] IReportService reports, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } userId)
+            return Unauthorized();
+
+        return (await reports.CreateAsync(userId, id, request, ct)).ToActionResult(this);
     }
 
     [Authorize]

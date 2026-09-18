@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Azmiu.Api.Audit;
+using Azmiu.Api.Common;
 using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
@@ -8,6 +9,7 @@ using Azmiu.Api.Outbox;
 using Azmiu.Shared.Academic;
 using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Auth;
+using Azmiu.Shared.Enums;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
@@ -44,6 +46,8 @@ public interface IAuthService
     Task<AuthOperationResult> RefreshAsync(string refreshToken, string? ip, CancellationToken ct = default);
     Task LogoutAsync(string refreshToken, string? ip, CancellationToken ct = default);
     Task<UserDto?> GetMeAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>Qrupsuz qalmış tələbə (qrupu silinib) özünə qrup seçir; qrupu olan tələbə dəyişə bilməz.</summary>
+    Task<ServiceResult<UserDto>> ChooseGroupAsync(Guid userId, int groupId, CancellationToken ct = default);
     Task<AuthOperationResult> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct = default);
     Task ForgotPasswordAsync(string email, CancellationToken ct = default);
     Task<AuthOperationResult> ResetPasswordAsync(ResetPasswordRequest request, string? ip, CancellationToken ct = default);
@@ -55,6 +59,9 @@ public interface IAuthService
     Task<TwoFactorResult> EnableTwoFactorAsync(Guid userId, string code, CancellationToken ct = default);
     Task<TwoFactorResult> DisableTwoFactorAsync(Guid userId, string code, string? ip, CancellationToken ct = default);
     Task<TwoFactorResult> RegenerateRecoveryCodesAsync(Guid userId, string code, CancellationToken ct = default);
+
+    /// <summary>Yeni access + refresh token (məs. şifrə dəyişəndən sonra köhnə sessiyalar ləğv olunanda cari sessiya üçün).</summary>
+    Task<AuthResponse> IssueSessionAsync(ApplicationUser user, string? ip, CancellationToken ct = default);
 
     // Yalnız OutboxProcessor çağırır (tranzaksiya daxilində).
     Task CompleteRegistrationAsync(PendingRegistration registration, CancellationToken ct = default);
@@ -91,6 +98,7 @@ public class AuthService : IAuthService
     private readonly ITimeLimitedDataProtector _resetCodes;
     private readonly IAuditService _audit;
     private readonly ILogger<AuthService> _logger;
+    private readonly IConfiguration _configuration;
     private readonly string _webBaseUrl;
 
     public AuthService(
@@ -114,6 +122,7 @@ public class AuthService : IAuthService
         _cache = cache;
         _resetCodes = dataProtection.CreateProtector("Azmiu.PasswordResetCode.v1").ToTimeLimitedDataProtector();
         _logger = logger;
+        _configuration = configuration;
 
         var webBaseUrl = configuration["Web:BaseUrl"];
         _webBaseUrl = (string.IsNullOrWhiteSpace(webBaseUrl) ? "http://localhost:5387" : webBaseUrl).TrimEnd('/');
@@ -157,7 +166,7 @@ public class AuthService : IAuthService
         var pending = new PendingRegistration(
             request.FullName.Trim(),
             request.Email.Trim(),
-            phone.Length > 0 ? ToInternationalPhone(phone) : null,
+            phone.Length > 0 ? RegisterRequest.ToInternationalPhone(phone) : null,
             request.GroupId,
             _userManager.PasswordHasher.HashPassword(new ApplicationUser(), request.Password),
             ip);
@@ -185,8 +194,12 @@ public class AuthService : IAuthService
             GroupId = groupExists ? registration.GroupId : null,
             PasswordHash = registration.PasswordHash,
             EmailConfirmed = false,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            // Universitet domeni tələbəliyi sübut edir; qalanları admin təsdiqləyir (/admin?tab=users).
+            Approval = IsTrustedEmail(registration.Email, _configuration) ? AccountApproval.Approved : AccountApproval.Pending
         };
+        if (user.Approval == AccountApproval.Approved)
+            user.ApprovedAt = user.CreatedAt;
 
         // Şifrə sorğuda yoxlanılıb və heşlənib — burada parolsuz overload istifadə olunur.
         var created = await _userManager.CreateAsync(user);
@@ -379,7 +392,10 @@ public class AuthService : IAuthService
         if (!twoFactor)
             await _userManager.ResetAccessFailedCountAsync(user);
 
-        // Şifrə yoxlamasından sonra: təsdiq vəziyyəti yalnız şifrəni bilənə açılır.
+        // Şifrə yoxlamasından sonra: blok və təsdiq vəziyyəti yalnız şifrəni bilənə açılır.
+        if (user.IsBlocked)
+            return AuthOperationResult.Fail(BlockedMessage(user));
+
         if (!await _userManager.IsEmailConfirmedAsync(user))
         {
             await SendConfirmationEmailAsync(user, ct);
@@ -420,6 +436,9 @@ public class AuthService : IAuthService
         }
 
         await _userManager.ResetAccessFailedCountAsync(user);
+        if (user.IsBlocked)
+            return AuthOperationResult.Fail(BlockedMessage(user));
+
         return AuthOperationResult.Ok(await BuildResponseAsync(user, ip, ct));
     }
 
@@ -571,6 +590,13 @@ public class AuthService : IAuthService
         if (!rotation.Succeeded || rotation.User is null || rotation.RefreshToken is null)
             return AuthOperationResult.Fail(rotation.Error ?? "Sessiya bitib.");
 
+        // Bloklayanda sessiyalar onsuz da ləğv olunur — bu, yarışda qalmış token üçün ikinci qatdır.
+        if (rotation.User.IsBlocked)
+        {
+            await _refreshTokens.RevokeAllForUserAsync(rotation.User.Id, ip, "Hesab bloklanıb.", ct);
+            return AuthOperationResult.Fail(BlockedMessage(rotation.User));
+        }
+
         var roles = await _userManager.GetRolesAsync(rotation.User);
         var (access, expires) = _tokens.CreateAccessToken(rotation.User, roles);
 
@@ -595,6 +621,33 @@ public class AuthService : IAuthService
         return await ToDtoAsync(user, await _userManager.GetRolesAsync(user), ct);
     }
 
+    public async Task<ServiceResult<UserDto>> ChooseGroupAsync(Guid userId, int groupId, CancellationToken ct = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+            return ServiceResult<UserDto>.NotFound("Hesab tapılmadı.");
+
+        var roles = await _userManager.GetRolesAsync(user);
+        if (!roles.Contains(Roles.Student))
+            return ServiceResult<UserDto>.Forbidden("Qrup yalnız tələbə hesabı üçün seçilir.");
+
+        // Qrup dəyişmək ayrıca məsələdir (tələbə başqa qrupun buludunu görər) — burada yalnız boş yer doldurulur.
+        if (user.GroupId is not null)
+            return ServiceResult<UserDto>.Invalid("Qrupunuz artıq təyin olunub. Dəyişmək üçün profildən sorğu göndərin.");
+
+        var group = await _db.Groups.Where(g => g.Id == groupId).Select(g => new { g.Id, g.Code }).FirstOrDefaultAsync(ct);
+        if (group is null)
+            return ServiceResult<UserDto>.Invalid("Qrup tapılmadı.");
+
+        user.GroupId = group.Id;
+        var updated = await _userManager.UpdateAsync(user);
+        if (!updated.Succeeded)
+            return ServiceResult<UserDto>.Invalid("Qrup yadda saxlanmadı. Bir az sonra yenidən cəhd edin.");
+
+        await _audit.LogAsync(AuditActions.StudentGroupChosen, "User", user.Id.ToString(), $"{user.Email} → {group.Code}", ct);
+        return ServiceResult<UserDto>.Ok(await ToDtoAsync(user, roles, ct));
+    }
+
     private async Task SendConfirmationEmailAsync(ApplicationUser user, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(user.Email))
@@ -610,7 +663,9 @@ public class AuthService : IAuthService
             {
                 $"Salam, <strong>{EmailTemplate.Encode(user.FullName)}</strong>!",
                 "AZMİU Tələbə Portalında hesab yaratdığınız üçün təşəkkür edirik. Hesabınızı aktivləşdirmək üçün e-poçt ünvanınızı təsdiqləməlisiniz.",
-                "Təsdiqdən sonra daxil olub qrupunuzun dərs cədvəlinə və elanlara baxa bilərsiniz."
+                user.Approval == AccountApproval.Pending
+                    ? "Universitet e-poçtu ilə qeydiyyatdan keçmədiyiniz üçün hesabınızı tədris şöbəsi də təsdiqləməlidir. O vaxta qədər dərs cədvəlinə və elanlara baxa bilərsiniz; bulud və elan yerləşdirmək təsdiqdən sonra açılır."
+                    : "Təsdiqdən sonra daxil olub qrupunuzun dərs cədvəlinə və elanlara baxa bilərsiniz."
             },
             buttonText: "E-poçt ünvanımı təsdiqlə",
             buttonUrl: link,
@@ -706,10 +761,10 @@ public class AuthService : IAuthService
         return _outbox.EnqueueEmailAsync(new EmailMessage(user.Email, subject, body, "TwoFactorChanged"), ct);
     }
 
-    private static string EncodeToken(string token) =>
+    internal static string EncodeToken(string token) =>
         WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
-    private static bool TryDecodeToken(string encoded, out string decoded)
+    internal static bool TryDecodeToken(string encoded, out string decoded)
     {
         try
         {
@@ -723,9 +778,8 @@ public class AuthService : IAuthService
         }
     }
 
-    /// <summary>"0501234567" → "+994501234567": nömrə bazada vahid formatda saxlanılır.</summary>
-    private static string ToInternationalPhone(string normalized) =>
-        normalized.StartsWith('0') ? "+994" + normalized[1..] : normalized;
+    public Task<AuthResponse> IssueSessionAsync(ApplicationUser user, string? ip, CancellationToken ct = default) =>
+        BuildResponseAsync(user, ip, ct);
 
     private async Task<AuthResponse> BuildResponseAsync(ApplicationUser user, string? ip, CancellationToken ct)
     {
@@ -755,11 +809,37 @@ public class AuthService : IAuthService
             FullName = user.FullName,
             GroupId = user.GroupId,
             GroupCode = groupCode,
-            Roles = roles.ToList()
+            Roles = roles.ToList(),
+            Approval = user.Approval
         };
     }
 
-    private static string TranslateIdentityError(IdentityError error) => error.Code switch
+    /// <summary>
+    /// Universitet domenindən (standart: azmiu.edu.az və onun alt domenləri, <c>Registration:TrustedEmailDomains</c>)
+    /// qeydiyyat dərhal təsdiqlənir — belə ünvanı yalnız universitet verir.
+    /// </summary>
+    public static bool IsTrustedEmail(string? email, IConfiguration configuration)
+    {
+        var at = email?.LastIndexOf('@') ?? -1;
+        if (at < 0)
+            return false;
+
+        var host = email![(at + 1)..].Trim().ToLowerInvariant();
+        var domains = configuration.GetSection("Registration:TrustedEmailDomains").Get<string[]>() is { Length: > 0 } configured
+            ? configured
+            : new[] { "azmiu.edu.az" };
+
+        return domains
+            .Select(d => d.Trim().TrimStart('@').ToLowerInvariant())
+            .Any(d => d.Length > 0 && (host == d || host.EndsWith("." + d, StringComparison.Ordinal)));
+    }
+
+    private static string BlockedMessage(ApplicationUser user) =>
+        string.IsNullOrWhiteSpace(user.BlockReason)
+            ? "Hesabınız bloklanıb. Tədris şöbəsinə müraciət edin."
+            : $"Hesabınız bloklanıb: {user.BlockReason}. Tədris şöbəsinə müraciət edin.";
+
+    internal static string TranslateIdentityError(IdentityError error) => error.Code switch
     {
         nameof(IdentityErrorDescriber.PasswordTooShort) => "Şifrə ən azı 8 simvol olmalıdır.",
         nameof(IdentityErrorDescriber.PasswordRequiresDigit) => "Şifrədə ən azı bir rəqəm olmalıdır.",

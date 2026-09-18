@@ -22,8 +22,13 @@ public class Lesson
     [MaxLength(150)]
     public string Subject { get; set; } = string.Empty;
 
+    /// <summary>Cədvəldə göstərilən ad (məs. «dos. A. Məmmədova») — hesabı olmayan müəllim üçün də yazılır.</summary>
     [MaxLength(120)]
     public string? Teacher { get; set; }
+
+    /// <summary>Müəllim hesabı: dərs həmin müəllimin öz cədvəlində görünür. Hesab silinəndə boşalır.</summary>
+    public Guid? TeacherId { get; set; }
+    public ApplicationUser? TeacherUser { get; set; }
 
     [MaxLength(60)]
     public string? Room { get; set; }

@@ -1,6 +1,8 @@
 @page "/cloud"
 @rendermode InteractiveServer
 @attribute [Authorize]
+@inject AccountApiClient AccountApi
+@inject AuthenticationStateProvider AuthState
 
 <PageTitle>Bulud | AZMİU</PageTitle>
 
@@ -14,10 +16,25 @@
         <NotAuthorized>
             <AuthorizeView Roles="Student" Context="student">
                 <Authorized>
-                    @if (student.User.FindFirst(BffClaims.GroupId) is null)
+                    @* Qrup cookie-dən yox, API-dən oxunur: admin qrupu silibsə, tələbə köhnə qrupun boş buludunu görməsin. *@
+                    @if (_group is null)
                     {
-                        <BrandedState Icon="fa-solid fa-users-slash" Title="Qrupunuz təyin olunmayıb"
-                                      Description="Bulud qrupa görə qurulur. Qrupunuzun təyin olunması üçün tədris şöbəsinə müraciət edin." />
+                        <div class="az-skel az-skel-article" aria-hidden="true"></div>
+                    }
+                    else if (_group.PendingApproval)
+                    {
+                        <PendingApprovalAlert ShowProfileLink="true" />
+                        <BrandedState Icon="fa-regular fa-hourglass-half" Variant="warning" Title="Bulud təsdiqdən sonra açılır"
+                                      Description="Qrupun materiallarını və tapşırıqlarını yalnız tədris şöbəsinin təsdiqlədiyi tələbələr görür." />
+                    }
+                    else if (_group.IsMissing)
+                    {
+                        <BrandedState Icon="fa-solid fa-users-slash" Title="Qrupun təyin olunmayıb"
+                                      Description="Bulud qrupa görə qurulur: fənləri, materialları və tapşırıqları qrupunun müəllimləri əlavə edir. Qrupun silinibsə və ya seçilməyibsə, onu özün seç.">
+                            <Actions>
+                                <a class="az-btn" href="/choose-group"><i class="fa-solid fa-users-rectangle" aria-hidden="true"></i> Qrupunu seç</a>
+                            </Actions>
+                        </BrandedState>
                     }
                     else
                     {
@@ -39,3 +56,13 @@
 </main>
 
 <SiteFooter />
+
+@code {
+    private StudentGroup? _group;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _group = await AccountApi.GetStudentGroupAsync(state.User);
+    }
+}

@@ -22,5 +22,11 @@ public class Assignment
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// «Son tarixə 24 saat qaldı» xatırlatması göndərilib. Müəllim son tarixi dəyişəndə sıfırlanır —
+    /// yeni tarix üçün xatırlatma yenidən gedir.
+    /// </summary>
+    public DateTime? ReminderSentAt { get; set; }
+
     public ICollection<Submission> Submissions { get; set; } = new List<Submission>();
 }

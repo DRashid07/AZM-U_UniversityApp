@@ -20,6 +20,16 @@ public class CloudApiClient : ApiClientBase
     public Task<ApiResult<CourseDto>> CreateCourseAsync(CreateCourseRequest request, CancellationToken ct = default) =>
         SendForResultAsync<CourseDto>(HttpMethod.Post, "api/cloud/courses", request, ct);
 
+    public Task<ApiResult<CourseDto>> UpdateCourseAsync(int courseId, UpdateCourseRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<CourseDto>(HttpMethod.Put, $"api/cloud/courses/{courseId}", request, ct);
+
+    public Task<ApiResult<MaterialDto>> UpdateMaterialAsync(int materialId, UpdateMaterialRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<MaterialDto>(HttpMethod.Put, $"api/cloud/materials/{materialId}", request, ct);
+
+    /// <summary>Başlıq, izah və son tarix — son tarixin uzadılması da buradandır.</summary>
+    public Task<ApiResult<AssignmentDto>> UpdateAssignmentAsync(int assignmentId, CreateAssignmentRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<AssignmentDto>(HttpMethod.Put, $"api/cloud/assignments/{assignmentId}", request, ct);
+
     public Task<ApiResult<bool>> DeleteCourseAsync(int courseId, CancellationToken ct = default) =>
         SendForResultAsync<bool>(HttpMethod.Delete, $"api/cloud/courses/{courseId}", null, ct);
 

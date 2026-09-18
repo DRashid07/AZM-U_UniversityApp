@@ -1,0 +1,18 @@
+@* Universitet e-poçtu olmadan qeydiyyatdan keçmiş hesab: tədris şöbəsi təsdiqləyənə qədər bulud və elan yazmaq bağlıdır. *@
+
+<div class="az-alert warn az-pending-approval" role="status">
+    <i class="fa-regular fa-hourglass-half" aria-hidden="true"></i>
+    <span>
+        <b>Hesabın təsdiq gözləyir.</b> Universitet e-poçtu (@@azmiu.edu.az) ilə qeydiyyatdan keçmədiyin üçün hesabını tədris şöbəsi təsdiqləməlidir.
+        O vaxta qədər cədvələ və elanlara baxa bilərsən; bulud və elan yerləşdirmək təsdiqdən sonra açılır.
+        Universitet e-poçtun varsa, profildə ünvanı ona dəyiş — hesab dərhal təsdiqlənəcək.
+    </span>
+    @if (ShowProfileLink)
+    {
+        <a class="az-btn az-btn-sm" href="/profile"><i class="fa-regular fa-id-card" aria-hidden="true"></i> Profil</a>
+    }
+</div>
+
+@code {
+    [Parameter] public bool ShowProfileLink { get; set; }
+}

@@ -1,0 +1,416 @@
+@* Admin: istifadəçilər — təsdiq gözləyən qeydiyyatlar, qrup dəyişmə sorğuları, blok, qrup və admin hüququ. *@
+@using Azmiu.Shared.Dtos.Profile
+@inject AdminApiClient AdminApi
+@inject IJSRuntime JS
+
+<header class="az-admin-head">
+    <div>
+        <h1>İstifadəçilər</h1>
+        <p>@@azmiu.edu.az e-poçtu ilə qeydiyyat dərhal təsdiqlənir; başqa ünvanla qeydiyyatdan keçənlər burada təsdiqlənir və ya rədd edilir. Tələbələrin qrup dəyişmə sorğuları da buradadır.</p>
+    </div>
+</header>
+
+<Notice Text="@_notice" Error="@_error" />
+
+@if (_requests.Count > 0)
+{
+    <section class="az-card">
+        <div class="az-card-h">
+            <h2><i class="fa-solid fa-users-rectangle" aria-hidden="true"></i> Qrup dəyişmə sorğuları</h2>
+            <span class="az-pill warn">@_requests.Count</span>
+        </div>
+        <div class="az-table-wrap">
+            <table class="az-table">
+                <thead><tr><th>Tələbə</th><th>Keçid</th><th>Səbəb</th><th>Tarix</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var request in _requests)
+                    {
+                        var current = request;
+                        <tr>
+                            <td><span class="az-table-title">@request.StudentName</span><small>@request.StudentEmail</small></td>
+                            <td><b>@(request.FromGroupCode ?? "—")</b> → <b>@request.ToGroupCode</b></td>
+                            <td>@(request.Reason ?? "—")</td>
+                            <td>@Format.DateTime(request.CreatedAt)</td>
+                            <td class="az-table-actions">
+                                <button type="button" class="az-btn az-btn-sm" disabled="@_busy" @onclick="() => ApproveRequestAsync(current)">Təsdiqlə</button>
+                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="() => RejectRequestAsync(current)">Rədd et</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+<div class="az-card az-users-tools">
+    <div class="az-card-b">
+        <div class="az-tabs" role="group" aria-label="Vəziyyət">
+            @foreach (var (filter, label) in Filters)
+            {
+                var value = filter;
+                <button type="button" class="az-tab @(_query.Filter == value ? "is-on" : null)" aria-pressed="@(_query.Filter == value ? "true" : "false")" @onclick="() => SetFilterAsync(value)">
+                    @label
+                    @if (value == AdminUserFilter.Pending && PendingCount > 0)
+                    {
+                        <em>@PendingCount</em>
+                    }
+                </button>
+            }
+        </div>
+        <form class="az-search" role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" placeholder="Ad və ya e-poçt…" aria-label="İstifadəçi axtar" @bind="_search" />
+            <button type="submit" class="az-btn az-btn-sm">Axtar</button>
+        </form>
+        <select class="az-select" aria-label="Rol" value="@(_query.Role ?? string.Empty)" @onchange="OnRoleChangedAsync">
+            <option value="">Bütün rollar</option>
+            <option value="Student">Tələbələr</option>
+            <option value="Teacher">Müəllimlər</option>
+            <option value="Admin">Adminlər</option>
+        </select>
+        <select class="az-select" aria-label="Qrup" value="@(_query.GroupId?.ToString() ?? string.Empty)" @onchange="OnGroupFilterChangedAsync">
+            <option value="">Bütün qruplar</option>
+            @foreach (var faculty in Faculties)
+            {
+                <optgroup label="@faculty.Name">
+                    @foreach (var group in faculty.Groups)
+                    {
+                        <option value="@group.Id">@group.Code</option>
+                    }
+                </optgroup>
+            }
+        </select>
+    </div>
+</div>
+
+<div class="az-card">
+    @if (_users is null)
+    {
+        <div class="az-card-b"><div class="az-skel az-skel-ann" aria-hidden="true"></div></div>
+    }
+    else if (_users.Items.Count == 0)
+    {
+        <BrandedState Icon="fa-solid fa-user-slash" Variant="neutral" Title="İstifadəçi tapılmadı" Description="Filtri və ya axtarışı dəyişin." />
+    }
+    else
+    {
+        @if (_query.Filter == AdminUserFilter.Pending)
+        {
+            <div class="az-card-h">
+                <label class="az-check">
+                    <input type="checkbox" checked="@AllSelected" @onchange="ToggleAll" />
+                    <span><b>Səhifədəkilərin hamısı</b> <small>@_selected.Count seçilib</small></span>
+                </label>
+                <button type="button" class="az-btn az-btn-sm" disabled="@(_busy || _selected.Count == 0)" @onclick="ApproveSelectedAsync">
+                    <i class="fa-solid fa-user-check" aria-hidden="true"></i> Seçilənləri təsdiqlə
+                </button>
+            </div>
+        }
+        <div class="az-table-wrap">
+            <table class="az-table az-users-table">
+                <thead>
+                    <tr>
+                        @if (_query.Filter == AdminUserFilter.Pending)
+                        {
+                            <th><span class="az-sr-only">Seç</span></th>
+                        }
+                        <th>İstifadəçi</th><th>Rol</th><th>Qrup</th><th>Vəziyyət</th><th>Qeydiyyat</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in _users.Items)
+                    {
+                        var current = user;
+                        var isAdmin = user.Roles.Contains("Admin");
+                        var isStudent = user.Roles.Contains("Student");
+                        <tr>
+                            @if (_query.Filter == AdminUserFilter.Pending)
+                            {
+                                <td><input type="checkbox" aria-label="@user.FullName seç" checked="@_selected.Contains(user.Id)" @onchange="() => Toggle(current.Id)" /></td>
+                            }
+                            <td>
+                                <span class="az-table-title">@user.FullName</span>
+                                <small>@user.Email@(user.Phone is null ? null : $" · {user.Phone}")</small>
+                            </td>
+                            <td>
+                                @foreach (var role in user.Roles)
+                                {
+                                    <span class="az-pill @(role == "Admin" ? "pri" : null)">@RoleLabel(role)</span>
+                                }
+                            </td>
+                            <td class="az-users-group">
+                                @if (_editingGroupFor == user.Id)
+                                {
+                                    <span class="az-inline-edit">
+                                        <select class="az-select" @bind="_editingGroupId" aria-label="Yeni qrup">
+                                            <option value="0">Qrupsuz</option>
+                                            @foreach (var faculty in Faculties)
+                                            {
+                                                <optgroup label="@faculty.Name">
+                                                    @foreach (var group in faculty.Groups)
+                                                    {
+                                                        <option value="@group.Id">@group.Code</option>
+                                                    }
+                                                </optgroup>
+                                            }
+                                        </select>
+                                        <button type="button" class="az-icon-btn" aria-label="Yadda saxla" disabled="@_busy" @onclick="() => SaveGroupAsync(current)"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+                                        <button type="button" class="az-icon-btn" aria-label="Ləğv et" @onclick="() => _editingGroupFor = null"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    @(user.GroupCode ?? "—")
+                                    @if (isStudent)
+                                    {
+                                        <button type="button" class="az-icon-btn az-icon-btn-xs" aria-label="Qrupu dəyiş" title="Qrupu dəyiş" @onclick="() => EditGroup(current)">
+                                            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+                                        </button>
+                                    }
+                                }
+                            </td>
+                            <td>
+                                @if (user.IsBlocked)
+                                {
+                                    <span class="az-pill bad" title="@user.BlockReason">Bloklanıb</span>
+                                    <small>@user.BlockReason</small>
+                                }
+                                else if (user.Approval == AccountApproval.Pending)
+                                {
+                                    <span class="az-pill warn">Təsdiq gözləyir</span>
+                                }
+                                else
+                                {
+                                    <span class="az-pill ok">Aktiv</span>
+                                }
+                                @if (!user.EmailConfirmed)
+                                {
+                                    <small>E-poçt təsdiqlənməyib</small>
+                                }
+                            </td>
+                            <td>@Format.DateTime(user.CreatedAt)</td>
+                            <td>
+                                <div class="az-table-actions">
+                                    @if (user.Approval == AccountApproval.Pending)
+                                    {
+                                        <button type="button" class="az-icon-btn" title="Təsdiqlə" aria-label="Təsdiqlə" disabled="@_busy" @onclick="() => ApproveAsync(current)"><i class="fa-solid fa-user-check" aria-hidden="true"></i></button>
+                                        <button type="button" class="az-icon-btn is-danger" title="Rədd et (hesab silinir)" aria-label="Rədd et" disabled="@_busy" @onclick="() => RejectAsync(current)"><i class="fa-solid fa-user-xmark" aria-hidden="true"></i></button>
+                                    }
+                                    @if (user.IsBlocked)
+                                    {
+                                        <button type="button" class="az-icon-btn" title="Blokdan çıxar" aria-label="Blokdan çıxar" disabled="@_busy" @onclick="() => UnblockAsync(current)"><i class="fa-solid fa-lock-open" aria-hidden="true"></i></button>
+                                    }
+                                    else if (!isAdmin && user.Id != CurrentUserId)
+                                    {
+                                        <button type="button" class="az-icon-btn is-danger" title="Blokla" aria-label="Blokla" disabled="@_busy" @onclick="() => BlockAsync(current)"><i class="fa-solid fa-ban" aria-hidden="true"></i></button>
+                                    }
+                                    @if (isAdmin && user.Id != CurrentUserId)
+                                    {
+                                        <button type="button" class="az-icon-btn" title="Admin hüququnu götür" aria-label="Admin hüququnu götür" disabled="@_busy" @onclick="() => RevokeAdminAsync(current)"><i class="fa-solid fa-user-minus" aria-hidden="true"></i></button>
+                                    }
+                                    else if (!isAdmin && !user.IsBlocked && user.Approval == AccountApproval.Approved && user.EmailConfirmed)
+                                    {
+                                        <button type="button" class="az-icon-btn" title="Admin et" aria-label="Admin et" disabled="@_busy" @onclick="() => GrantAdminAsync(current)"><i class="fa-solid fa-user-shield" aria-hidden="true"></i></button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_users.TotalPages > 1)
+        {
+            <nav class="az-pager az-card-f" aria-label="Səhifələr">
+                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_users.HasPrevious)" @onclick="() => LoadAsync(_query.Page - 1)">Əvvəlki</button>
+                <span>Səhifə <b>@_users.Page</b> / @_users.TotalPages · cəmi @_users.TotalCount</span>
+                <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_users.HasNext)" @onclick="() => LoadAsync(_query.Page + 1)">Növbəti</button>
+            </nav>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<FacultyDto> Faculties { get; set; } = new();
+    [Parameter] public Guid? CurrentUserId { get; set; }
+    [Parameter] public int PendingCount { get; set; }
+
+    /// <summary>Təsdiq, sorğu və s. dəyişəndə paneldəki nişanlar yenilənsin.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private static readonly (AdminUserFilter Filter, string Label)[] Filters =
+    {
+        (AdminUserFilter.All, "Hamısı"),
+        (AdminUserFilter.Pending, "Təsdiq gözləyənlər"),
+        (AdminUserFilter.Blocked, "Bloklananlar")
+    };
+
+    private readonly AdminUserQuery _query = new() { PageSize = 25 };
+    private PagedResult<AdminUserDto>? _users;
+    private List<GroupChangeRequestDto> _requests = new();
+    private readonly HashSet<Guid> _selected = new();
+    private string? _search;
+    private Guid? _editingGroupFor;
+    private int _editingGroupId;
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    private bool AllSelected => _users is { Items.Count: > 0 } && _users.Items.All(u => _selected.Contains(u.Id));
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Təsdiq gözləyən varsa panel onlarla açılır — adminin ən çox görəcəyi iş budur.
+        if (PendingCount > 0)
+            _query.Filter = AdminUserFilter.Pending;
+        await Task.WhenAll(LoadAsync(1), LoadRequestsAsync());
+    }
+
+    private async Task LoadAsync(int page)
+    {
+        _query.Page = Math.Max(1, page);
+        _users = await AdminApi.GetUsersAsync(_query);
+        _selected.IntersectWith(_users.Items.Select(u => u.Id));
+    }
+
+    private async Task LoadRequestsAsync() =>
+        _requests = await AdminApi.GetGroupRequestsAsync(RequestStatus.Pending);
+
+    private async Task SetFilterAsync(AdminUserFilter filter)
+    {
+        _query.Filter = filter;
+        _selected.Clear();
+        await LoadAsync(1);
+    }
+
+    private async Task SearchAsync()
+    {
+        _query.Search = string.IsNullOrWhiteSpace(_search) ? null : _search.Trim();
+        await LoadAsync(1);
+    }
+
+    private async Task OnRoleChangedAsync(ChangeEventArgs e)
+    {
+        _query.Role = string.IsNullOrWhiteSpace(e.Value?.ToString()) ? null : e.Value!.ToString();
+        await LoadAsync(1);
+    }
+
+    private async Task OnGroupFilterChangedAsync(ChangeEventArgs e)
+    {
+        _query.GroupId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        await LoadAsync(1);
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (!_selected.Remove(id))
+            _selected.Add(id);
+    }
+
+    private void ToggleAll()
+    {
+        if (AllSelected)
+            _selected.Clear();
+        else
+            _selected.UnionWith(_users!.Items.Select(u => u.Id));
+    }
+
+    private void EditGroup(AdminUserDto user)
+    {
+        _editingGroupFor = user.Id;
+        _editingGroupId = user.GroupId ?? 0;
+    }
+
+    private Task ApproveAsync(AdminUserDto user) => RunAsync(
+        () => AdminApi.ApproveUsersAsync(new[] { user.Id }),
+        $"{user.FullName} təsdiqləndi — ona məktub getdi.");
+
+    private async Task ApproveSelectedAsync()
+    {
+        var count = _selected.Count;
+        await RunAsync(() => AdminApi.ApproveUsersAsync(_selected.ToList()), $"{count} hesab təsdiqləndi.");
+        _selected.Clear();
+    }
+
+    private async Task RejectAsync(AdminUserDto user)
+    {
+        var note = await JS.InvokeAsync<string?>("azmiu.prompt",
+            $"{user.FullName} ({user.Email}) qeydiyyatı rədd edilsin? Hesab silinəcək.\n\nSəbəb (istəyə bağlı, məktubda göstərilir):", "");
+        if (note is null)
+            return;
+
+        await RunAsync(() => AdminApi.RejectUserAsync(user.Id, note), $"{user.Email} qeydiyyatı rədd edildi.");
+    }
+
+    private async Task BlockAsync(AdminUserDto user)
+    {
+        var reason = await JS.InvokeAsync<string?>("azmiu.prompt",
+            $"{user.FullName} bloklansın? Bütün sessiyaları dərhal bağlanacaq.\n\nSəbəb (məktubda və girişdə göstərilir):", "");
+        if (reason is null)
+            return;
+
+        await RunAsync(() => AdminApi.BlockUserAsync(user.Id, reason), $"{user.FullName} bloklandı.");
+    }
+
+    private Task UnblockAsync(AdminUserDto user) =>
+        RunAsync(() => AdminApi.UnblockUserAsync(user.Id), $"{user.FullName} blokdan çıxarıldı.");
+
+    private async Task GrantAdminAsync(AdminUserDto user)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"{user.FullName} admin olsun? Admin bütün idarəetmə əməliyyatlarını görür və edə bilir."))
+            return;
+
+        await RunAsync(() => AdminApi.GrantAdminAsync(user.Id), $"{user.FullName} artıq admindir (yenidən daxil olandan sonra).");
+    }
+
+    private async Task RevokeAdminAsync(AdminUserDto user)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"{user.FullName} admin hüququnu itirsin?"))
+            return;
+
+        await RunAsync(() => AdminApi.RevokeAdminAsync(user.Id), $"{user.FullName} admin hüququnu itirdi.");
+    }
+
+    private async Task SaveGroupAsync(AdminUserDto user)
+    {
+        var groupId = _editingGroupId == 0 ? (int?)null : _editingGroupId;
+        await RunAsync(() => AdminApi.SetUserGroupAsync(user.Id, groupId), $"{user.FullName} üçün qrup dəyişdirildi.");
+        _editingGroupFor = null;
+    }
+
+    private Task ApproveRequestAsync(GroupChangeRequestDto request) =>
+        RunAsync(() => AdminApi.ApproveGroupRequestAsync(request.Id), $"{request.StudentName} {request.ToGroupCode} qrupuna keçdi.");
+
+    private async Task RejectRequestAsync(GroupChangeRequestDto request)
+    {
+        var note = await JS.InvokeAsync<string?>("azmiu.prompt", $"{request.StudentName}: {request.ToGroupCode} qrupuna keçid rədd edilsin?\n\nSəbəb (tələbəyə göstərilir):", "");
+        if (note is null)
+            return;
+
+        await RunAsync(() => AdminApi.RejectGroupRequestAsync(request.Id, note), "Sorğu rədd edildi.");
+    }
+
+    /// <summary>Əməliyyatı icra edir, nəticəni göstərir, siyahıları və nişanları yeniləyir.</summary>
+    private async Task RunAsync<T>(Func<Task<ApiResult<T>>> action, string success)
+    {
+        _busy = true;
+        var result = await action();
+        _busy = false;
+
+        _notice = result.Succeeded ? success : null;
+        _error = result.Succeeded ? null : result.Error;
+        if (!result.Succeeded)
+            return;
+
+        await Task.WhenAll(LoadAsync(_query.Page), LoadRequestsAsync());
+        await OnChanged.InvokeAsync();
+    }
+
+    private static string RoleLabel(string role) => role switch
+    {
+        "Admin" => "Admin",
+        "Teacher" => "Müəllim",
+        _ => "Tələbə"
+    };
+}

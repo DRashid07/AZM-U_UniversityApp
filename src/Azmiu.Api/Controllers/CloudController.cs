@@ -44,6 +44,22 @@ public class CloudController : ControllerBase
         (await _cloud.CreateCourseAsync(UserId, request, ct)).ToActionResult(this);
 
     [Authorize(Roles = Roles.Teacher)]
+    [HttpPut("courses/{id:int}")]
+    public async Task<ActionResult> UpdateCourse(int id, UpdateCourseRequest request, CancellationToken ct) =>
+        (await _cloud.UpdateCourseAsync(UserId, id, request, ct)).ToActionResult(this);
+
+    [Authorize(Roles = Roles.Teacher)]
+    [HttpPut("materials/{id:int}")]
+    public async Task<ActionResult> UpdateMaterial(int id, UpdateMaterialRequest request, CancellationToken ct) =>
+        (await _cloud.UpdateMaterialAsync(UserId, id, request, ct)).ToActionResult(this);
+
+    /// <summary>Başlıq, izah və son tarix — son tarixi uzatmaq buradandır.</summary>
+    [Authorize(Roles = Roles.Teacher)]
+    [HttpPut("assignments/{id:int}")]
+    public async Task<ActionResult> UpdateAssignment(int id, CreateAssignmentRequest request, CancellationToken ct) =>
+        (await _cloud.UpdateAssignmentAsync(UserId, id, request, ct)).ToActionResult(this);
+
+    [Authorize(Roles = Roles.Teacher)]
     [HttpDelete("courses/{id:int}")]
     public async Task<ActionResult> DeleteCourse(int id, CancellationToken ct) =>
         (await _cloud.DeleteCourseAsync(UserId, id, ct)).ToActionResult(this);

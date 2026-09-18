@@ -30,8 +30,8 @@ public static class SeoEndpoints
 
     private static readonly string[] DisallowedPaths =
     {
-        "/admin", "/cloud", "/security", "/login", "/login-2fa", "/register",
-        "/confirm-email", "/reset-password", "/forgot-password",
+        "/admin", "/cloud", "/security", "/profile", "/notifications", "/choose-group", "/login", "/login-2fa", "/register",
+        "/confirm-email", "/confirm-email-change", "/reset-password", "/forgot-password",
         "/announcements/new", "/not-found", "/forbidden", "/Error",
         "/account/", "/health"
     };

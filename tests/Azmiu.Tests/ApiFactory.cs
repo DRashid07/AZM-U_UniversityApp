@@ -6,6 +6,7 @@ using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
 using Azmiu.Shared.Dtos.Auth;
+using Azmiu.Shared.Enums;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -87,7 +88,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// <summary>E-poçtu təsdiqlənmiş tələbə hesabı birbaşa yaradılır (qeydiyyat axını ayrıca yoxlanılır).</summary>
     public Task<string> CreateStudentAsync(string? password = null) => CreateStudentAsync(null, password);
 
-    public async Task<string> CreateStudentAsync(int? groupId, string? password = null)
+    public async Task<string> CreateStudentAsync(int? groupId, string? password = null, AccountApproval approval = AccountApproval.Approved)
     {
         var email = $"student_{Guid.NewGuid():N}@test.azmiu";
         using var scope = Services.CreateScope();
@@ -99,6 +100,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             EmailConfirmed = true,
             FullName = "Test Tələbə",
             GroupId = groupId,
+            Approval = approval,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -127,6 +129,21 @@ public class ApiFactory : WebApplicationFactory<Program>
         Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(e => e.Description)));
         await users.AddToRoleAsync(user, Roles.Teacher);
         return email;
+    }
+
+    public async Task<Guid> UserIdAsync(string email)
+    {
+        using var scope = Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        return (await users.FindByEmailAsync(email))!.Id;
+    }
+
+    /// <summary>Məktubdakı portal linki (düymənin href-i) — məs. <c>/confirm-email-change?…</c>.</summary>
+    public static string LinkFrom(CapturedEmail email, string path)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(email.Body, "href=\"(?<url>[^\"]*" + System.Text.RegularExpressions.Regex.Escape(path) + "[^\"]*)\"");
+        Assert.True(match.Success, $"Məktubda {path} linki yoxdur.");
+        return System.Net.WebUtility.HtmlDecode(match.Groups["url"].Value);
     }
 
     /// <summary>Testlər üçün bazaya birbaşa müraciət (məs. son tarixi keçmişə çəkmək).</summary>

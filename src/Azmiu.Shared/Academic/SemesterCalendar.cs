@@ -1,3 +1,4 @@
+using Azmiu.Shared.Dtos.Schedule;
 using Azmiu.Shared.Enums;
 
 namespace Azmiu.Shared.Academic;
@@ -23,6 +24,33 @@ public static class SemesterCalendar
 
     public static WeekType Opposite(WeekType week) =>
         week == WeekType.Upper ? WeekType.Lower : WeekType.Upper;
+
+    /// <summary>Semestrin son günü qeyd olunmayıbsa: standart 15 tədris həftəsi, son gün 15-ci həftənin şənbəsidir.</summary>
+    public const int StandardWeeks = 15;
+
+    public static DateOnly DefaultEnd(DateOnly semesterStart) =>
+        MondayOf(semesterStart).AddDays(StandardWeeks * 7 - 2);
+
+    /// <summary>
+    /// Günün semestrdəki yeri. İmtahan sessiyası tədris dövründən sonra gəlir; sessiyadan və dərslərdən
+    /// kənar qalan günlər (məs. qış və yay) tətil sayılır.
+    /// </summary>
+    public static SemesterPhase PhaseOn(DateOnly date, DateOnly start, DateOnly end, DateOnly? examStart, DateOnly? examEnd)
+    {
+        if (examStart is { } es && examEnd is { } ee && date >= es && date <= ee)
+            return SemesterPhase.Exams;
+        if (date < start)
+            return SemesterPhase.BeforeStart;
+        return date <= end ? SemesterPhase.Teaching : SemesterPhase.Break;
+    }
+
+    /// <summary>Tarix bayram/tətil qeydinə düşürsə, həmin qeyd; yoxsa null.</summary>
+    public static HolidayDto? HolidayOn(IEnumerable<HolidayDto> holidays, DateOnly date) =>
+        holidays.FirstOrDefault(h => date >= h.StartDate && date <= h.EndDate);
+
+    /// <summary>Bu gün dərs keçirilirmi: tədris dövrüdür və bayram deyil.</summary>
+    public static bool IsTeachingDay(WeekInfoDto week, DateOnly date) =>
+        date >= week.SemesterStart && date <= week.SemesterEnd && HolidayOn(week.Holidays, date) is null;
 
     /// <summary>Dərs seçilmiş həftədə keçirilirmi? <see cref="WeekType.Both"/> seçimi hamısını göstərir.</summary>
     public static bool OccursIn(WeekType lessonWeek, WeekType selected) =>

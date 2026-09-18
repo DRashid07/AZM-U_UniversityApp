@@ -27,6 +27,36 @@ public static class Labels
         _ => "müh"
     };
 
+    public static string Source(AnnouncementSource source) => source switch
+    {
+        AnnouncementSource.University => "Rəsmi universitet elanı",
+        AnnouncementSource.Teacher => "Müəllim elanı",
+        _ => "Tələbə elanı"
+    };
+
+    public static string SourceShort(AnnouncementSource source) => source switch
+    {
+        AnnouncementSource.University => "Rəsmi",
+        AnnouncementSource.Teacher => "Müəllim",
+        _ => "Tələbə"
+    };
+
+    public static string SourceIcon(AnnouncementSource source) => source switch
+    {
+        AnnouncementSource.University => "fa-solid fa-building-columns",
+        AnnouncementSource.Teacher => "fa-solid fa-chalkboard-user",
+        _ => "fa-solid fa-user-group"
+    };
+
+    /// <summary>Semestrdən kənar dövrün adı (həftə kartında «Üst həftə» yerinə yazılır).</summary>
+    public static string Phase(SemesterPhase phase) => phase switch
+    {
+        SemesterPhase.BeforeStart => "Dərslər başlamayıb",
+        SemesterPhase.Exams => "İmtahan sessiyası",
+        SemesterPhase.Break => "Tətil",
+        _ => "Tədris dövrü"
+    };
+
     public static readonly AnnouncementCategory[] UniversityCategories =
     {
         AnnouncementCategory.General,
@@ -96,6 +126,31 @@ public static class Labels
         AuditActions.GroupCreated => "Qrup yaradıldı",
         AuditActions.GroupDeleted => "Qrup silindi",
         AuditActions.SemesterUpdated => "Semestr yeniləndi",
+        AuditActions.HolidayCreated => "Bayram günü əlavə edildi",
+        AuditActions.HolidayDeleted => "Bayram günü silindi",
+        AuditActions.StudentGroupChosen => "Tələbə qrup seçdi",
+        AuditActions.FacultyUpdated => "Fakültə dəyişdirildi",
+        AuditActions.GroupUpdated => "Qrup dəyişdirildi",
+        AuditActions.CoursesAdvanced => "Qrupların kursu artırıldı",
+        AuditActions.ScheduleImported => "Cədvəl fayldan yükləndi",
+        AuditActions.ScheduleCopied => "Cədvəl köçürüldü",
+        AuditActions.AnnouncementUpdated => "Elan redaktə edildi",
+        AuditActions.ReportResolved => "Şikayət qəbul edildi",
+        AuditActions.ReportDismissed => "Şikayət rədd edildi",
+        AuditActions.PasswordChanged => "Şifrə dəyişdirildi",
+        AuditActions.EmailChanged => "E-poçt dəyişdirildi",
+        AuditActions.AccountDeleted => "Hesab silindi",
+        AuditActions.UserApproved => "Hesab təsdiqləndi",
+        AuditActions.UserRejected => "Qeydiyyat rədd edildi",
+        AuditActions.UserBlocked => "Hesab bloklandı",
+        AuditActions.UserUnblocked => "Blok götürüldü",
+        AuditActions.UserGroupChanged => "Tələbənin qrupu dəyişdirildi",
+        AuditActions.AdminGranted => "Admin hüququ verildi",
+        AuditActions.AdminRevoked => "Admin hüququ götürüldü",
+        AuditActions.GroupRequestApproved => "Qrup dəyişmə sorğusu təsdiqləndi",
+        AuditActions.GroupRequestRejected => "Qrup dəyişmə sorğusu rədd edildi",
+        AuditActions.CourseUpdated => "Fənn dəyişdirildi",
+        AuditActions.AssignmentUpdated => "Tapşırıq dəyişdirildi",
         AuditActions.LessonCreated => "Dərs əlavə edildi",
         AuditActions.LessonUpdated => "Dərs dəyişdirildi",
         AuditActions.LessonDeleted => "Dərs silindi",
@@ -126,12 +181,73 @@ public static class Labels
         AuditActions.FacultyDeleted or AuditActions.GroupDeleted or AuditActions.LessonDeleted
             or AuditActions.AnnouncementDeleted or AuditActions.TwoFactorDisabled
             or AuditActions.CourseDeleted or AuditActions.MaterialDeleted or AuditActions.AssignmentDeleted
-            or AuditActions.TeacherDeleted => "bad",
+            or AuditActions.TeacherDeleted or AuditActions.HolidayDeleted
+            or AuditActions.AccountDeleted or AuditActions.UserRejected or AuditActions.UserBlocked
+            or AuditActions.AdminRevoked or AuditActions.ReportResolved => "bad",
         AuditActions.TwoFactorEnabled or AuditActions.RecoveryCodesRegenerated or AuditActions.PasswordReset
-            or AuditActions.TeacherCreated or AuditActions.TeacherInvited => "warn",
+            or AuditActions.TeacherCreated or AuditActions.TeacherInvited
+            or AuditActions.PasswordChanged or AuditActions.EmailChanged or AuditActions.AdminGranted
+            or AuditActions.ScheduleImported or AuditActions.CoursesAdvanced => "warn",
         AuditActions.FacultyCreated or AuditActions.GroupCreated or AuditActions.LessonCreated
-            or AuditActions.CourseCreated or AuditActions.MaterialUploaded or AuditActions.AssignmentCreated => "ok",
+            or AuditActions.CourseCreated or AuditActions.MaterialUploaded or AuditActions.AssignmentCreated
+            or AuditActions.HolidayCreated or AuditActions.UserApproved or AuditActions.UserUnblocked
+            or AuditActions.GroupRequestApproved => "ok",
         _ => "neu"
+    };
+
+    public static readonly ReportReason[] ReportReasons =
+        { ReportReason.Spam, ReportReason.Advertising, ReportReason.Offensive, ReportReason.PersonalData, ReportReason.Other };
+
+    public static string Report(ReportReason reason) => reason switch
+    {
+        ReportReason.Spam => "Spam və ya təkrar elan",
+        ReportReason.Advertising => "Reklam",
+        ReportReason.Offensive => "Təhqir və ya kobud dil",
+        ReportReason.PersonalData => "Başqasının şəxsi məlumatı",
+        _ => "Digər"
+    };
+
+    public static string ReportStatusLabel(ReportStatus status) => status switch
+    {
+        ReportStatus.Resolved => "Qəbul edildi",
+        ReportStatus.Dismissed => "Rədd edildi",
+        _ => "Baxılmayıb"
+    };
+
+    public static string RequestStatusLabel(RequestStatus status) => status switch
+    {
+        RequestStatus.Approved => "Təsdiqləndi",
+        RequestStatus.Rejected => "Rədd edildi",
+        _ => "Gözləyir"
+    };
+
+    public static string Approval(AccountApproval approval) => approval switch
+    {
+        AccountApproval.Pending => "Təsdiq gözləyir",
+        _ => "Təsdiqlənib"
+    };
+
+    /// <summary>Bildiriş növünün ikonu (Font Awesome).</summary>
+    public static string NotificationIcon(string type) => type switch
+    {
+        Dtos.Notifications.NotificationTypes.Assignment => "fa-solid fa-list-check",
+        Dtos.Notifications.NotificationTypes.Material => "fa-regular fa-file-pdf",
+        Dtos.Notifications.NotificationTypes.Deadline => "fa-regular fa-hourglass-half",
+        Dtos.Notifications.NotificationTypes.Grade => "fa-solid fa-star",
+        Dtos.Notifications.NotificationTypes.Submission => "fa-solid fa-inbox",
+        Dtos.Notifications.NotificationTypes.Announcement => "fa-solid fa-bullhorn",
+        Dtos.Notifications.NotificationTypes.Account => "fa-solid fa-user-shield",
+        Dtos.Notifications.NotificationTypes.GroupRequest => "fa-solid fa-users-rectangle",
+        Dtos.Notifications.NotificationTypes.Report => "fa-solid fa-flag",
+        _ => "fa-regular fa-bell"
+    };
+
+    public static string NotificationTone(string type) => type switch
+    {
+        Dtos.Notifications.NotificationTypes.Deadline or Dtos.Notifications.NotificationTypes.Report => "warn",
+        Dtos.Notifications.NotificationTypes.Grade or Dtos.Notifications.NotificationTypes.Account => "ok",
+        Dtos.Notifications.NotificationTypes.Announcement => "acc",
+        _ => "pri"
     };
 
     /// <summary>Sərbəst işin vəziyyəti: göndərilib / yoxlanılıb / son tarix keçib.</summary>

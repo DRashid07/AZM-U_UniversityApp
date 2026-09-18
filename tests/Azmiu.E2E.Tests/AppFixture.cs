@@ -90,14 +90,17 @@ public class AppFixture : IAsyncLifetime
 
     public HttpClient CreateApiClient() => new() { BaseAddress = new Uri(ApiUrl + "/") };
 
-    /// <summary>Qeydiyyat API ilə, təsdiq isə birbaşa bazada (məktub axını inteqrasiya testlərində yoxlanılır).</summary>
-    public async Task<string> RegisterConfirmedStudentAsync(string password)
+    /// <summary>
+    /// Qeydiyyat API ilə, e-poçtun təsdiqi isə birbaşa bazada (məktub axını inteqrasiya testlərində yoxlanılır).
+    /// Universitet e-poçtu (@azmiu.edu.az) ilə hesab dərhal təsdiqlənir, başqa ünvanla isə admin təsdiqini gözləyir.
+    /// </summary>
+    public async Task<string> RegisterConfirmedStudentAsync(string password, bool universityEmail = false)
     {
         using var api = CreateApiClient();
         var faculties = await api.GetFromJsonAsync<List<FacultyItem>>("api/academic/faculties");
         var groupId = faculties!.SelectMany(f => f.Groups).First().Id;
 
-        var email = $"e2e_{Guid.NewGuid():N}@e2e.azmiu";
+        var email = $"e2e_{Guid.NewGuid():N}@{(universityEmail ? "azmiu.edu.az" : "e2e.azmiu")}";
         using var register = await api.PostAsJsonAsync("api/auth/register", new
         {
             fullName = "Sınaq Tələbə",
@@ -124,6 +127,17 @@ public class AppFixture : IAsyncLifetime
         }
 
         throw new TimeoutException($"Qeydiyyat outbox-da tamamlanmadı: {email}{Environment.NewLine}{Logs}");
+    }
+
+    /// <summary>Tələbənin qrupunu bazada boşaldır — admin qrupu silmiş kimi (GroupId → NULL, cookie isə köhnə qalır).</summary>
+    public async Task ClearStudentGroupAsync(string email)
+    {
+        await using var connection = new SqliteConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE AspNetUsers SET GroupId = NULL WHERE NormalizedEmail = upper($email)";
+        command.Parameters.AddWithValue("$email", email);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
     }
 
     public string Logs

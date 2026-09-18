@@ -186,6 +186,27 @@ public static class AccountEndpoints
             return Results.LocalRedirect($"/login?email={Enc(request.Email)}&notice={NoticePasswordReset}");
         }).RequireRateLimiting("password-reset");
 
+        // Qrupu silinmiş tələbə yeni qrup seçir. Cookie-dəki qrup claim-ləri də yenilənir: sessiya (sid) eyni qalır.
+        group.MapPost("/group", async (HttpContext ctx, AccountApiClient account, IAntiforgery antiforgery) =>
+        {
+            if (ctx.User.Identity?.IsAuthenticated != true)
+                return Results.LocalRedirect("/login?returnUrl=%2Fchoose-group");
+
+            if (!await IsValidAntiforgeryAsync(ctx, antiforgery))
+                return Results.LocalRedirect("/choose-group?error=" + Enc("Sessiya etibarsızdır. Yenidən cəhd edin."));
+
+            var form = await ctx.Request.ReadFormAsync();
+            if (!int.TryParse(form["groupId"], out var groupId) || groupId < 1)
+                return Results.LocalRedirect("/choose-group?error=" + Enc("Qrupunu seç."));
+
+            var result = await account.ChooseGroupAsync(groupId);
+            if (!result.Succeeded || result.Value is null)
+                return Results.LocalRedirect("/choose-group?error=" + Enc(result.Error ?? "Qrup yadda saxlanmadı."));
+
+            await RefreshGroupClaimsAsync(ctx, result.Value);
+            return Results.LocalRedirect("/schedule?joined=1");
+        });
+
         group.MapPost("/logout", async (HttpContext ctx, AuthApiClient authApi, ITokenStore store, IAntiforgery antiforgery) =>
         {
             if (!await IsValidAntiforgeryAsync(ctx, antiforgery))
@@ -243,6 +264,26 @@ public static class AccountEndpoints
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
             new AuthenticationProperties { IsPersistent = true });
+    }
+
+    private static async Task RefreshGroupClaimsAsync(HttpContext ctx, UserDto user)
+    {
+        var auth = await ctx.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        if (!auth.Succeeded || auth.Principal is null)
+            return;
+
+        var claims = auth.Principal.Claims
+            .Where(c => c.Type is not (BffClaims.GroupId or BffClaims.GroupCode))
+            .ToList();
+        if (user.GroupId is { } groupId)
+            claims.Add(new Claim(BffClaims.GroupId, groupId.ToString()));
+        if (!string.IsNullOrWhiteSpace(user.GroupCode))
+            claims.Add(new Claim(BffClaims.GroupCode, user.GroupCode));
+
+        await ctx.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)),
+            auth.Properties);
     }
 
     private static string? ReadTwoFactorCookie(HttpContext ctx, IDataProtectionProvider dataProtection)

@@ -1,6 +1,9 @@
 using System.Security.Claims;
 using Azmiu.Api.Auth;
+using Azmiu.Api.Common;
+using Azmiu.Api.Profile;
 using Azmiu.Shared.Dtos.Auth;
+using Azmiu.Shared.Dtos.Profile;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -159,5 +162,21 @@ public class AuthController : ControllerBase
 
         var me = await _auth.GetMeAsync(id, ct);
         return me is null ? Unauthorized() : Ok(me);
+    }
+
+    /// <summary>Yeni e-poçta gedən linkdən — link başqa brauzerdə açıla bilər, giriş tələb olunmur.</summary>
+    [AllowAnonymous]
+    [HttpPost("confirm-email-change")]
+    public async Task<ActionResult> ConfirmEmailChange(ConfirmEmailChangeRequest request, [FromServices] IProfileService profile, CancellationToken ct) =>
+        (await profile.ConfirmEmailChangeAsync(request, Ip, ct)).ToActionResult(this);
+
+    [Authorize(Roles = Roles.Student)]
+    [HttpPut("me/group")]
+    public async Task<ActionResult> ChooseGroup(ChooseGroupRequest request, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } id)
+            return Unauthorized();
+
+        return (await _auth.ChooseGroupAsync(id, request.GroupId, ct)).ToActionResult(this);
     }
 }

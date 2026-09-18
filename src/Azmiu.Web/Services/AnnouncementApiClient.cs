@@ -30,6 +30,12 @@ public class AnnouncementApiClient : ApiClientBase
     public Task<ApiResult<AnnouncementDto>> CreateAsync(CreateAnnouncementRequest request, CancellationToken ct = default) =>
         SendForResultAsync<AnnouncementDto>(HttpMethod.Post, "api/announcements", request, ct);
 
+    public Task<ApiResult<AnnouncementDto>> UpdateAsync(int id, CreateAnnouncementRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<AnnouncementDto>(HttpMethod.Put, $"api/announcements/{id}", request, ct);
+
+    public Task<ApiResult<bool>> ReportAsync(int id, CreateReportRequest request, CancellationToken ct = default) =>
+        SendForResultAsync<bool>(HttpMethod.Post, $"api/announcements/{id}/report", request, ct);
+
     public Task<ApiResult<bool>> DeleteAsync(int id, CancellationToken ct = default) =>
         SendForResultAsync<bool>(HttpMethod.Delete, $"api/announcements/{id}", null, ct);
 

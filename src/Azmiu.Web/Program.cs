@@ -136,6 +136,9 @@ builder.Services.AddHttpClient<AuthApiClient>(client =>
     client.BaseAddress = new Uri(apiBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("ApiClients:AuthTimeoutSeconds") ?? 15);
 });
+builder.Services.AddHttpClient<AccountApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+builder.Services.AddHttpClient<ProfileApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+builder.Services.AddHttpClient<NotificationApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<AcademicApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<ScheduleApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<AnnouncementApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
@@ -225,6 +228,7 @@ app.UseRateLimiter();
 
 app.MapAccountEndpoints();
 app.MapCloudEndpoints();
+app.MapAdminFileEndpoints();
 app.MapSeoEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

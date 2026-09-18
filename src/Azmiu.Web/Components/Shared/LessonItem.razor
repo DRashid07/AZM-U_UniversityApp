@@ -21,9 +21,19 @@
         </div>
         <b class="az-lesson-subject">@Lesson.Subject</b>
         <div class="az-lesson-meta">
-            @if (!string.IsNullOrWhiteSpace(Lesson.Teacher))
+            @if (Groups is { Count: > 0 })
             {
-                <span><i class="fa-solid fa-user-tie" aria-hidden="true"></i> @Lesson.Teacher</span>
+                <span class="az-lesson-groups"><i class="fa-solid fa-users" aria-hidden="true"></i> @string.Join(", ", Groups)</span>
+            }
+            else if (!string.IsNullOrWhiteSpace(Lesson.Teacher))
+            {
+                <span>
+                    <i class="fa-solid fa-user-tie" aria-hidden="true"></i> @Lesson.Teacher
+                    @if (ShowAccountLink && Lesson.TeacherId is not null)
+                    {
+                        <i class="fa-solid fa-link az-lesson-linked" title="Müəllim hesabına bağlıdır" aria-label="Müəllim hesabına bağlıdır"></i>
+                    }
+                </span>
             }
             @if (!string.IsNullOrWhiteSpace(Lesson.Room))
             {
@@ -38,5 +48,12 @@
     [Parameter, EditorRequired] public LessonDto Lesson { get; set; } = default!;
     [Parameter] public bool Dimmed { get; set; }
     [Parameter] public bool IsNow { get; set; }
+
+    /// <summary>Müəllimin cədvəlində: dərsin keçirildiyi qrup(lar) — müəllim adı əvəzinə göstərilir.</summary>
+    [Parameter] public IReadOnlyList<string>? Groups { get; set; }
+
+    /// <summary>Admin panelində: dərsin müəllim hesabına bağlı olduğunu işarələ.</summary>
+    [Parameter] public bool ShowAccountLink { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

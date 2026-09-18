@@ -10,8 +10,11 @@ using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
 using Azmiu.Api.Hosting;
+using Azmiu.Api.Notifications;
 using Azmiu.Api.OpenApi;
 using Azmiu.Api.Outbox;
+using Azmiu.Api.Profile;
+using Azmiu.Api.Reports;
 using Azmiu.Api.Schedule;
 using Azmiu.Api.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -75,11 +78,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.Events = new JwtBearerEvents
         {
             // İkinci qat: xüsusi təyinatlı token (purpose claim) heç vaxt access token sayılmır.
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
                 if (context.Principal?.HasClaim(c => c.Type == TokenService.PurposeClaim) == true)
+                {
                     context.Fail("Bu token giriş üçün deyil.");
-                return Task.CompletedTask;
+                    return;
+                }
+
+                // Admin bloku access tokenin vaxtı bitənə qədər gözləmir.
+                var sub = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (Guid.TryParse(sub, out var userId) &&
+                    await context.HttpContext.RequestServices.GetRequiredService<BlockedUsers>().IsBlockedAsync(userId, context.HttpContext.RequestAborted))
+                    context.Fail("Hesab bloklanıb.");
             }
         };
     });
@@ -131,6 +142,17 @@ builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
 builder.Services.AddScoped<ITeacherAdminService, TeacherAdminService>();
 builder.Services.AddAzmiuFileStorage(builder.Configuration);
 builder.Services.AddScoped<ICloudService, CloudService>();
+builder.Services.AddSingleton<PortalUrls>();
+builder.Services.AddSingleton<BlockedUsers>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<DeadlineReminders>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<IAccountRemoval, AccountRemoval>();
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IScheduleTransferService, ScheduleTransferService>();
+if (runMode == HostRunMode.Normal)
+    builder.Services.AddHostedService<DeadlineReminderService>();
 
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
 builder.Services.AddControllers();

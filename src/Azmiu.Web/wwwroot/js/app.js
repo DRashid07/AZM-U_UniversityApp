@@ -410,6 +410,10 @@
         },
         confirm: function (message) {
             return window.confirm(message);
+        },
+        // Qısa mətn (bloklama səbəbi, rədd qeydi). Ləğv edilərsə null qaytarır.
+        prompt: function (message, value) {
+            return window.prompt(message, value || '');
         }
     };
 })();

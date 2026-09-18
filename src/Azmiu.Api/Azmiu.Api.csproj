@@ -13,6 +13,8 @@
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <!-- Bulud faylları (dərs materialları, sərbəst işlər) Azure-da Blob konteynerindədir -->
     <PackageReference Include="Azure.Storage.Blobs" Version="12.26.0" />
+    <!-- Cədvəlin Excel (.xlsx) faylından idxalı və ixracı (MIT) -->
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.9" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.9" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.8" />

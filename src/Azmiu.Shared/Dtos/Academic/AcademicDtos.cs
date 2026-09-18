@@ -19,6 +19,31 @@ public class GroupDto
     public int LessonCount { get; set; }
 }
 
+/// <summary>
+/// Qrup silinəndə birlikdə gedənlər (admin təsdiqdən əvvəl görür): dərslər, bulud fənləri və onların
+/// materialları, tapşırıqları, tələbələrin göndərdiyi işlər. Tələbə hesabları silinmir, qrupsuz qalır.
+/// </summary>
+public class GroupUsageDto
+{
+    public int GroupId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public int Lessons { get; set; }
+    public int Students { get; set; }
+    public int Courses { get; set; }
+    public int Materials { get; set; }
+    public int Assignments { get; set; }
+    public int Submissions { get; set; }
+}
+
+/// <summary>Yeni tədris ili: bütün qrupların kursu bir vahid artır (qrupun kodu və tələbələri qalır).</summary>
+public class AdvanceCoursesResultDto
+{
+    public int Advanced { get; set; }
+
+    /// <summary>Artıq son kursda (6-cı) olan qruplar — onlar dəyişmir, adətən məzun qrupudur.</summary>
+    public List<string> AtLastCourse { get; set; } = new();
+}
+
 public class CreateFacultyRequest
 {
     [Required(ErrorMessage = "Fakültənin adı vacibdir.")]

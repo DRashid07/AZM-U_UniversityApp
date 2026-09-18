@@ -1,0 +1,87 @@
+@page "/choose-group"
+@attribute [Authorize(Roles = "Student")]
+@inject AcademicApiClient AcademicApi
+@inject AccountApiClient AccountApi
+@inject AuthenticationStateProvider AuthState
+
+@* Qrupu silinmiş (və ya heç təyin olunmamış) tələbə qrupunu özü seçir. Forma /account/group-a gedir:
+   qrup API-də yadda saxlanır və cookie-dəki qrup məlumatı yenilənir. *@
+
+<PageTitle>Qrupunu seç | AZMİU</PageTitle>
+
+<SiteHeader />
+
+<main class="az-auth">
+    <div class="az-auth-card is-wide">
+        <div class="az-auth-head">
+            <span class="az-auth-icon"><i class="fa-solid fa-users-rectangle" aria-hidden="true"></i></span>
+            <h1>Qrupunu seç</h1>
+            <p>Cədvəl, «Bu günün dərsləri» və bulud qrupuna görə açılır</p>
+        </div>
+
+        @if (_group is { IsMissing: false })
+        {
+            <div class="az-alert ok" role="status">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                <span>Qrupun artıq təyin olunub: <b>@_group.Code</b>. Dəyişmək lazımdırsa, tədris şöbəsinə müraciət et.</span>
+            </div>
+            <a class="az-btn az-btn-lg az-btn-block" href="/schedule"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ keç</a>
+        }
+        else
+        {
+            <div class="az-alert warn">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <span>Qrupun silinib və ya hələ təyin olunmayıb. Öz qrupunu seç — bir dəfə seçildikdən sonra onu yalnız tədris şöbəsi dəyişə bilər.</span>
+            </div>
+
+            <div class="az-alert" role="alert" hidden="@string.IsNullOrEmpty(Error)">
+                <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@Error</span>
+            </div>
+
+            <form method="post" action="/account/group" class="az-form">
+                <AntiforgeryToken />
+
+                <label class="az-field">
+                    <span class="az-label">Fakültə və qrup</span>
+                    <select class="az-select" name="groupId" required>
+                        <option value="">Qrupunu seç…</option>
+                        @foreach (var faculty in _faculties)
+                        {
+                            <optgroup label="@faculty.Name">
+                                @foreach (var group in faculty.Groups)
+                                {
+                                    <option value="@group.Id">@group.Code — @Format.Ordinal(group.Course) kurs</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                    @if (_faculties.Count == 0)
+                    {
+                        <span class="az-hint">Qrup siyahısı yüklənmədi. Səhifəni bir az sonra yeniləyin.</span>
+                    }
+                </label>
+
+                <button type="submit" class="az-btn az-btn-lg az-btn-block">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i> Yadda saxla
+                </button>
+            </form>
+        }
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+
+    private List<FacultyDto> _faculties = new();
+    private StudentGroup? _group;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        var groupTask = AccountApi.GetStudentGroupAsync(state.User);
+        _faculties = await AcademicApi.GetFacultiesAsync();
+        _group = await groupTask;
+    }
+}

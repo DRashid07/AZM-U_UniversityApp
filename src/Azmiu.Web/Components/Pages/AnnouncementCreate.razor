@@ -1,27 +1,34 @@
 @page "/announcements/new"
+@page "/announcements/{Id:int}/edit"
 @rendermode InteractiveServer
 @attribute [Authorize]
 @inject AnnouncementApiClient AnnouncementApi
 @inject AcademicApiClient AcademicApi
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
+@inject AccountApiClient AccountApi
 
-<PageTitle>Elan yarat | AZMİU</PageTitle>
+<PageTitle>@(IsEdit ? "Elanı redaktə et" : "Elan yarat") | AZMİU</PageTitle>
 
 <SiteHeader Section="announcements" />
 
 <main class="az-page">
-    <a class="az-back" href="/announcements"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Elanlara qayıt</a>
+    <a class="az-back" href="@(IsEdit ? $"/announcements/{Id}" : "/announcements")"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> @(IsEdit ? "Elana qayıt" : "Elanlara qayıt")</a>
 
     <header class="az-form-hero">
-        <h1>Yeni elan</h1>
-        <p>@(_model.Official ? "Rəsmi elan bütün tələbələrə «Universitet elanları» bölməsində göstəriləcək." : "Elanın dərhal «Tələbə elanları» bölməsində görünəcək.")</p>
+        <h1>@(IsEdit ? "Elanı redaktə et" : "Yeni elan")</h1>
+        <p>@HeroText</p>
     </header>
+
+    @if (_pendingApproval)
+    {
+        <PendingApprovalAlert ShowProfileLink="true" />
+    }
 
     <div class="az-create">
         <EditForm EditContext="_editContext" OnValidSubmit="SubmitAsync" class="az-card az-create-form">
             @* Səhifə interaktiv olana qədər forma sönülüdür: prerenderdə yazılan mətn circuit qoşulanda itir. *@
-            <fieldset class="az-fieldset" disabled="@(!_ready)">
+            <fieldset class="az-fieldset" disabled="@(!_ready || _blocked)">
             <DataAnnotationsValidator />
 
             <div class="az-card-b az-form">
@@ -30,7 +37,7 @@
                     <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
                 }
 
-                @if (_isAdmin)
+                @if (_isAdmin && !IsEdit)
                 {
                     <label class="az-check az-official">
                         <InputCheckbox @bind-Value="_model.Official" @bind-Value:after="OnOfficialChanged" />
@@ -78,7 +85,7 @@
                     </span>
                 </label>
 
-                @if (_model.Official)
+                @if (StaffMode)
                 {
                     <label class="az-field">
                         <span class="az-label">Hədəf fakültə</span>
@@ -103,15 +110,15 @@
                 }
 
                 <div class="az-create-actions">
-                    <a class="az-btn az-btn-ghost" href="/announcements">Ləğv et</a>
+                    <a class="az-btn az-btn-ghost" href="@(IsEdit ? $"/announcements/{Id}" : "/announcements")">Ləğv et</a>
                     <button type="submit" class="az-btn" disabled="@_saving">
                         @if (_saving)
                         {
-                            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> <span>Dərc olunur…</span>
+                            <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> <span>@(IsEdit ? "Yadda saxlanılır…" : "Dərc olunur…")</span>
                         }
                         else
                         {
-                            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> <span>Dərc et</span>
+                            <i class="fa-solid @(IsEdit ? "fa-floppy-disk" : "fa-paper-plane")" aria-hidden="true"></i> <span>@(IsEdit ? "Yadda saxla" : "Dərc et")</span>
                         }
                     </button>
                 </div>
@@ -143,10 +150,14 @@
 <SiteFooter />
 
 @code {
+    /// <summary>Redaktə rejimi: <c>/announcements/{Id}/edit</c>. Elanın növü (rəsmi / müəllim / tələbə) dəyişmir.</summary>
+    [Parameter] public int? Id { get; set; }
+
     private readonly CreateAnnouncementRequest _model = new() { Category = AnnouncementCategory.LostFound };
     private EditContext _editContext = default!;
     private List<FacultyDto> _faculties = new();
     private bool _isAdmin;
+    private bool _isTeacher;
     private bool _saving;
 
     // Səhifə əvvəlcə statik render olunur: circuit qoşulana qədər forma sönülü qalır
@@ -156,18 +167,43 @@
     private string _authorName = string.Empty;
     private string? _authorGroup;
 
-    private AnnouncementCategory[] Categories => _model.Official ? Labels.UniversityCategories : Labels.StudentCategories;
+    // Redaktə olunan elan: tapılmadısa və ya istifadəçinin deyilsə forma bağlı qalır.
+    private AnnouncementDto? _editing;
+    private bool _blocked;
+    private bool _pendingApproval;
+
+    private bool IsEdit => Id is not null;
+
+    // Admin «rəsmi» seçəndə və müəllim həmişə universitet lentinə yazır: universitet kateqoriyaları, hədəf fakültə.
+    private bool StaffMode => _editing is not null ? _editing.Source.IsStaff() : _isTeacher || _model.Official;
+
+    private AnnouncementCategory[] Categories => StaffMode ? Labels.UniversityCategories : Labels.StudentCategories;
+
+    private AnnouncementSource PreviewSource => _editing?.Source
+        ?? (_model.Official ? AnnouncementSource.University
+            : _isTeacher ? AnnouncementSource.Teacher
+            : AnnouncementSource.Student);
+
+    private string HeroText => IsEdit
+        ? "Dəyişiklik dərhal görünəcək — elanda «redaktə olunub» qeydi olacaq."
+        : PreviewSource switch
+        {
+            AnnouncementSource.University => "Rəsmi elan bütün tələbələrə «Universitet elanları» bölməsində göstəriləcək.",
+            AnnouncementSource.Teacher => "Elanın «Universitet elanları» bölməsində «Müəllim elanı» kimi görünəcək.",
+            _ => "Elanın dərhal «Tələbə elanları» bölməsində görünəcək."
+        };
 
     private AnnouncementDto Preview => new()
     {
         Title = string.IsNullOrWhiteSpace(_model.Title) ? "Elanın başlığı burada görünəcək" : _model.Title,
         Body = string.IsNullOrWhiteSpace(_model.Body) ? "Mətnin ilk sətirləri kartda qısa şəkildə göstərilir." : _model.Body,
         Category = _model.Category,
-        Source = _model.Official ? AnnouncementSource.University : AnnouncementSource.Student,
-        FacultyName = _model.Official ? _faculties.FirstOrDefault(f => f.Id == _model.FacultyId)?.Name : null,
-        AuthorName = _authorName,
-        AuthorGroup = _model.Official ? null : _authorGroup,
-        CreatedAt = DateTime.UtcNow
+        Source = PreviewSource,
+        FacultyName = StaffMode ? _faculties.FirstOrDefault(f => f.Id == _model.FacultyId)?.Name : null,
+        AuthorName = _editing?.AuthorName ?? _authorName,
+        AuthorGroup = StaffMode ? null : _editing?.AuthorGroup ?? _authorGroup,
+        IsPinned = _editing?.IsPinned ?? false,
+        CreatedAt = _editing?.CreatedAt ?? DateTime.UtcNow
     };
 
 
@@ -186,15 +222,44 @@
 
         var state = await AuthState.GetAuthenticationStateAsync();
         _isAdmin = state.User.IsInRole("Admin");
+        _isTeacher = state.User.IsInRole("Teacher");
         _authorName = state.User.Identity?.Name ?? "Siz";
         _authorGroup = state.User.FindFirst(BffClaims.GroupCode)?.Value;
 
-        if (_isAdmin)
+        if (Id is { } id)
         {
-            _model.Official = true;
-            _model.Category = AnnouncementCategory.General;
-            _faculties = await AcademicApi.GetFacultiesAsync();
+            _editing = await AnnouncementApi.GetAsync(id);
+            if (_editing is null || !_editing.CanEdit)
+            {
+                (_blocked, _editing) = (true, null);
+                _error = "Elan tapılmadı və ya onu redaktə etmək icazəniz yoxdur.";
+                return;
+            }
+
+            _model.Title = _editing.Title;
+            _model.Body = _editing.Body;
+            _model.Category = _editing.Category;
+            _model.ContactInfo = _editing.ContactInfo;
+            _model.FacultyId = _editing.FacultyId;
+            _model.Official = _editing.Source == AnnouncementSource.University;
         }
+        else
+        {
+            // Təsdiq gözləyən tələbə hələ elan yerləşdirə bilmir — API də rədd edir, forma əvvəlcədən bağlanır.
+            if ((await AccountApi.GetStudentGroupAsync(state.User))?.PendingApproval == true)
+            {
+                (_pendingApproval, _blocked) = (true, true);
+                return;
+            }
+
+            if (_isAdmin)
+                _model.Official = true;
+            if (StaffMode)
+                _model.Category = _isTeacher ? AnnouncementCategory.Academic : AnnouncementCategory.General;
+        }
+
+        if (StaffMode)
+            _faculties = await AcademicApi.GetFacultiesAsync();
     }
 
     private void OnOfficialChanged()
@@ -212,16 +277,18 @@
 
     private async Task SubmitAsync()
     {
-        if (_saving)
+        if (_saving || _blocked)
             return;
 
         _saving = true;
         _error = null;
 
-        var result = await AnnouncementApi.CreateAsync(_model);
+        var result = Id is { } id
+            ? await AnnouncementApi.UpdateAsync(id, _model)
+            : await AnnouncementApi.CreateAsync(_model);
         if (result.Succeeded && result.Value is not null)
         {
-            Nav.NavigateTo($"/announcements/{result.Value.Id}?created=1");
+            Nav.NavigateTo($"/announcements/{result.Value.Id}?{(IsEdit ? "updated" : "created")}=1");
             return;
         }
 

@@ -48,6 +48,15 @@ public class AcademicController : ControllerBase
     }
 
     [Authorize(Roles = Roles.Admin)]
+    [HttpPut("faculties/{id:int}")]
+    public async Task<ActionResult> UpdateFaculty(int id, CreateFacultyRequest request, CancellationToken ct)
+    {
+        var result = await _academic.UpdateFacultyAsync(id, request, ct);
+        await EvictAsync(ct);
+        return result.ToActionResult(this);
+    }
+
+    [Authorize(Roles = Roles.Admin)]
     [HttpDelete("faculties/{id:int}")]
     public async Task<ActionResult> DeleteFaculty(int id, CancellationToken ct)
     {
@@ -63,6 +72,33 @@ public class AcademicController : ControllerBase
         var result = await _academic.CreateGroupAsync(request, ct);
         await EvictAsync(ct);
         return result.ToActionResult(this);
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPut("groups/{id:int}")]
+    public async Task<ActionResult> UpdateGroup(int id, CreateGroupRequest request, CancellationToken ct)
+    {
+        var result = await _academic.UpdateGroupAsync(id, request, ct);
+        await EvictAsync(ct);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>Yeni tədris ili: bütün qrupların kursu bir vahid artır.</summary>
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPost("groups/advance-course")]
+    public async Task<ActionResult<AdvanceCoursesResultDto>> AdvanceCourses(CancellationToken ct)
+    {
+        var result = await _academic.AdvanceCoursesAsync(ct);
+        await EvictAsync(ct);
+        return Ok(result);
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("groups/{id:int}/usage")]
+    public async Task<ActionResult<GroupUsageDto>> GetGroupUsage(int id, CancellationToken ct)
+    {
+        var usage = await _academic.GetGroupUsageAsync(id, ct);
+        return usage is null ? NotFound(new { error = "Qrup tapılmadı." }) : Ok(usage);
     }
 
     [Authorize(Roles = Roles.Admin)]
@@ -88,7 +124,30 @@ public class AcademicController : ControllerBase
         return Ok(updated);
     }
 
-    // Qrup və semestr dəyişikliyi həftə tipini və qrupların cədvəlini də dəyişir.
+    [OutputCache(PolicyName = OutputCachePolicies.Academic)]
+    [HttpGet("holidays")]
+    public async Task<ActionResult<List<HolidayDto>>> GetHolidays(CancellationToken ct) =>
+        Ok(await _semester.GetHolidaysAsync(ct));
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpPost("holidays")]
+    public async Task<ActionResult> CreateHoliday(CreateHolidayRequest request, CancellationToken ct)
+    {
+        var result = await _semester.CreateHolidayAsync(request, ct);
+        await EvictAsync(ct);
+        return result.ToActionResult(this);
+    }
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpDelete("holidays/{id:int}")]
+    public async Task<ActionResult> DeleteHoliday(int id, CancellationToken ct)
+    {
+        var result = await _semester.DeleteHolidayAsync(id, ct);
+        await EvictAsync(ct);
+        return result.ToActionResult(this);
+    }
+
+    // Qrup, semestr və bayram dəyişikliyi həftə məlumatını və qrupların cədvəlini də dəyişir.
     private async Task EvictAsync(CancellationToken ct)
     {
         await _cache.EvictByTagAsync(OutputCachePolicies.Academic, ct);

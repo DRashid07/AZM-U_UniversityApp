@@ -3,7 +3,7 @@
 <div class="az-hero">
     <div class="az-hero-text">
         <span class="az-eyebrow">
-            <i class="fa-solid @EyebrowIcon" aria-hidden="true"></i> @Eyebrow
+            <i class="@EyebrowIcon" aria-hidden="true"></i> @Eyebrow
         </span>
         <h2>@Item.Title</h2>
         <p>@Format.Excerpt(Item.Body)</p>
@@ -11,7 +11,7 @@
             <a class="az-btn az-btn-lg" href="/announcements/@Item.Id"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Elanı oxu</a>
             @if (IsOfficial)
             {
-                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements?tab=university"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Rəsmi elanlar</a>
+                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements?tab=university"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet elanları</a>
             }
             else
             {
@@ -24,8 +24,8 @@
         <div class="az-week @(IsOfficial ? "tone-pri" : "tone-acc")">
             <div class="az-week-top">
                 <span class="az-week-kicker">
-                    <i class="fa-solid @(IsOfficial ? "fa-building-columns" : "fa-user-group")" aria-hidden="true"></i>
-                    @(IsOfficial ? "Rəsmi elan" : "Tələbə elanı")
+                    <i class="@Labels.SourceIcon(Item.Source)" aria-hidden="true"></i>
+                    @(Item.Source == AnnouncementSource.University ? "Rəsmi elan" : Labels.Source(Item.Source))
                 </span>
                 <time class="az-week-range" datetime="@Item.CreatedAt.ToString("O")">@Format.Ago(Item.CreatedAt)</time>
             </div>
@@ -59,15 +59,17 @@
 @code {
     [Parameter, EditorRequired] public AnnouncementDto Item { get; set; } = default!;
 
-    private bool IsOfficial => Item.Source == AnnouncementSource.University;
+    // Rəsmi və müəllim elanı universitet lentindəndir — slayd eyni quruluşdadır, yalnız etiket fərqlənir.
+    private bool IsOfficial => Item.Source.IsStaff();
 
-    private string Eyebrow => IsOfficial
-        ? (Item.IsPinned ? "Sancaqlanmış rəsmi elan" : "Son rəsmi elan")
-        : "Yeni tələbə elanı";
+    private string Eyebrow => Item.Source switch
+    {
+        AnnouncementSource.University => Item.IsPinned ? "Sancaqlanmış rəsmi elan" : "Son rəsmi elan",
+        AnnouncementSource.Teacher => Item.IsPinned ? "Sancaqlanmış müəllim elanı" : "Müəllim elanı",
+        _ => "Yeni tələbə elanı"
+    };
 
-    private string EyebrowIcon => IsOfficial
-        ? (Item.IsPinned ? "fa-thumbtack" : "fa-building-columns")
-        : "fa-user-group";
+    private string EyebrowIcon => Item.IsPinned && IsOfficial ? "fa-solid fa-thumbtack" : Labels.SourceIcon(Item.Source);
 
     private string AuthorLine => string.IsNullOrWhiteSpace(Item.AuthorGroup)
         ? Item.AuthorName

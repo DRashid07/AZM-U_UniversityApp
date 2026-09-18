@@ -64,8 +64,16 @@ public class RefreshTokenService : IRefreshTokenService
 
         if (stored.IsRevoked)
         {
-            await RevokeAllForUserAsync(stored.UserId, ip, "Ləğv olunmuş token təkrar istifadə edildi.", ct);
-            return RefreshRotationResult.Fail("Refresh token təkrar istifadə aşkarlandı.");
+            // Rotasiya ilə əvəzlənmiş token ikinci dəfə gəlirsə, onu başqası da işlədir (oğurluq) — bütün sessiyalar bağlanır.
+            // Çıxış, şifrə dəyişikliyi və ya blokla ləğv edilmiş token isə sadəcə keçmir: əks halda şifrəni dəyişən
+            // istifadəçinin köhnə cihazı refresh edəndə təzə açılmış sessiyası da bağlanardı.
+            if (stored.ReplacedByTokenHash is not null)
+            {
+                await RevokeAllForUserAsync(stored.UserId, ip, "Ləğv olunmuş token təkrar istifadə edildi.", ct);
+                return RefreshRotationResult.Fail("Refresh token təkrar istifadə aşkarlandı.");
+            }
+
+            return RefreshRotationResult.Fail("Sessiya bağlanıb. Yenidən daxil olun.");
         }
 
         if (stored.IsExpired)

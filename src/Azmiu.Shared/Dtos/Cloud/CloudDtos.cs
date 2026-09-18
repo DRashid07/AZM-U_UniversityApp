@@ -70,6 +70,20 @@ public class CreateCourseRequest
     public int GroupId { get; set; }
 }
 
+public class UpdateCourseRequest
+{
+    [Required(ErrorMessage = "Fənnin adı vacibdir.")]
+    [StringLength(150, MinimumLength = 3, ErrorMessage = "Fənnin adı 3–150 simvol olmalıdır.")]
+    public string Subject { get; set; } = string.Empty;
+}
+
+public class UpdateMaterialRequest
+{
+    [Required(ErrorMessage = "Başlıq vacibdir.")]
+    [StringLength(150, MinimumLength = 2, ErrorMessage = "Başlıq 2–150 simvol olmalıdır.")]
+    public string Title { get; set; } = string.Empty;
+}
+
 public class MaterialDto
 {
     public int Id { get; set; }

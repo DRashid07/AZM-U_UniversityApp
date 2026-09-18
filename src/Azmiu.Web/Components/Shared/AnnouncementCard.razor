@@ -1,4 +1,4 @@
-<a class="az-ann @(Item.IsPinned ? "is-pinned" : null) @(Item.Source == AnnouncementSource.University ? "is-official" : "is-student") @(Compact ? "is-compact" : null)"
+<a class="az-ann @(Item.IsPinned ? "is-pinned" : null) @(Item.Source.IsStaff() ? "is-official" : "is-student") @(Compact ? "is-compact" : null)"
    href="/announcements/@Item.Id">
     <span class="az-ann-icon tone-@Labels.CategoryTone(Item.Category)" aria-hidden="true">
         <i class="@Labels.CategoryIcon(Item.Category)"></i>
@@ -10,9 +10,9 @@
             {
                 <span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span>
             }
-            @if (Item.Source == AnnouncementSource.University)
+            @if (Item.Source.IsStaff())
             {
-                <span class="az-pill ok"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Rəsmi</span>
+                <span class="az-pill @(Item.Source == AnnouncementSource.University ? "ok" : "pri")"><i class="@Labels.SourceIcon(Item.Source)" aria-hidden="true"></i> @Labels.SourceShort(Item.Source)</span>
             }
             <span class="az-pill tone-@Labels.CategoryTone(Item.Category)">@Labels.Category(Item.Category)</span>
             @if (!string.IsNullOrWhiteSpace(Item.FacultyName))

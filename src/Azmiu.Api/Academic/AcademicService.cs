@@ -15,7 +15,11 @@ public interface IAcademicService
     Task<GroupDto?> GetGroupAsync(int id, CancellationToken ct = default);
     Task<ServiceResult<FacultyDto>> CreateFacultyAsync(CreateFacultyRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteFacultyAsync(int id, CancellationToken ct = default);
+    Task<ServiceResult<FacultyDto>> UpdateFacultyAsync(int id, CreateFacultyRequest request, CancellationToken ct = default);
     Task<ServiceResult<GroupDto>> CreateGroupAsync(CreateGroupRequest request, CancellationToken ct = default);
+    Task<ServiceResult<GroupDto>> UpdateGroupAsync(int id, CreateGroupRequest request, CancellationToken ct = default);
+    Task<AdvanceCoursesResultDto> AdvanceCoursesAsync(CancellationToken ct = default);
+    Task<GroupUsageDto?> GetGroupUsageAsync(int id, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteGroupAsync(int id, CancellationToken ct = default);
 }
 
@@ -106,6 +110,28 @@ public class AcademicService : IAcademicService
         return ServiceResult<FacultyDto>.Ok(new FacultyDto { Id = faculty.Id, Name = faculty.Name });
     }
 
+    public async Task<ServiceResult<FacultyDto>> UpdateFacultyAsync(int id, CreateFacultyRequest request, CancellationToken ct = default)
+    {
+        var faculty = await _db.Faculties.FirstOrDefaultAsync(f => f.Id == id, ct);
+        if (faculty is null)
+            return ServiceResult<FacultyDto>.NotFound("Fakültə tapılmadı.");
+
+        var name = request.Name.Trim();
+        if (name.Length < 3)
+            return ServiceResult<FacultyDto>.Invalid("Fakültənin adı ən azı 3 simvol olmalıdır.");
+
+        var otherNames = await _db.Faculties.Where(f => f.Id != id).Select(f => f.Name).ToListAsync(ct);
+        if (otherNames.Any(existing => string.Equals(existing, name, StringComparison.OrdinalIgnoreCase)))
+            return ServiceResult<FacultyDto>.Invalid($"«{name}» fakültəsi artıq mövcuddur.");
+
+        var oldName = faculty.Name;
+        faculty.Name = name;
+        await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(AuditActions.FacultyUpdated, "Faculty", id.ToString(), $"{oldName} → {name}", ct);
+        return ServiceResult<FacultyDto>.Ok(new FacultyDto { Id = faculty.Id, Name = faculty.Name });
+    }
+
     public async Task<ServiceResult<bool>> DeleteFacultyAsync(int id, CancellationToken ct = default)
     {
         var faculty = await _db.Faculties.FirstOrDefaultAsync(f => f.Id == id, ct);
@@ -145,6 +171,76 @@ public class AcademicService : IAcademicService
         return ServiceResult<GroupDto>.Ok((await GetGroupAsync(group.Id, ct))!);
     }
 
+    /// <summary>Kod, kurs və fakültə dəyişə bilir; tələbələr, cədvəl və bulud qrupla birlikdə qalır.</summary>
+    public async Task<ServiceResult<GroupDto>> UpdateGroupAsync(int id, CreateGroupRequest request, CancellationToken ct = default)
+    {
+        var group = await _db.Groups.FirstOrDefaultAsync(g => g.Id == id, ct);
+        if (group is null)
+            return ServiceResult<GroupDto>.NotFound("Qrup tapılmadı.");
+
+        var code = request.Code.Trim().ToUpperInvariant();
+        if (code.Length == 0)
+            return ServiceResult<GroupDto>.Invalid("Qrup kodu vacibdir.");
+        if (request.Course is < 1 or > 6)
+            return ServiceResult<GroupDto>.Invalid("Kurs 1–6 arası olmalıdır.");
+        if (!await _db.Faculties.AnyAsync(f => f.Id == request.FacultyId, ct))
+            return ServiceResult<GroupDto>.Invalid("Fakültə tapılmadı.");
+        if (await _db.Groups.AnyAsync(g => g.Id != id && g.Code == code, ct))
+            return ServiceResult<GroupDto>.Invalid($"«{code}» kodlu qrup artıq mövcuddur.");
+
+        var before = $"{group.Code} · {group.Course}-ci kurs";
+        group.Code = code;
+        group.Course = request.Course;
+        group.FacultyId = request.FacultyId;
+        await _db.SaveChangesAsync(ct);
+
+        await _audit.LogAsync(AuditActions.GroupUpdated, "StudyGroup", id.ToString(), $"{before} → {code} · {group.Course}-ci kurs", ct);
+        return ServiceResult<GroupDto>.Ok((await GetGroupAsync(id, ct))!);
+    }
+
+    /// <summary>
+    /// Yeni tədris ili: hər qrupun kursu bir vahid artır. Qrup kodu (qəbul ili ilə) və tələbələri qalır — tələbələrə
+    /// heç nə etmək lazım gəlmir. Artıq 6-cı kursda olan qruplar dəyişmir (adətən məzun qrupudur, admin silir).
+    /// </summary>
+    public async Task<AdvanceCoursesResultDto> AdvanceCoursesAsync(CancellationToken ct = default)
+    {
+        const int lastCourse = 6;
+        var atLast = await _db.Groups.Where(g => g.Course >= lastCourse).OrderBy(g => g.Code).Select(g => g.Code).ToListAsync(ct);
+        var advanced = await _db.Groups.Where(g => g.Course < lastCourse)
+            .ExecuteUpdateAsync(s => s.SetProperty(g => g.Course, g => g.Course + 1), ct);
+
+        await _audit.LogAsync(AuditActions.CoursesAdvanced, "StudyGroup", null,
+            $"{advanced} qrup növbəti kursa keçdi" + (atLast.Count > 0 ? $"; son kursda qalanlar: {string.Join(", ", atLast)}" : string.Empty), ct);
+
+        return new AdvanceCoursesResultDto { Advanced = advanced, AtLastCourse = atLast };
+    }
+
+    /// <summary>
+    /// Silmədən əvvəl admin görsün: qrupla birlikdə dərslər və buluddakı hər şey (fənlər, materiallar,
+    /// tapşırıqlar, tələbələrin işləri) silinir, tələbələr isə qrupsuz qalır və girişdə yeni qrup seçir.
+    /// </summary>
+    public async Task<GroupUsageDto?> GetGroupUsageAsync(int id, CancellationToken ct = default)
+    {
+        var group = await _db.Groups.AsNoTracking()
+            .Where(g => g.Id == id)
+            .Select(g => new { g.Id, g.Code, Lessons = g.Lessons.Count })
+            .FirstOrDefaultAsync(ct);
+        if (group is null)
+            return null;
+
+        return new GroupUsageDto
+        {
+            GroupId = group.Id,
+            Code = group.Code,
+            Lessons = group.Lessons,
+            Students = await _db.Users.CountAsync(u => u.GroupId == id, ct),
+            Courses = await _db.Courses.CountAsync(c => c.GroupId == id, ct),
+            Materials = await _db.CourseMaterials.CountAsync(m => m.Course!.GroupId == id, ct),
+            Assignments = await _db.Assignments.CountAsync(a => a.Course!.GroupId == id, ct),
+            Submissions = await _db.Submissions.CountAsync(s => s.Assignment!.Course!.GroupId == id, ct)
+        };
+    }
+
     public async Task<ServiceResult<bool>> DeleteGroupAsync(int id, CancellationToken ct = default)
     {
         var group = await _db.Groups.FirstOrDefaultAsync(g => g.Id == id, ct);
@@ -152,7 +248,9 @@ public class AcademicService : IAcademicService
             return ServiceResult<bool>.NotFound("Qrup tapılmadı.");
 
         // Qrupla birlikdə onun fənləri də silinir (cascade) — həmin fənlərin faylları anbarda qalmasın.
+        // Tələbə hesabları qalır (GroupId → null): növbəti girişdə onlardan yeni qrup seçmələri istənir.
         var courseIds = await _db.Courses.Where(c => c.GroupId == id).Select(c => c.Id).ToListAsync(ct);
+        var students = await _db.Users.CountAsync(u => u.GroupId == id, ct);
 
         _db.Groups.Remove(group);
         await _db.SaveChangesAsync(ct);
@@ -169,7 +267,8 @@ public class AcademicService : IAcademicService
             }
         }
 
-        await _audit.LogAsync(AuditActions.GroupDeleted, "StudyGroup", id.ToString(), group.Code, ct);
+        await _audit.LogAsync(AuditActions.GroupDeleted, "StudyGroup", id.ToString(),
+            students > 0 ? $"{group.Code} · {students} tələbə qrupsuz qaldı" : group.Code, ct);
         return ServiceResult<bool>.Ok(true);
     }
 }

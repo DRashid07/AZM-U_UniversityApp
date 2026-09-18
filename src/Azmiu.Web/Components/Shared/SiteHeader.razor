@@ -31,6 +31,14 @@
 
             <AuthorizeView>
                 <Authorized>
+                    <a class="az-bell" href="/notifications" aria-current="@Current("notifications")"
+                       aria-label="@(_unread > 0 ? $"Bildirişlər: {_unread} oxunmamış" : "Bildirişlər")">
+                        <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                        @if (_unread > 0)
+                        {
+                            <span class="az-bell-count" aria-hidden="true">@(_unread > 99 ? "99+" : _unread.ToString())</span>
+                        }
+                    </a>
                     <a class="az-btn az-btn-sm az-header-cta" href="/announcements/new">
                         <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Elan yarat</span>
                     </a>
@@ -46,11 +54,14 @@
                                 <span>@context.User.FindFirst(ClaimTypes.Email)?.Value</span>
                                 <span class="az-pill pri">@RoleLabel(context.User)</span>
                             </div>
+                            <a class="az-dropdown-item" href="/profile"><i class="fa-regular fa-id-card"></i> Profil</a>
+                            <a class="az-dropdown-item" href="/notifications"><i class="fa-regular fa-bell"></i> Bildirişlər @if (_unread > 0) { <span class="az-pill warn">@_unread</span> }</a>
                             @if (context.User.IsInRole("Teacher") || context.User.IsInRole("Student"))
                             {
                                 <a class="az-dropdown-item" href="/cloud"><i class="fa-solid fa-cloud"></i> Bulud</a>
+                                @* Müəllimdə öz dərsləri (bütün qruplardan), tələbədə qrupunun cədvəli. *@
+                                <a class="az-dropdown-item" href="@(context.User.IsInRole("Teacher") ? "/schedule?view=mine" : "/schedule")"><i class="fa-regular fa-calendar"></i> Mənim cədvəlim</a>
                             }
-                            <a class="az-dropdown-item" href="/schedule"><i class="fa-regular fa-calendar"></i> Mənim cədvəlim</a>
                             <a class="az-dropdown-item" href="/announcements?tab=mine"><i class="fa-regular fa-note-sticky"></i> Mənim elanlarım</a>
                             <a class="az-dropdown-item" href="/announcements/new"><i class="fa-solid fa-plus"></i> Elan yarat</a>
                             <a class="az-dropdown-item" href="/security"><i class="fa-solid fa-key"></i> Hesab təhlükəsizliyi</a>
@@ -100,7 +111,7 @@
                     <span class="az-av">@Format.Initials(context.User.Identity?.Name)</span>
                     <span>
                         <b>@context.User.Identity?.Name</b>
-                        <small>@(context.User.FindFirst(BffClaims.GroupCode)?.Value ?? RoleLabel(context.User))</small>
+                        <small>@(context.User.IsInRole("Student") ? context.User.FindFirst(BffClaims.GroupCode)?.Value ?? "Qrup seçilməyib" : RoleLabel(context.User))</small>
                     </span>
                 </div>
             </Authorized>
@@ -120,9 +131,21 @@
         <AuthorizeView>
             <Authorized>
                 <div class="az-mnav-sec">Hesabım</div>
+                <a class="az-mnav-row @Active("profile")" href="/profile"><span class="ic"><i class="fa-regular fa-id-card"></i></span>Profil</a>
+                <a class="az-mnav-row @Active("notifications")" href="/notifications">
+                    <span class="ic acc"><i class="fa-regular fa-bell"></i></span>Bildirişlər
+                    @if (_unread > 0)
+                    {
+                        <span class="az-pill warn az-mnav-badge">@_unread</span>
+                    }
+                </a>
                 @if (context.User.IsInRole("Teacher") || context.User.IsInRole("Student"))
                 {
                     <a class="az-mnav-row @Active("cloud")" href="/cloud"><span class="ic pri"><i class="fa-solid fa-cloud"></i></span>Bulud</a>
+                }
+                @if (context.User.IsInRole("Teacher"))
+                {
+                    <a class="az-mnav-row" href="/schedule?view=mine"><span class="ic"><i class="fa-solid fa-chalkboard-user"></i></span>Mənim cədvəlim</a>
                 }
                 <a class="az-mnav-row" href="/announcements/new"><span class="ic ok"><i class="fa-solid fa-plus"></i></span>Elan yarat</a>
                 <a class="az-mnav-row" href="/announcements?tab=mine"><span class="ic"><i class="fa-regular fa-note-sticky"></i></span>Mənim elanlarım</a>
@@ -148,6 +171,17 @@
 
 @code {
     [Parameter] public string? Section { get; set; }
+
+    [Inject] private NotificationApiClient NotificationApi { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
+
+    private int _unread;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _unread = await NotificationApi.UnreadCountAsync(state.User);
+    }
 
     private string? Current(string key) =>
         string.Equals(Section, key, StringComparison.OrdinalIgnoreCase) ? "page" : null;
