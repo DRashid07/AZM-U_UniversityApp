@@ -217,4 +217,24 @@ public class ScheduleTransferTests : IClassFixture<ApiFactory>
         using var toItself = await admin.PostAsJsonAsync("/api/schedule/copy", new CopyScheduleRequest { SourceGroupId = source.Id, TargetGroupIds = { source.Id } });
         Assert.Equal(HttpStatusCode.BadRequest, toItself.StatusCode);
     }
+
+    /// <summary>Əl ilə yazılan «it-…» mövcud «İT-…» qrupudur — «Fakültə» dolu olsa da ikinci (nöqtəsiz I-li) qrup yaranmır.</summary>
+    [Fact]
+    public async Task Import_MatchesGroupCodeRegardlessOfDottedI_InsteadOfCreatingADuplicate()
+    {
+        using var admin = await AdminAsync();
+        var group = await NewGroupAsync(admin, "İT");
+        var faculty = (await admin.GetFromJsonAsync<List<FacultyDto>>("/api/academic/faculties"))![0];
+        Assert.StartsWith("İT-", group.Code);
+
+        var result = await ImportAsync(admin, Csv($"""
+            Qrup;Gün;Para;Fənn;Fakültə;Kurs
+            it{group.Code[2..]};1;1;Kiçik hərflə yazılmış qrup;{faculty.Name};1
+            """), "kicik.csv", ImportMode.Merge, apply: true);
+
+        Assert.Empty(result.Errors);
+        Assert.Empty(result.NewGroups);
+        Assert.Equal(new[] { group.Code }, result.Groups);
+        Assert.Contains(await LessonsAsync(group.Id), l => l.Subject == "Kiçik hərflə yazılmış qrup");
+    }
 }

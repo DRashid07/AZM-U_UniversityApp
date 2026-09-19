@@ -7,12 +7,14 @@ namespace Azmiu.Web.Seo;
 public class SeoUrlService
 {
     private readonly string? _configuredBaseUrl;
+    private readonly bool? _indexingOverride;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private string? _resolvedBaseUrl;
 
     public SeoUrlService(IConfiguration configuration, IHttpContextAccessor httpContextAccessor)
     {
         _configuredBaseUrl = NormalizeBaseUrl(configuration["Seo:PublicBaseUrl"]);
+        _indexingOverride = configuration.GetValue<bool?>("Seo:IndexingEnabled");
         _httpContextAccessor = httpContextAccessor;
     }
 
@@ -30,6 +32,12 @@ public class SeoUrlService
 
     /// <summary>Konfiqurasiyada açıq ünvan verilibmi — indeksləmənin standart dəyəri buna baxır.</summary>
     public bool HasConfiguredBaseUrl => _configuredBaseUrl is not null;
+
+    /// <summary>
+    /// Axtarış sistemləri saytı indeksləyə bilərmi: açıq ünvan konfiqurasiya olunmayıbsa (müvəqqəti test hostu)
+    /// yox. <c>Seo:IndexingEnabled</c> bunu əl ilə dəyişir. Link önizləməsinə (WhatsApp, Telegram) təsir etmir.
+    /// </summary>
+    public bool IndexingEnabled => _indexingOverride ?? HasConfiguredBaseUrl;
 
     public string BaseUrl
     {

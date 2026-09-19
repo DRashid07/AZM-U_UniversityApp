@@ -77,6 +77,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Storage:Local:Path", _storagePath);
         builder.UseSetting("RateLimiting:Auth:PermitLimit", "1000000");
         builder.UseSetting("RateLimiting:Social:PermitLimit", "1000000");
+        builder.UseSetting("RateLimiting:Contact:PermitLimit", "1000000");
 
         builder.ConfigureTestServices(services =>
         {

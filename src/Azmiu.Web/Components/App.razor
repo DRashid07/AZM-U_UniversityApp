@@ -8,7 +8,8 @@
     <ResourcePreloader />
     @* CSP yalnız bu cavabın nonce-u olan inline skriptləri icra edir (Hosting/WebHostingSetup). *@
     <script nonce="@CspNonce">(function(){try{var t=localStorage.getItem("az_theme");var d=t==="dark"||(!t||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();</script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    @* İkonlar saytın özündən: CDN açılmasa da görünür (wwwroot/lib/fontawesome/README.md). *@
+    <link rel="stylesheet" href="@Assets["lib/fontawesome/css/all.min.css"]" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/onest-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="fonts/onest-latin-ext.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="fonts/archivo-latin.woff2" crossorigin />
@@ -20,8 +21,15 @@
     <link rel="stylesheet" href="@Assets["Azmiu.Web.styles.css"]" />
     <ImportMap nonce="@CspNonce" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#1C4385" />
     <meta name="application-name" content="AZMİU Tələbə Portalı" />
+    <meta name="apple-mobile-web-app-title" content="AZMİU" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
     <HeadOutlet />
 </head>
 

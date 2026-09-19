@@ -97,6 +97,48 @@ public class AnnouncementsController : ControllerBase
     public async Task<ActionResult> TogglePin(int id, CancellationToken ct) =>
         await EvictAfterAsync(await _announcements.TogglePinAsync(id, ct), ct);
 
+    /// <summary>Elanın şəkli (multipart <c>file</c>): JPEG, PNG və ya WebP, ən çox 5 MB. Köhnə şəkil əvəz olunur.</summary>
+    [Authorize]
+    [EnableRateLimiting("social")]
+    // Limitdən bir qədər böyük fayl servisə çatır və aydın «ən çox 5 MB» xətası alır; çox böyüyü isə oxunmadan kəsilir.
+    [RequestSizeLimit(AnnouncementRules.ImageMaxBytes * 2)]
+    [HttpPut("{id:int}/image")]
+    public async Task<ActionResult> SetImage(int id, [FromForm] IFormFile? file, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } userId)
+            return Unauthorized();
+        if (file is null)
+            return BadRequest(new { error = "Şəkil seçilməyib." });
+
+        await using var content = file.OpenReadStream();
+        return await EvictAfterAsync(await _announcements.SetImageAsync(id, userId, IsAdmin,
+            new Cloud.UploadPayload(file.FileName, file.Length, content), ct), ct);
+    }
+
+    [Authorize]
+    [HttpDelete("{id:int}/image")]
+    public async Task<ActionResult> RemoveImage(int id, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } userId)
+            return Unauthorized();
+
+        return await EvictAfterAsync(await _announcements.RemoveImageAsync(id, userId, IsAdmin, ct), ct);
+    }
+
+    /// <summary>Şəklin özü. Açıq elanın şəkli hamıya açıqdır (link önizləməsi üçün də), müddəti bitmişinki — yalnız müəllifə.</summary>
+    [HttpGet("{id:int}/image")]
+    public async Task<ActionResult> GetImage(int id, CancellationToken ct)
+    {
+        var result = await _announcements.OpenImageAsync(id, CurrentUserId, IsAdmin, ct);
+        if (!result.Succeeded)
+            return result.ToActionResult(this);
+
+        var image = result.Value!;
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = image.IsPublic ? "public, max-age=3600" : "private, no-store";
+        return File(image.Content, image.ContentType, enableRangeProcessing: false);
+    }
+
     private async Task<ActionResult> EvictAfterAsync<T>(ServiceResult<T> result, CancellationToken ct)
     {
         if (result.Succeeded)

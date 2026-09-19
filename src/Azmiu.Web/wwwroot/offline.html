@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#1C4385" />
+    <title>İnternet yoxdur | AZMİU</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+        :root {
+            --bg: #F4F6F9;
+            --card: #FFFFFF;
+            --ink: #1B2333;
+            --muted: #5B6578;
+            --line: #D9DFE8;
+            --navy: #1C4385;
+            --orange: #F39313;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0D121B;
+                --card: #151C29;
+                --ink: #E6EAF2;
+                --muted: #9AA6BA;
+                --line: #273246;
+                --navy: #6F9BE0;
+            }
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: grid;
+            place-items: center;
+            padding: 24px 16px;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: Onest, "Segoe UI", system-ui, -apple-system, sans-serif;
+            line-height: 1.55;
+        }
+
+        main {
+            width: 100%;
+            max-width: 460px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-top: 4px solid var(--orange);
+            border-radius: 16px;
+            padding: 32px 24px;
+            text-align: center;
+        }
+
+        svg { width: 64px; height: auto; color: var(--navy); }
+
+        h1 { font-size: 21px; margin: 18px 0 8px; }
+
+        p { margin: 0; color: var(--muted); font-size: 15px; }
+
+        a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            margin-top: 22px;
+            padding: 0 20px;
+            border-radius: 10px;
+            background: var(--navy);
+            color: #fff;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            a { color: #0D121B; }
+        }
+
+        a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+    </style>
+</head>
+<body>
+    <main role="status">
+        <svg viewBox="-1.7 0 199.4 170" aria-hidden="true">
+            <path fill="currentColor" d="M98 0 163.8 70H126.7L98 39.5 69.3 70H32.2ZM52.25 38.6 106.2 96H69.1L52.25 78.1 35.4 96H-1.7ZM143.75 38.6 197.7 96H160.6L143.75 78.1 126.9 96H89.8ZM86 66h24v75H86ZM41 99h22v54h70V99h22v70H41Z" />
+        </svg>
+        <h1>İnternet bağlantısı yoxdur</h1>
+        <p>Cədvəl və elanlar serverdən gəlir — bağlantı bərpa olunanda səhifəni yenidən açın.</p>
+        <!-- Boş href cari ünvanı yenidən açır: istifadəçi hansı səhifədə idisə, ora qayıdır. -->
+        <a href="">Yenidən yoxla</a>
+    </main>
+</body>
+</html>

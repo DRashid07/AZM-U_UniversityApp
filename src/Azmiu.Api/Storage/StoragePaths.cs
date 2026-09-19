@@ -17,6 +17,12 @@ public static class StoragePaths
     public static string Submission(int courseId, int assignmentId, string extension) =>
         $"{AssignmentFolder(courseId, assignmentId)}/{Guid.NewGuid():N}{extension}";
 
+    public static string AnnouncementFolder(int announcementId) => $"announcements/{announcementId}";
+
+    /// <summary>Hər yükləmədə yeni ad — köhnə şəklin keşlənmiş nüsxəsi yenisinin yerinə göstərilmir.</summary>
+    public static string AnnouncementImage(int announcementId, string extension) =>
+        $"{AnnouncementFolder(announcementId)}/{Guid.NewGuid():N}{extension}";
+
     /// <summary>
     /// Anbar sürücüsünün son qoruyucusu: yol nisbi olmalı, <c>..</c>, kök işarəsi və sürücü hərfi daşımamalıdır
     /// (bazadakı yol pozulsa belə fayl sistemindən kənara çıxılmasın).

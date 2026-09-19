@@ -136,7 +136,8 @@ public class UserAdminService : IUserAdminService
     {
         PendingUsers = await _db.Users.CountAsync(u => u.Approval == AccountApproval.Pending && u.EmailConfirmed, ct),
         PendingGroupRequests = await _db.GroupChangeRequests.CountAsync(r => r.Status == RequestStatus.Pending, ct),
-        OpenReports = await _db.AnnouncementReports.CountAsync(r => r.Status == ReportStatus.Open, ct)
+        OpenReports = await _db.AnnouncementReports.CountAsync(r => r.Status == ReportStatus.Open, ct),
+        NewContactMessages = await _db.ContactMessages.CountAsync(m => m.Status == ContactStatus.New, ct)
     };
 
     public async Task<ServiceResult<int>> ApproveAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct = default)

@@ -49,7 +49,7 @@
                         <p>Qrup seçin, dərsləri əlavə edin və ya dəyişin. Hər dərs üçün «hər həftə», «üst» və ya «alt» həftə təyin olunur.</p>
                     </div>
                     <div class="az-admin-head-tools">
-                        <select class="az-select" aria-label="Qrup" @onchange="OnScheduleGroupChangedAsync">
+                        <select class="az-select" aria-label="Qrup" disabled="@(!_ready)" @onchange="OnScheduleGroupChangedAsync">
                             @foreach (var faculty in _faculties)
                             {
                                 <optgroup label="@faculty.Name">
@@ -60,13 +60,40 @@
                                 </optgroup>
                             }
                         </select>
-                        <button type="button" class="az-btn" disabled="@(_groupId is null)" @onclick="() => NewLesson(1)">
+                        <button type="button" class="az-btn" disabled="@(_groupId is null || !_ready)" @onclick="() => NewLesson(1)">
                             <i class="fa-solid fa-plus" aria-hidden="true"></i> Dərs əlavə et
                         </button>
                     </div>
                 </header>
 
                 <ScheduleTransferPanel Faculties="_faculties" GroupId="_groupId" Ready="_ready" OnChanged="OnScheduleTransferredAsync" />
+
+                @if (_conflicts.Count > 0)
+                {
+                    @* Yeni dərslər artıq yoxlanılır; bu siyahı yoxlama əlavə olunmazdan əvvəl daxil edilmiş cədvəl üçündür. *@
+                    <details class="az-card az-conflicts">
+                        <summary>
+                            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                            <span>Cədvəldə <b>@_conflicts.Count</b> otaq və ya müəllim toqquşması var</span>
+                            <small>Aç və düzəlt</small>
+                        </summary>
+                        <ul class="az-conflict-list">
+                            @foreach (var conflict in _conflicts)
+                            {
+                                var groupId = conflict.FirstGroupId;
+                                <li>
+                                    <span class="az-pill @(conflict.Kind == "room" ? "warn" : "bad")">
+                                        <i class="fa-solid @(conflict.Kind == "room" ? "fa-door-open" : "fa-chalkboard-user")" aria-hidden="true"></i>
+                                        @(conflict.Kind == "room" ? "Otaq" : "Müəllim"): @conflict.Subject
+                                    </span>
+                                    <span>@conflict.First</span>
+                                    <span>@conflict.Second</span>
+                                    <button type="button" class="az-link" disabled="@(!_ready)" @onclick="() => OpenGroupAsync(groupId)">Qrupun cədvəlini aç</button>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
 
                 @if (_lessonForm is not null)
                 {
@@ -167,7 +194,7 @@
                 }
                 else
                 {
-                    <div class="az-admin-days">
+                    <div class="az-admin-days" id="az-admin-lessons">
                         @for (var d = 1; d <= 6; d++)
                         {
                             var day = d;
@@ -175,7 +202,7 @@
                             <section class="az-card az-admin-day">
                                 <div class="az-card-h">
                                     <h3>@SemesterCalendar.DayName(day) <span class="az-pill">@lessons.Count</span></h3>
-                                    <button type="button" class="az-link" @onclick="() => NewLesson(day)"><i class="fa-solid fa-plus" aria-hidden="true"></i> Əlavə et</button>
+                                    <button type="button" class="az-link" disabled="@(!_ready)" @onclick="() => NewLesson(day)"><i class="fa-solid fa-plus" aria-hidden="true"></i> Əlavə et</button>
                                 </div>
                                 <div class="az-card-b">
                                     @if (lessons.Count == 0)
@@ -187,8 +214,8 @@
                                         var current = lesson;
                                         <LessonItem Lesson="current" ShowAccountLink="true">
                                             <div class="az-lesson-actions">
-                                                <button type="button" class="az-icon-btn" aria-label="Redaktə et" @onclick="() => EditLesson(current)"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
-                                                <button type="button" class="az-icon-btn is-danger" aria-label="Sil" @onclick="() => DeleteLessonAsync(current)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                                                <button type="button" class="az-icon-btn" aria-label="Redaktə et" disabled="@(!_ready)" @onclick="() => EditLesson(current)"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
+                                                <button type="button" class="az-icon-btn is-danger" aria-label="Sil" disabled="@(!_ready)" @onclick="() => DeleteLessonAsync(current)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
                                             </div>
                                         </LessonItem>
                                     }
@@ -368,7 +395,17 @@
                                                 <i class="fa-solid fa-thumbtack az-pin-mark" title="Sancaqlanıb" aria-label="Sancaqlanıb"></i>
                                             }
                                             <a class="az-table-title" href="/announcements/@item.Id">@item.Title</a>
-                                            <small>@Labels.Category(item.Category)</small>
+                                            <small>
+                                                @Labels.Category(item.Category)
+                                                @if (item.IsExpired)
+                                                {
+                                                    <span class="az-pill bad">Müddəti bitib</span>
+                                                }
+                                                else if (item.LastDay is { } lastDay)
+                                                {
+                                                    @($" · {Format.Date(lastDay)} tarixinədək")
+                                                }
+                                            </small>
                                         </td>
                                         <td><span class="az-pill @(item.Source == AnnouncementSource.University ? "ok" : item.Source == AnnouncementSource.Teacher ? "pri" : null)">@Labels.SourceShort(item.Source)</span></td>
                                         <td>@item.AuthorName</td>
@@ -645,6 +682,10 @@
                 <ReportsPanel OnChanged="RefreshOverviewAsync" />
                 break;
 
+            case AdminTab.Contact:
+                <ContactPanel OnChanged="RefreshOverviewAsync" />
+                break;
+
             case AdminTab.Audit:
                 <header class="az-admin-head">
                     <div>
@@ -712,7 +753,7 @@
 <SiteFooter />
 
 @code {
-    private enum AdminTab { Schedule, Groups, Users, Teachers, Announcements, Reports, Semester, Audit }
+    private enum AdminTab { Schedule, Groups, Users, Teachers, Announcements, Reports, Contact, Semester, Audit }
 
     private static readonly (AdminTab Tab, string Label, string Icon)[] Tabs =
     {
@@ -722,6 +763,7 @@
         (AdminTab.Teachers, "Müəllimlər", "fa-solid fa-chalkboard-user"),
         (AdminTab.Announcements, "Elanlar", "fa-solid fa-bullhorn"),
         (AdminTab.Reports, "Şikayətlər", "fa-regular fa-flag"),
+        (AdminTab.Contact, "Müraciətlər", "fa-regular fa-envelope"),
         (AdminTab.Semester, "Semestr", "fa-solid fa-sliders"),
         (AdminTab.Audit, "Audit jurnalı", "fa-solid fa-clipboard-list")
     };
@@ -738,6 +780,7 @@
     {
         AdminTab.Users => _overview.PendingUsers + _overview.PendingGroupRequests,
         AdminTab.Reports => _overview.OpenReports,
+        AdminTab.Contact => _overview.NewContactMessages,
         _ => 0
     };
 
@@ -815,6 +858,16 @@
     {
         _faculties = await AcademicApi.GetFacultiesAsync();
         await LoadScheduleAsync();
+        _conflicts = await ScheduleApi.GetConflictsAsync();
+    }
+
+    /// <summary>Toqquşma siyahısından: qrupun cədvəlini açıb dərsi düzəltmək üçün.</summary>
+    private async Task OpenGroupAsync(int groupId)
+    {
+        _groupId = groupId;
+        CloseLessonForm();
+        await LoadScheduleAsync();
+        await JS.InvokeVoidAsync("azmiu.scrollToId", "az-admin-lessons");
     }
 
     private AdminTab _tab = AdminTab.Schedule;
@@ -829,6 +882,7 @@
 
     private int? _groupId;
     private GroupScheduleDto? _schedule;
+    private List<ScheduleConflictDto> _conflicts = new();
     private LessonUpsertRequest? _lessonForm;
     private EditContext? _lessonContext;
     private int? _editingLessonId;
@@ -908,6 +962,7 @@
             "audit" => AdminTab.Audit,
             "users" => AdminTab.Users,
             "reports" => AdminTab.Reports,
+            "contact" => AdminTab.Contact,
             _ => AdminTab.Schedule
         };
 
@@ -938,6 +993,7 @@
                 // Dərs formasındakı «müəllim hesabı» seçimi üçün.
                 _teachers = await AdminApi.GetTeachersAsync();
                 await LoadScheduleAsync();
+                _conflicts = await ScheduleApi.GetConflictsAsync();
                 break;
             case AdminTab.Teachers:
                 _teachers = await AdminApi.GetTeachersAsync();
@@ -1074,6 +1130,7 @@
         CloseLessonForm();
         await LoadScheduleAsync();
         _faculties = await AcademicApi.GetFacultiesAsync();
+        _conflicts = await ScheduleApi.GetConflictsAsync();
     }
 
     private async Task DeleteLessonAsync(LessonDto lesson)
@@ -1084,6 +1141,7 @@
         var result = await ScheduleApi.DeleteLessonAsync(lesson.Id);
         Report(result.Succeeded, "Dərs silindi.", result.Error);
         await LoadScheduleAsync();
+        _conflicts = await ScheduleApi.GetConflictsAsync();
         _faculties = await AcademicApi.GetFacultiesAsync();
     }
 
@@ -1218,7 +1276,7 @@
     private async Task LoadAnnouncementsAsync(int page)
     {
         _announcementPage = Math.Max(1, page);
-        _announcements = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Page = _announcementPage, PageSize = 20 });
+        _announcements = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Page = _announcementPage, PageSize = 20, IncludeExpired = true });
     }
 
     private async Task TogglePinAsync(AnnouncementDto item)

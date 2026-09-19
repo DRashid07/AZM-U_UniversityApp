@@ -88,8 +88,13 @@ public class AccountTests : E2ETestBase
         var notice = student.Locator(".az-notice.is-unread", new() { HasText = "Hesabınız təsdiqləndi" });
         await Expect(notice).ToHaveCountAsync(1);
 
-        // Bildirişə klik onu oxunmuş edir və keçidə aparır.
-        await notice.Locator(".az-notice-body").ClickAsync();
+        // «Hamısını oxunmuş et» — başlıqdakı zəngin rəqəmi də səhifəni yeniləmədən itir.
+        await student.GetByRole(AriaRole.Button, new() { Name = "Hamısını oxunmuş et" }).ClickAsync();
+        await Expect(student.Locator(".az-notice.is-unread")).ToHaveCountAsync(0);
+        await Expect(student.Locator(".az-bell-count")).ToHaveCountAsync(0);
+
+        // Bildirişə klik keçidə aparır.
+        await student.Locator(".az-notice", new() { HasText = "Hesabınız təsdiqləndi" }).Locator(".az-notice-body").ClickAsync();
         await student.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/cloud");
         await student.GotoAsync("/notifications");
         await Expect(student.Locator(".az-notice.is-unread")).ToHaveCountAsync(0);

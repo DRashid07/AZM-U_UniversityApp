@@ -1,0 +1,113 @@
+@page "/faq"
+@inject ScheduleApiClient ScheduleApi
+
+<PageTitle>Tez-tez verilən suallar | AZMİU</PageTitle>
+<HeadContent>
+    <SeoMeta Title="Tez-tez verilən suallar | AZMİU Tələbə Portalı"
+             Description="Üst və alt həftə, cədvəli telefonun təqviminə əlavə etmək, qrup seçimi, hesabın təsdiqi, elanlar və bulud haqqında qısa cavablar."
+             CanonicalPath="/faq" />
+</HeadContent>
+
+<SiteHeader Section="faq" />
+
+<main class="az-page az-doc">
+    <header class="az-form-hero">
+        <span class="az-eyebrow"><i class="fa-regular fa-circle-question" aria-hidden="true"></i> Kömək</span>
+        <h1>Tez-tez verilən suallar</h1>
+        <p>Cavabı tapmadınız? <a href="/contact">Bizə yazın</a> — portal dəstəyi müraciətinizə baxacaq.</p>
+    </header>
+
+    @foreach (var (title, icon, items) in Sections)
+    {
+        <section class="az-card az-faq-sec">
+            <div class="az-card-h"><h2><i class="@icon" aria-hidden="true"></i> @title</h2></div>
+            <div class="az-card-b az-faq">
+                @foreach (var item in items)
+                {
+                    <details class="az-faq-item" id="@item.Id">
+                        <summary>@item.Question</summary>
+                        <div class="az-faq-answer">@item.Answer</div>
+                    </details>
+                }
+            </div>
+        </section>
+    }
+</main>
+
+<SiteFooter />
+
+@code {
+    private sealed record Item(string Id, string Question, RenderFragment Answer);
+
+    private WeekInfoDto? _week;
+
+    protected override async Task OnInitializedAsync() => _week = await ScheduleApi.GetWeekAsync();
+
+    private string CurrentWeekText => _week switch
+    {
+        { Phase: SemesterPhase.Teaching } w => $"Bu həftə {Labels.Week(w.WeekType).ToLowerInvariant()}dir ({Labels.Ordinal(w.WeekNumber)} tədris həftəsi).",
+        { Phase: SemesterPhase.BeforeStart } w => $"Dərslər {Format.DateWithYear(w.SemesterStart)} tarixində başlayır.",
+        { Phase: SemesterPhase.Exams } => "İndi imtahan sessiyasıdır — adi dərslər keçirilmir.",
+        { } => "İndi tətildir — yeni semestrin tarixləri cədvəldə görünəcək.",
+        _ => "Bu həftənin hansı olduğunu ana səhifədə və cədvəlin yuxarısında görürsünüz."
+    };
+
+    private IEnumerable<(string Title, string Icon, Item[] Items)> Sections => new[]
+    {
+        ("Cədvəl", "fa-regular fa-calendar", new Item[]
+        {
+            new("ust-alt", "Üst və alt həftə nədir?", @<text>
+                <p>Bəzi dərslər hər həftə deyil, növbə ilə keçirilir: bir həftə «üst», növbəti həftə «alt» sayılır. Cədvəldə yalnız bir həftədə olan dərslər «üst» və ya «alt» nişanı ilə göstərilir.</p>
+                <p><b>@CurrentWeekText</b></p>
+            </text>),
+            new("teqvim", "Cədvəli telefonumun təqviminə necə əlavə edim?", @<text>
+                <p><a href="/schedule">Cədvəl</a> səhifəsində qrupunuzu seçin və <b>«Təqvimə əlavə et»</b> düyməsini basın:</p>
+                <ul>
+                    <li><b>iPhone / Mac:</b> «Təqvimə abunə ol» — Apple Təqvimi açılır, abunəni təsdiqləyin.</li>
+                    <li><b>Google Təqvim:</b> «Linki kopyala», sonra Google Təqvimdə <i>Digər təqvimlər → + → URL ilə</i> bölməsinə yapışdırın.</li>
+                    <li><b>Outlook və digərləri:</b> «.ics faylını yüklə» və faylı təqvimə idxal edin.</li>
+                </ul>
+                <p>Abunə olanda cədvəl dəyişikliyi təqvimə özü düşür (təqvim linki bir neçə saatdan bir yoxlayır). Üst/alt həftə dərsləri iki həftədən bir təkrarlanır, bayram günləri çıxarılır.</p>
+            </text>),
+            new("cap", "Cədvəli çap etmək və ya PDF kimi saxlamaq olar?", @<text>
+                <p>Bəli. Cədvəl səhifəsindəki <b>«PDF yüklə»</b> A4 formatında səliqəli cədvəl faylı verir (üst, alt və ya hər iki həftə). <b>«Çap et»</b> isə ekrandakı həftəni birbaşa printerə göndərir.</p>
+            </text>),
+            new("sehv", "Cədvəldə səhv görürəm — kimə yazım?", @<text>
+                <p>Cədvəli fakültənin dekanlığı və tədris şöbəsi daxil edir. Səhvi <a href="/contact?topic=Schedule">əlaqə formasında</a> «Cədvəldə səhv» mövzusu ilə yazın: qrupu, günü və paranı göstərin.</p>
+            </text>)
+        }),
+        ("Hesab", "fa-regular fa-id-card", new Item[]
+        {
+            new("qrup", "Qrupumu necə seçim və ya dəyişim?", @<text>
+                <p>Qrupu qeydiyyatda seçirsiniz. Başqa qrupa keçmisinizsə, <a href="/profile">profildə</a> qrup dəyişmə sorğusu göndərin — tədris şöbəsi təsdiqləyəndə cədvəliniz və buludunuz yeni qrupa keçir.</p>
+            </text>),
+            new("tesdiq", "Niyə hesabım «təsdiq gözləyir»?", @<text>
+                <p>Universitet e-poçtu (@@azmiu.edu.az) ilə qeydiyyat dərhal təsdiqlənir. Başqa ünvanla açılan hesabda cədvəl və elanlar görünür, bulud və elan yerləşdirmək isə tədris şöbəsi təsdiqləyəndən sonra açılır. Profildə e-poçtu universitet ünvanına dəyişsəniz, hesab dərhal təsdiqlənir.</p>
+            </text>),
+            new("sifre", "Şifrəmi unutdum. Hesabı necə qoruyum?", @<text>
+                <p><a href="/forgot-password">Şifrəni bərpa et</a> səhifəsində e-poçtunuza 6 rəqəmli kod gəlir. Hesabı əlavə qorumaq üçün <a href="/security">hesab təhlükəsizliyi</a> səhifəsində iki mərhələli doğrulamanı açın.</p>
+            </text>),
+            new("bildiris", "Bildiriş məktublarını necə söndürüm?", @<text>
+                <p><a href="/profile">Profildə</a> «E-poçt bildirişləri» seçimini söndürün. Tapşırıq, qiymət və elan məktubları dayanır; şifrə və hesabla bağlı məktublar təhlükəsizlik üçün yenə gəlir.</p>
+            </text>),
+            new("tetbiq", "Portalı telefona tətbiq kimi quraşdırmaq olar?", @<text>
+                <p>Bəli. <b>Android (Chrome):</b> menyuda «Ana ekrana əlavə et» və ya «Tətbiqi quraşdır». <b>iPhone (Safari):</b> «Paylaş» düyməsi → «Ana ekrana əlavə et». Portal ayrıca pəncərədə, AZMİU ikonu ilə açılır.</p>
+            </text>)
+        }),
+        ("Elanlar və bulud", "fa-solid fa-bullhorn", new Item[]
+        {
+            new("elan-muddet", "Elanım nə qədər görünəcək?", @<text>
+                <p>Tələbə elanının son gününü özünüz seçirsiniz: 1 həftə, 2 həftə, 1 ay (standart) və ya 2 ay. Müddət bitəndə elan hamıdan gizlənir, siz onu «Mənim elanlarım»da görüb uzada bilərsiniz. Uzadılmayan elan @AnnouncementRules.PurgeAfterDays gün sonra tamamilə silinir.</p>
+            </text>),
+            new("elan-sekil", "Elana şəkil əlavə etmək olar?", @<text>
+                <p>Bəli, bir şəkil (JPEG, PNG və ya WebP). Şəkil göndərilməzdən əvvəl kiçildilir və içindəki GPS koordinatı kimi metaməlumat silinir. Başqasının üzü və ya şəxsi sənədi olan şəkil yerləşdirməyin.</p>
+            </text>),
+            new("sikayet", "Qaydanı pozan elanı necə bildirim?", @<text>
+                <p>Elanın altında «Şikayət et» düyməsi var. Tədris şöbəsi baxıb qərar verir, nəticəni bildirişdə görürsünüz. Qaydalar <a href="/terms">burada</a>dır.</p>
+            </text>),
+            new("bulud", "Bulud nədir?", @<text>
+                <p>Müəllimin qrupunuz üçün açdığı fənlər: dərs materialları (PDF) və son tarixli sərbəst işlər. İşi son tarixə qədər göndərir və dəyişə bilərsiniz; müəllim yoxlayandan sonra qiyməti və rəyi bildirişdə görürsünüz.</p>
+            </text>)
+        })
+    };
+}

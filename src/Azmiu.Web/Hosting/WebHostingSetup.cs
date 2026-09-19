@@ -30,7 +30,7 @@ public static class WebHostingSetup
 
     /// <summary>
     /// Hər cavaba yeni nonce: inline skriptlər (tema, importmap) yalnız nonce ilə işləyir, səhifəyə düşən yad skript isə yox.
-    /// Font Awesome cdnjs-dən gəlir; sayt başqa xarici skript yükləmir.
+    /// Şriftlər və ikonlar (Font Awesome) saytın özündən gəlir — heç bir xarici mənbəyə icazə verilmir.
     /// </summary>
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
@@ -52,11 +52,14 @@ public static class WebHostingSetup
                 headers["Content-Security-Policy"] = string.Join("; ",
                     "default-src 'self'",
                     $"script-src 'self' 'nonce-{nonce}'",
-                    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
-                    "font-src 'self' data: https://cdnjs.cloudflare.com",
-                    "img-src 'self' data:",
+                    "style-src 'self' 'unsafe-inline'",
+                    "font-src 'self' data:",
+                    // blob: — Blazor InputFile şəkli kiçildəndə (RequestImageFileAsync) onu blob ünvanından <img>-ə yükləyir.
+                    "img-src 'self' data: blob:",
                     $"connect-src 'self' {socket}",
                     "frame-src 'none'",
+                    "worker-src 'self'",
+                    "manifest-src 'self'",
                     "object-src 'none'",
                     "base-uri 'self'",
                     "form-action 'self'",

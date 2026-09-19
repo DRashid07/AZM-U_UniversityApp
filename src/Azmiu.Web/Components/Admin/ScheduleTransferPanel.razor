@@ -68,6 +68,10 @@
                             <span><b>@result.Removed</b> köhnə dərs @(result.Applied ? "silindi" : "silinəcək")</span>
                         }
                         <span>Qruplar: @string.Join(", ", result.Groups)</span>
+                        @if (result.NewGroups.Count > 0)
+                        {
+                            <span><b>@result.NewGroups.Count</b> yeni qrup @(result.Applied ? "yaradıldı" : "yaradılacaq"): @string.Join(", ", result.NewGroups)</span>
+                        }
                     </div>
                     @if (result.Errors.Count > 0)
                     {

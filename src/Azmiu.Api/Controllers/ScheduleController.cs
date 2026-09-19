@@ -69,9 +69,20 @@ public class ScheduleController : ControllerBase
         await using var content = file.OpenReadStream();
         var result = await transfer.ImportAsync(content, file.FileName, mode, apply, ct);
         if (result.Succeeded && result.Value!.Applied)
+        {
             await _cache.EvictByTagAsync(OutputCachePolicies.Schedule, ct);
+            // Yeni qruplar fakültə siyahısında (qeydiyyat, cədvəl seçimi) dərhal görünsün.
+            if (result.Value.NewGroups.Count > 0)
+                await _cache.EvictByTagAsync(OutputCachePolicies.Academic, ct);
+        }
         return result.ToActionResult(this);
     }
+
+    /// <summary>Cədvəldə artıq olan otaq və müəllim toqquşmaları — yoxlama əlavə olunmazdan əvvəl yazılmış dərslər üçün.</summary>
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("conflicts")]
+    public async Task<ActionResult<List<ScheduleConflictDto>>> Conflicts(CancellationToken ct) =>
+        Ok(await _schedule.GetConflictsAsync(ct));
 
     /// <summary>İdxal formatında fayl: bütün cədvəl və ya bir qrup (<c>groupId</c>), <c>format=csv</c> ilə CSV.</summary>
     [Authorize(Roles = Roles.Admin)]
@@ -86,6 +97,45 @@ public class ScheduleController : ControllerBase
     [HttpPost("copy")]
     public async Task<ActionResult> Copy(CopyScheduleRequest request, [FromServices] IScheduleTransferService transfer, CancellationToken ct) =>
         await EvictAfterAsync(await transfer.CopyAsync(request, ct), ct);
+
+    /// <summary>
+    /// Qrupun cədvəli iCalendar (.ics) faylı kimi: Google, Apple və Outlook təqviminə əlavə olunur. Qrup cədvəli
+    /// açıqdır, ona görə təqvim bu ünvana abunə də ola bilər — cədvəl dəyişəndə təqvim özü yenilənir.
+    /// </summary>
+    [OutputCache(PolicyName = OutputCachePolicies.Schedule)]
+    [HttpGet("groups/{groupId:int}/ical")]
+    public async Task<ActionResult> GroupCalendar(int groupId, [FromServices] IScheduleDocuments documents, CancellationToken ct) =>
+        FileOrNotFound(await documents.GroupCalendarAsync(groupId, ct));
+
+    /// <summary>Qrupun cədvəli PDF kimi (A4, albom): <c>week=ust|alt</c> yalnız o həftəni, boşdursa hər ikisini göstərir.</summary>
+    [OutputCache(PolicyName = OutputCachePolicies.Schedule)]
+    [HttpGet("groups/{groupId:int}/pdf")]
+    public async Task<ActionResult> GroupPdf(int groupId, [FromQuery] string? week, [FromServices] IScheduleDocuments documents, CancellationToken ct) =>
+        FileOrNotFound(await documents.GroupPdfAsync(groupId, ParseWeek(week), ct));
+
+    [Authorize(Roles = Roles.Teacher)]
+    [HttpGet("mine/ical")]
+    public async Task<ActionResult> MyCalendar([FromServices] IScheduleDocuments documents, CancellationToken ct) =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var teacherId)
+            ? FileOrNotFound(await documents.TeacherCalendarAsync(teacherId, ct))
+            : Unauthorized();
+
+    [Authorize(Roles = Roles.Teacher)]
+    [HttpGet("mine/pdf")]
+    public async Task<ActionResult> MyPdf([FromQuery] string? week, [FromServices] IScheduleDocuments documents, CancellationToken ct) =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var teacherId)
+            ? FileOrNotFound(await documents.TeacherPdfAsync(teacherId, ParseWeek(week), ct))
+            : Unauthorized();
+
+    private static WeekType ParseWeek(string? week) => week?.ToLowerInvariant() switch
+    {
+        "ust" or "upper" => WeekType.Upper,
+        "alt" or "lower" => WeekType.Lower,
+        _ => WeekType.Both
+    };
+
+    private ActionResult FileOrNotFound(ScheduleExport? export) =>
+        export is null ? NotFound() : File(export.Content, export.ContentType, export.FileName);
 
     [Authorize(Roles = Roles.Admin)]
     [HttpPost("lessons")]

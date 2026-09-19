@@ -70,6 +70,22 @@ public class ApiDocsTests : IClassFixture<ApiFactory>
         Assert.True(accessToken.GetProperty("x-sensitive").GetBoolean());
     }
 
+    /// <summary>Hər endpoint-in kataloqda mətni var — yeni endpoint sənədsiz (avtomatik başlıqla) qalmasın.</summary>
+    [Fact]
+    public async Task EveryOperation_HasCatalogEntry()
+    {
+        var document = await GetDocumentAsync();
+        var catalogIds = ApiDocCatalog.All.Values.Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+
+        var missing = document.GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject()
+                .Where(op => !op.Value.TryGetProperty("operationId", out var id) || !catalogIds.Contains(id.GetString() ?? string.Empty))
+                .Select(op => $"{op.Name.ToUpperInvariant()} {path.Name}"))
+            .ToList();
+
+        Assert.True(missing.Count == 0, "Kataloqda sənədi olmayan əməliyyatlar: " + string.Join(", ", missing));
+    }
+
     [Fact]
     public async Task ScalarPage_IsServedAndNotIndexable()
     {

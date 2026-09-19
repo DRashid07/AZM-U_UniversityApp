@@ -6,6 +6,20 @@ namespace Azmiu.Shared;
 /// <summary>Enum-ların istifadəçiyə görünən adları və ikonları — Api və Web eyni mətnləri işlədir.</summary>
 public static class Labels
 {
+    /// <summary>1-ci, 2-ci, 3-cü, 4-cü, 5-ci, 6-cı … — Azərbaycan dilində sıra şəkilçisi.</summary>
+    public static string Ordinal(int number)
+    {
+        // Şəkilçi sonuncu sıfırdan fərqli sözün saitinə uyğunlaşır: bir-ci, üç-cü, altı-cı, on-cu, qırx-cı, yüz-cü.
+        string[] units = { "", "ci", "ci", "cü", "cü", "ci", "cı", "ci", "ci", "cu" };
+        string[] tens = { "", "cu", "ci", "cu", "cı", "ci", "cı", "ci", "ci", "cı" };
+
+        var n = Math.Abs(number);
+        var suffix = n % 10 != 0 ? units[n % 10]
+            : n % 100 != 0 ? tens[n % 100 / 10]
+            : "cü";
+        return $"{number}-{suffix}";
+    }
+
     public static string Week(WeekType week) => week switch
     {
         WeekType.Upper => "Üst həftə",
@@ -221,6 +235,27 @@ public static class Labels
         _ => "Gözləyir"
     };
 
+    public static readonly ContactTopic[] ContactTopics =
+        { ContactTopic.Portal, ContactTopic.Schedule, ContactTopic.Account, ContactTopic.Suggestion, ContactTopic.Other };
+
+    public static string Contact(ContactTopic topic) => topic switch
+    {
+        ContactTopic.Portal => "Portal işləmir / xəta",
+        ContactTopic.Schedule => "Cədvəldə səhv",
+        ContactTopic.Account => "Hesab və təsdiq",
+        ContactTopic.Suggestion => "Təklif",
+        _ => "Digər"
+    };
+
+    public static string ContactIcon(ContactTopic topic) => topic switch
+    {
+        ContactTopic.Portal => "fa-solid fa-bug",
+        ContactTopic.Schedule => "fa-regular fa-calendar-xmark",
+        ContactTopic.Account => "fa-solid fa-user-shield",
+        ContactTopic.Suggestion => "fa-regular fa-lightbulb",
+        _ => "fa-regular fa-comment"
+    };
+
     public static string Approval(AccountApproval approval) => approval switch
     {
         AccountApproval.Pending => "Təsdiq gözləyir",
@@ -239,6 +274,7 @@ public static class Labels
         Dtos.Notifications.NotificationTypes.Account => "fa-solid fa-user-shield",
         Dtos.Notifications.NotificationTypes.GroupRequest => "fa-solid fa-users-rectangle",
         Dtos.Notifications.NotificationTypes.Report => "fa-solid fa-flag",
+        Dtos.Notifications.NotificationTypes.Contact => "fa-regular fa-envelope",
         _ => "fa-regular fa-bell"
     };
 

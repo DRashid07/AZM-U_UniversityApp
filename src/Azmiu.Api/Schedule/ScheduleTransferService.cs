@@ -39,7 +39,7 @@ public class ScheduleTransferService : IScheduleTransferService
 
     private static readonly CultureInfo Az = CultureInfo.GetCultureInfo("az-Latn-AZ");
 
-    private enum Column { Group, Day, Pair, Start, End, Subject, Type, Week, Teacher, TeacherEmail, Room }
+    private enum Column { Group, Day, Pair, Start, End, Subject, Type, Week, Teacher, TeacherEmail, Room, Faculty, Course }
 
     /// <summary>Sütun başlıqları (idxalda başlıq normallaşdırılıb bunlarla tutuşdurulur, ixracda bu sıra ilə yazılır).</summary>
     private static readonly (Column Column, string Header, string[] Aliases)[] Columns =
@@ -54,7 +54,9 @@ public class ScheduleTransferService : IScheduleTransferService
         (Column.Week, "Həftə", new[] { "həftə", "hefte", "week" }),
         (Column.Teacher, "Müəllim", new[] { "müəllim", "muellim", "teacher" }),
         (Column.TeacherEmail, "Müəllim e-poçtu", new[] { "müəllimepoçtu", "muellimepoctu", "müəllimemail", "teacheremail" }),
-        (Column.Room, "Otaq", new[] { "otaq", "auditoriya", "room" })
+        (Column.Room, "Otaq", new[] { "otaq", "auditoriya", "room" }),
+        (Column.Faculty, "Fakültə", new[] { "fakültə", "fakulte", "faculty" }),
+        (Column.Course, "Kurs", new[] { "kurs", "course" })
     };
 
     private static readonly Dictionary<string, int> DayWords = new(StringComparer.Ordinal)
@@ -78,8 +80,22 @@ public class ScheduleTransferService : IScheduleTransferService
 
     // --- İdxal --------------------------------------------------------------
 
+    /// <remarks>Faylda yaradılacaq qrupun <see cref="GroupId"/>-si mənfidir — tətbiq zamanı həqiqi id ilə əvəz olunur.</remarks>
     private sealed record Draft(int Row, int GroupId, string GroupCode, int Day, int Pair, TimeOnly Start, TimeOnly End,
-        string Subject, LessonType Type, WeekType Week, string? Teacher, Guid? TeacherId, string? Room);
+        string Subject, LessonType Type, WeekType Week, string? Teacher, Guid? TeacherId, string? Room)
+    {
+        public LessonConflicts.Slot ToSlot() =>
+            new(null, GroupId, GroupCode, Day, Start, End, Week, Subject, Teacher, TeacherId, Room);
+    }
+
+    /// <summary>Portalda olmayan qrup: fayldakı «Fakültə» və «Kurs» sütunlarından yaradılır.</summary>
+    private sealed record NewGroup(string Code, int TempId, int FacultyId, int Course, int Row);
+
+    /// <summary>
+    /// Qrup kodunun müqayisə açarı: «it-26-1», «IT-26-1» və «İT-26-1» eyni qrupdur — əl ilə yazılan faylda kiçik «i»
+    /// ikinci (nöqtəsiz «I»-li) qrup yaratmasın.
+    /// </summary>
+    private static string GroupKey(string code) => code.Trim().ToUpperInvariant().Replace('İ', 'I');
 
     public async Task<ServiceResult<ScheduleImportResultDto>> ImportAsync(Stream content, string? fileName, ImportMode mode, bool apply, CancellationToken ct = default)
     {
@@ -112,7 +128,10 @@ public class ScheduleTransferService : IScheduleTransferService
             return ServiceResult<ScheduleImportResultDto>.Invalid($"Faylda ən çox {MaxRows} sətir ola bilər.");
 
         var groups = (await _db.Groups.AsNoTracking().Select(g => new { g.Id, g.Code }).ToListAsync(ct))
-            .ToDictionary(g => g.Code.ToUpperInvariant(), g => g.Id);
+            .GroupBy(g => GroupKey(g.Code))
+            .ToDictionary(g => g.Key, g => (g.First().Id, g.First().Code));
+        var faculties = await _db.Faculties.AsNoTracking().Select(f => new FacultyName(f.Id, f.Name)).ToListAsync(ct);
+        var newGroups = new Dictionary<string, NewGroup>(StringComparer.Ordinal);
         var teachers = (await (
                 from user in _db.Users
                 join userRole in _db.UserRoles on user.Id equals userRole.UserId
@@ -132,11 +151,17 @@ public class ScheduleTransferService : IScheduleTransferService
             result.Rows++;
             var errors = new List<string>();
 
-            var code = Cell(Column.Group).ToUpperInvariant();
+            // Yeni qrupun kodu Azərbaycan əlifbası ilə böyüdülür («it» → «İT»); mövcud qrupun kodu bazadakı kimi qalır.
+            var code = Cell(Column.Group).ToUpper(Az);
+            var groupId = 0;
             if (code.Length == 0)
                 errors.Add("qrup yazılmayıb");
-            else if (!groups.TryGetValue(code, out _))
-                errors.Add($"«{code}» qrupu tapılmadı");
+            else if (code.Length > 30)
+                errors.Add("qrup kodu 30 simvoldan uzundur");
+            else if (groups.TryGetValue(GroupKey(code), out var known))
+                (groupId, code) = known;
+            else
+                groupId = ResolveNewGroup(code, Cell(Column.Faculty), Cell(Column.Course), rowNumber, faculties, newGroups, errors);
 
             var day = ParseDay(Cell(Column.Day));
             if (day is null)
@@ -210,7 +235,7 @@ public class ScheduleTransferService : IScheduleTransferService
                 continue;
             }
 
-            drafts.Add(new Draft(rowNumber, groups[code], code, day!.Value, pair!.Value, start, end, subject, type!.Value, week!.Value,
+            drafts.Add(new Draft(rowNumber, groupId, code, day!.Value, pair!.Value, start, end, subject, type!.Value, week!.Value,
                 teacher.Length == 0 ? null : teacher, teacherId, room.Length == 0 ? null : room));
         }
 
@@ -219,6 +244,13 @@ public class ScheduleTransferService : IScheduleTransferService
 
         var groupIds = drafts.Select(d => d.GroupId).Distinct().ToList();
         result.Groups = drafts.Select(d => d.GroupCode).Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
+        result.NewGroups = newGroups.Values.Select(g => g.Code).OrderBy(c => c, StringComparer.Ordinal).ToList();
+
+        // Otaq və müəllim: başqa qrupların bazadakı dərsləri («əvəz et» rejimində fayldakı qrupların köhnə dərsləri sayılmır).
+        var others = (await ScheduleService.SlotsAsync(
+                mode == ImportMode.ReplaceGroups ? _db.Lessons.Where(l => !groupIds.Contains(l.GroupId)) : _db.Lessons, ct))
+            .ToLookup(s => s.Day);
+        var placedSlots = new List<(Draft Draft, LessonConflicts.Slot Slot)>();
 
         // Toqquşmalar: fayl daxilində, «əlavə et» rejimində isə bazadakı dərslərlə də.
         var existing = mode == ImportMode.Merge
@@ -245,7 +277,25 @@ public class ScheduleTransferService : IScheduleTransferService
                 continue;
             }
 
+            var slot = draft.ToSlot();
+            if (LessonConflicts.Find(slot, others[draft.Day]) is { } busy)
+            {
+                AddError(result, draft.Row, $"{draft.GroupCode}: {busy.Message}");
+                continue;
+            }
+
+            var sibling = placedSlots
+                .Where(p => p.Slot.Day == draft.Day)
+                .Select(p => (p.Draft, Conflict: LessonConflicts.Check(slot, p.Slot)))
+                .FirstOrDefault(p => p.Conflict is not null);
+            if (sibling.Conflict is not null)
+            {
+                AddError(result, draft.Row, $"{draft.GroupCode}: {sibling.Conflict.Message} (faylda {sibling.Draft.Row}. sətir)");
+                continue;
+            }
+
             placed.Add(draft);
+            placedSlots.Add((draft, slot));
         }
 
         result.Created = placed.Count;
@@ -260,10 +310,23 @@ public class ScheduleTransferService : IScheduleTransferService
         if (mode == ImportMode.ReplaceGroups)
             await _db.Lessons.Where(l => groupIds.Contains(l.GroupId)).ExecuteDeleteAsync(ct);
 
+        // Əvvəlcə yeni qruplar — dərslər onların həqiqi id-sinə bağlanır.
+        var createdGroups = newGroups.ToDictionary(g => g.Value.TempId, g => new StudyGroup
+        {
+            Code = g.Value.Code,
+            Course = g.Value.Course,
+            FacultyId = g.Value.FacultyId
+        });
+        if (createdGroups.Count > 0)
+        {
+            _db.Groups.AddRange(createdGroups.Values);
+            await _db.SaveChangesAsync(ct);
+        }
+
         var now = DateTime.UtcNow;
         _db.Lessons.AddRange(placed.Select(d => new Lesson
         {
-            GroupId = d.GroupId,
+            GroupId = d.GroupId > 0 ? d.GroupId : createdGroups[d.GroupId].Id,
             DayOfWeek = d.Day,
             PairNumber = d.Pair,
             StartTime = d.Start,
@@ -282,6 +345,7 @@ public class ScheduleTransferService : IScheduleTransferService
         result.Applied = true;
         await _audit.LogAsync(AuditActions.ScheduleImported, "Lesson", null,
             $"{result.Created} dərs · {result.Groups.Count} qrup ({string.Join(", ", result.Groups.Take(10))}{(result.Groups.Count > 10 ? ", …" : string.Empty)})" +
+            (result.NewGroups.Count > 0 ? $" · {result.NewGroups.Count} yeni qrup yaradıldı" : string.Empty) +
             (mode == ImportMode.ReplaceGroups ? $" · əvəz edildi, {result.Removed} köhnə dərs silindi" : " · əlavə edildi"), ct);
 
         return ServiceResult<ScheduleImportResultDto>.Ok(result);
@@ -294,6 +358,70 @@ public class ScheduleTransferService : IScheduleTransferService
     }
 
     private static bool Overlaps(WeekType a, WeekType b) => a == WeekType.Both || b == WeekType.Both || a == b;
+
+    private sealed record FacultyName(int Id, string Name);
+
+    /// <summary>
+    /// Portalda olmayan qrup kodu: «Fakültə» və «Kurs» doludursa, qrup idxalla yaradılır (mənfi müvəqqəti id qaytarılır).
+    /// Eyni yeni qrup faylın bir neçə sətrində ola bilər — fakültə və kurs hər yerdə eyni olmalıdır.
+    /// </summary>
+    private static int ResolveNewGroup(string code, string facultyText, string courseText, int row,
+        List<FacultyName> faculties, Dictionary<string, NewGroup> newGroups, List<string> errors)
+    {
+        var key = GroupKey(code);
+        if (facultyText.Length == 0 && newGroups.TryGetValue(key, out var known))
+            return known.TempId;
+
+        if (facultyText.Length == 0)
+        {
+            errors.Add($"«{code}» qrupu tapılmadı (yeni qrup yaratmaq üçün «Fakültə» və «Kurs» sütunlarını doldurun)");
+            return 0;
+        }
+
+        var faculty = MatchFaculty(faculties, facultyText);
+        var course = ParseCourse(courseText);
+        if (faculty is null)
+            errors.Add($"«{facultyText}» fakültəsi tapılmadı (fakültəni əvvəlcə «Qruplar» bölməsində yaradın)");
+        if (course is null)
+            errors.Add($"yeni «{code}» qrupu üçün kurs 1–6 olmalıdır: «{courseText}»");
+        if (faculty is null || course is null)
+            return 0;
+
+        if (newGroups.TryGetValue(key, out var pending))
+        {
+            if (pending.FacultyId != faculty.Id || pending.Course != course)
+            {
+                errors.Add($"«{code}» qrupu faylın {pending.Row}. sətrində başqa fakültə və ya kursla yazılıb");
+                return 0;
+            }
+            return pending.TempId;
+        }
+
+        var group = new NewGroup(code, -(newGroups.Count + 1), faculty.Id, course.Value, row);
+        newGroups[key] = group;
+        return group.TempId;
+    }
+
+    /// <summary>«Memarlıq fakültəsi», «memarlıq» və «Memarliq» eyni fakültədir.</summary>
+    private static FacultyName? MatchFaculty(List<FacultyName> faculties, string text)
+    {
+        static string Key(string value)
+        {
+            var key = Fold(LessonConflicts.Normalize(value));
+            return key.EndsWith(" fakultesi", StringComparison.Ordinal) ? key[..^" fakultesi".Length] : key;
+        }
+
+        var wanted = Key(text);
+        return faculties.FirstOrDefault(f => Key(f.Name) == wanted);
+    }
+
+    private static int? ParseCourse(string text)
+    {
+        var digits = new string(text.Trim().TakeWhile(char.IsDigit).ToArray());
+        return int.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out var course) && course is >= 1 and <= 6
+            ? course
+            : null;
+    }
 
     private sealed record Table(string[]? Header, List<(int Row, string[] Cells)>? Rows, string? Error);
 
@@ -538,7 +666,9 @@ public class ScheduleTransferService : IScheduleTransferService
                 GroupCode = l.Group!.Code,
                 l.DayOfWeek, l.PairNumber, l.StartTime, l.EndTime, l.Subject, l.LessonType, l.WeekType, l.Teacher,
                 TeacherEmail = l.TeacherUser != null ? l.TeacherUser.Email : null,
-                l.Room
+                l.Room,
+                FacultyName = l.Group.Faculty!.Name,
+                l.Group.Course
             })
             .ToListAsync(ct);
 
@@ -556,7 +686,9 @@ public class ScheduleTransferService : IScheduleTransferService
                 Labels.Week(l.WeekType),
                 l.Teacher ?? string.Empty,
                 l.TeacherEmail ?? string.Empty,
-                l.Room ?? string.Empty
+                l.Room ?? string.Empty,
+                l.FacultyName,
+                l.Course.ToString(CultureInfo.InvariantCulture)
             })
             .ToList();
 
@@ -593,14 +725,14 @@ public class ScheduleTransferService : IScheduleTransferService
             }
         }
         // Sabit en: AdjustToContents şrift ölçür, Linux konteynerində isə sistem şriftləri olmaya bilər.
-        double[] widths = { 12, 18, 6, 10, 10, 40, 14, 12, 28, 30, 22 };
+        double[] widths = { 12, 18, 6, 10, 10, 40, 14, 12, 28, 30, 22, 36, 6 };
         for (var c = 0; c < widths.Length; c++)
             sheet.Column(c + 1).Width = widths[c];
 
         var help = workbook.Worksheets.Add("İzah");
         var notes = new[]
         {
-            ("Qrup", "Portalda olan qrup kodu (məs. İT-26-1). Vacibdir."),
+            ("Qrup", "Qrup kodu (məs. MM-26-1). Vacibdir. Portalda yoxdursa, «Fakültə» və «Kurs» doldurulanda yaradılır."),
             ("Gün", "1–6 və ya Bazar ertəsi, Çərşənbə axşamı, Çərşənbə, Cümə axşamı, Cümə, Şənbə (qısa: B.e., Ç.a., Ç., C.a., C., Ş.). Vacibdir."),
             ("Para", "1–6. Vacibdir."),
             ("Başlayır / Bitir", "08:30 kimi. Boşdursa zəng cədvəli götürülür."),
@@ -609,7 +741,9 @@ public class ScheduleTransferService : IScheduleTransferService
             ("Həftə", "Hər həftə, Üst və ya Alt. Boşdursa hər həftə."),
             ("Müəllim", "Cədvəldə görünən ad (məs. dos. A. Məmmədova)."),
             ("Müəllim e-poçtu", "Portaldakı müəllim hesabının e-poçtu — dərs onun «Mənim cədvəlim» səhifəsinə düşür. Ad boşdursa hesabdakı ad yazılır."),
-            ("Otaq", "Məs. III korpus, 214.")
+            ("Otaq", "Məs. III korpus, 214. Eyni vaxtda eyni otaq və ya müəllim başqa qrupda ola bilməz — axın mühazirəsi istisnadır (fənn, müəllim və otaq eyni yazılır)."),
+            ("Fakültə", "Yalnız portalda hələ olmayan qrup üçün: fakültənin adı (məs. Memarlıq fakültəsi). Belə qrup idxal zamanı yaradılır."),
+            ("Kurs", "Yeni qrupun kursu, 1–6. Mövcud qrupun fakültəsi və kursu idxalla dəyişmir.")
         };
         help.Cell(1, 1).Value = "Sütun";
         help.Cell(1, 2).Value = "Nə yazılır";
@@ -671,6 +805,24 @@ public class ScheduleTransferService : IScheduleTransferService
                     $"Hədəf qrupların cədvəlində toqquşan paralar var: {string.Join("; ", conflicts.Take(5))}{(conflicts.Count > 5 ? " …" : string.Empty)}. " +
                     "Köhnə cədvəli silib köçürmək üçün «əvəz et» seçin.");
         }
+
+        // Köçürülən dərs mənbədəki ilə eynidir (axın sayılır), amma otaq və ya müəllim başqa qrupda məşğul ola bilər.
+        var others = (await ScheduleService.SlotsAsync(
+                request.Replace ? _db.Lessons.Where(l => !targetIds.Contains(l.GroupId)) : _db.Lessons, ct))
+            .ToLookup(s => s.Day);
+        var busy = (
+                from targetId in targetIds
+                from lesson in source
+                let slot = new LessonConflicts.Slot(null, targetId, groups[targetId], lesson.DayOfWeek, lesson.StartTime, lesson.EndTime,
+                    lesson.WeekType, lesson.Subject, lesson.Teacher, lesson.TeacherId, lesson.Room)
+                let conflict = LessonConflicts.Find(slot, others[lesson.DayOfWeek])
+                where conflict is not null
+                select $"{groups[targetId]}: {conflict.Message}")
+            .Distinct()
+            .ToList();
+        if (busy.Count > 0)
+            return ServiceResult<CopyScheduleResultDto>.Invalid(
+                string.Join(" ", busy.Take(3)) + (busy.Count > 3 ? $" (daha {busy.Count - 3} toqquşma)" : string.Empty));
 
         await using var transaction = await _db.Database.BeginTransactionAsync(ct);
         var removed = request.Replace

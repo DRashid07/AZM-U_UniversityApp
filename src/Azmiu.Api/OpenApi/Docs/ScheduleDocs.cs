@@ -45,8 +45,10 @@ public static partial class ApiDocCatalog
             Tag = tag,
             Summary = "Cədvəlin fayldan idxalı (admin)",
             Description = "multipart: `file` (.xlsx və ya UTF-8 CSV, ≤ 2 MB, ≤ 5000 sətir), `mode` (`Merge` — əlavə et, `ReplaceGroups` — fayldakı "
-                          + "qrupların cədvəlini əvəz et), `apply`. Sütunlar: Qrup, Gün, Para, Başlayır, Bitir, Fənn, Növ, Həftə, Müəllim, Müəllim e-poçtu, Otaq "
-                          + "(ixrac faylı ilə eyni). `apply=false` yalnız yoxlayır; xəta olan sətirlər nömrəsi ilə qaytarılır və heç nə yazılmır.",
+                          + "qrupların cədvəlini əvəz et), `apply`. Sütunlar: Qrup, Gün, Para, Başlayır, Bitir, Fənn, Növ, Həftə, Müəllim, Müəllim e-poçtu, Otaq, Fakültə, Kurs "
+                          + "(ixrac faylı ilə eyni). Portalda olmayan qrup «Fakültə» və «Kurs» doldurulanda yaradılır (`newGroups`). Eyni vaxtda eyni otaq "
+                          + "və ya müəllim başqa qrupda olan sətir xəta sayılır (axın mühazirəsi istisnadır). `apply=false` yalnız yoxlayır; xəta olan "
+                          + "sətirlər nömrəsi ilə qaytarılır və heç nə yazılmır.",
             Responses = new Dictionary<int, string>
             {
                 [200] = "Yoxlamanın və ya idxalın nəticəsi (xətalar da buradadır).",
@@ -70,11 +72,12 @@ public static partial class ApiDocCatalog
             Tag = tag,
             Summary = "Cədvəlin başqa qruplara köçürülməsi (admin)",
             Description = "Mənbə qrupun bütün dərsləri (müəllim hesabı ilə birlikdə) hədəf qruplara köçür. `replace=false` olanda toqquşan para varsa "
-                          + "heç nə köçmür; `replace=true` hədəf qrupların köhnə cədvəlini silir.",
+                          + "heç nə köçmür; `replace=true` hədəf qrupların köhnə cədvəlini silir. Köçürülən dərsin otağı və ya müəllimi başqa qrupda "
+                          + "məşğuldursa, heç nə köçmür.",
             Responses = new Dictionary<int, string>
             {
                 [200] = "Köçürülən və silinən dərslərin sayı.",
-                [400] = "Hədəf seçilməyib, mənbə boşdur və ya paralar toqquşur.",
+                [400] = "Hədəf seçilməyib, mənbə boşdur, paralar və ya otaq/müəllim toqquşur.",
                 [404] = "Mənbə qrup tapılmadı."
             }
         };
@@ -85,12 +88,12 @@ public static partial class ApiDocCatalog
             Tag = tag,
             Summary = "Dərsin əlavə edilməsi (admin)",
             Description = "Eyni parada toqquşma yoxlanılır: üst və alt həftə ayrı dərs ola bilər, «hər həftə» isə hər ikisini tutur. "
-                          + "`teacherId` dərsi müəllim hesabına bağlayır (dərs onun öz cədvəlində görünür); müəllim üçün toqquşma "
-                          + "yoxlanılmır, çünki mühazirə bir neçə qrupa eyni vaxtda keçirilə bilər.",
+                          + "`teacherId` dərsi müəllim hesabına bağlayır (dərs onun öz cədvəlində görünür). Eyni vaxtda eyni otaq və ya eyni müəllim "
+                          + "başqa qrupun dərsində ola bilməz; istisna axındır — fənn, müəllim və otaq eyni yazılıbsa, mühazirə bir neçə qrupa birlikdə keçirilir.",
             Responses = new Dictionary<int, string>
             {
                 [200] = "Yaradılmış dərs qaytarılır.",
-                [400] = "Vaxt aralığı yanlışdır, qrup və ya müəllim hesabı tapılmadı, ya da para artıq doludur."
+                [400] = "Vaxt aralığı yanlışdır, qrup və ya müəllim hesabı tapılmadı, para artıq doludur, ya da otaq/müəllim məşğuldur."
             }
         };
 
@@ -102,7 +105,7 @@ public static partial class ApiDocCatalog
             Responses = new Dictionary<int, string>
             {
                 [200] = "Yenilənmiş dərs qaytarılır.",
-                [400] = "Vaxt aralığı yanlışdır və ya para toqquşur.",
+                [400] = "Vaxt aralığı yanlışdır, para toqquşur və ya otaq/müəllim məşğuldur.",
                 [404] = "Dərs tapılmadı."
             }
         };
@@ -117,6 +120,63 @@ public static partial class ApiDocCatalog
                 [200] = "Dərs silindi.",
                 [404] = "Dərs tapılmadı."
             }
+        };
+
+        map["GET /api/schedule/conflicts"] = new()
+        {
+            Id = "schedule_conflicts",
+            Tag = tag,
+            Summary = "Otaq və müəllim toqquşmaları (admin)",
+            Description = "Cədvəldə artıq olan toqquşmalar — yoxlama əlavə olunmazdan əvvəl daxil edilmiş dərslər üçün. Hər cüt bir dəfə: "
+                          + "`kind` (`room` və ya `teacher`), toqquşan otaq/müəllim və iki dərsin qısa təsviri. Axın mühazirəsi toqquşma sayılmır.",
+            Responses = new Dictionary<int, string> { [200] = "Toqquşmaların siyahısı (boş ola bilər)." }
+        };
+
+        map["GET /api/schedule/groups/{groupId}/ical"] = new()
+        {
+            Id = "schedule_group_ical",
+            Tag = tag,
+            Summary = "Qrupun cədvəli təqvim faylı kimi (public)",
+            Description = "iCalendar (.ics, RFC 5545): hər dərs semestr boyu təkrarlanan hadisədir — «hər həftə» dərsi həftəlik, üst/alt həftə dərsi "
+                          + "iki həftədən bir. Bayram günləri dərsdən çıxarılır və ayrıca göstərilir, imtahan sessiyası da əlavə olunur. Qrup cədvəli "
+                          + "açıq olduğu üçün Google, Apple və Outlook təqvimi bu ünvana abunə ola bilər (Web: `/calendar/groups/{id}.ics`).",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "`text/calendar` faylı.",
+                [404] = "Qrup tapılmadı."
+            }
+        };
+
+        map["GET /api/schedule/groups/{groupId}/pdf"] = new()
+        {
+            Id = "schedule_group_pdf",
+            Tag = tag,
+            Summary = "Qrupun cədvəli PDF kimi (public)",
+            Description = "A4, albom istiqaməti, çap üçün. `week=ust` və ya `week=alt` yalnız o həftəni göstərir, boşdursa hər ikisini.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "`application/pdf` faylı.",
+                [404] = "Qrup tapılmadı."
+            }
+        };
+
+        map["GET /api/schedule/mine/ical"] = new()
+        {
+            Id = "schedule_mine_ical",
+            Tag = tag,
+            Summary = "Müəllimin öz cədvəli təqvim faylı kimi (müəllim)",
+            Description = "Qrup təqvimi ilə eyni formatda; axın mühazirəsi (eyni vaxt, fənn və otaq) bir hadisəyə birləşir. Şəxsi olduğu üçün "
+                          + "abunə ünvanı yoxdur və keşlənmir.",
+            Responses = new Dictionary<int, string> { [200] = "`text/calendar` faylı." }
+        };
+
+        map["GET /api/schedule/mine/pdf"] = new()
+        {
+            Id = "schedule_mine_pdf",
+            Tag = tag,
+            Summary = "Müəllimin öz cədvəli PDF kimi (müəllim)",
+            Description = "Hər dərsdə qrup kodları göstərilir; `week=ust|alt` bir həftəni seçir.",
+            Responses = new Dictionary<int, string> { [200] = "`application/pdf` faylı." }
         };
     }
 }

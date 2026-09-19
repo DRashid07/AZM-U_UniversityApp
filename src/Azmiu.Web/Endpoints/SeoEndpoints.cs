@@ -25,6 +25,9 @@ public static class SeoEndpoints
         ("/", "daily", "1.0"),
         ("/announcements", "daily", "0.9"),
         ("/schedule", "weekly", "0.8"),
+        ("/faq", "monthly", "0.5"),
+        ("/contact", "yearly", "0.4"),
+        ("/privacy", "yearly", "0.3"),
         ("/terms", "yearly", "0.3")
     };
 
@@ -33,17 +36,17 @@ public static class SeoEndpoints
         "/admin", "/cloud", "/security", "/profile", "/notifications", "/choose-group", "/login", "/login-2fa", "/register",
         "/confirm-email", "/confirm-email-change", "/reset-password", "/forgot-password",
         "/announcements/new", "/not-found", "/forbidden", "/Error",
-        "/account/", "/health"
+        "/account/", "/health", "/calendar/mine.ics", "/schedule/pdf/", "/contact/send"
     };
 
     public static void MapSeoEndpoints(this WebApplication app)
     {
-        app.MapGet("/robots.txt", (IConfiguration config, SeoUrlService seoUrls) =>
+        app.MapGet("/robots.txt", (SeoUrlService seoUrls) =>
         {
             var sb = new StringBuilder();
             sb.AppendLine("User-agent: *");
 
-            if (!IndexingEnabled(config, seoUrls))
+            if (!seoUrls.IndexingEnabled)
             {
                 // Test/önizləmə mühiti: açıq ünvan təyin olunmayıbsa sayt indeksləmədən tam kənarda qalır.
                 sb.AppendLine("Disallow: /");
@@ -62,13 +65,12 @@ public static class SeoEndpoints
         }).ExcludeFromDescription();
 
         app.MapGet("/sitemap.xml", async (
-            IConfiguration config,
             SeoUrlService seoUrls,
             AnnouncementApiClient announcements,
             IMemoryCache cache,
             CancellationToken ct) =>
         {
-            if (!IndexingEnabled(config, seoUrls))
+            if (!seoUrls.IndexingEnabled)
                 return Results.NotFound();
 
             var baseUrl = seoUrls.BaseUrl;
@@ -92,10 +94,6 @@ public static class SeoEndpoints
             return XmlResult(urlSet);
         }).ExcludeFromDescription();
     }
-
-    /// <summary>Açıq ünvan konfiqurasiya olunmayıbsa (məsələn, müvəqqəti test hostu) indeksləmə söndürülü sayılır.</summary>
-    private static bool IndexingEnabled(IConfiguration config, SeoUrlService seoUrls) =>
-        config.GetValue<bool?>("Seo:IndexingEnabled") ?? seoUrls.HasConfiguredBaseUrl;
 
     private static async Task<IReadOnlyList<AnnouncementDto>> GetAnnouncementsAsync(
         AnnouncementApiClient announcements, IMemoryCache cache, CancellationToken ct)

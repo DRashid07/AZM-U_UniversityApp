@@ -62,7 +62,8 @@ builder.Services.AddRateLimiter(options =>
     {
         var http = context.HttpContext;
         var path = http.Request.Path;
-        var page = path.StartsWithSegments("/account/register") ? "/register"
+        var page = path.StartsWithSegments("/contact") ? "/contact"
+            : path.StartsWithSegments("/account/register") ? "/register"
             : path.StartsWithSegments("/account/forgot-password") ? "/forgot-password"
             : path.StartsWithSegments("/account/reset-password") ? "/reset-password"
             : path.StartsWithSegments("/account/login-2fa") ? "/login-2fa"
@@ -78,11 +79,11 @@ builder.Services.AddRateLimiter(options =>
         return ValueTask.CompletedTask;
     };
 
-    foreach (var (policy, limit, window) in new[] { ("sign-in", 20, 60), ("sign-up", 10, 300), ("password-reset", 10, 300) })
+    foreach (var (policy, limit, window) in new[] { ("sign-in", 20, 60), ("sign-up", 10, 300), ("password-reset", 10, 300), ("contact", 5, 600) })
     {
         options.AddPolicy(policy, httpContext =>
             RateLimitPartition.GetFixedWindowLimiter(
-                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                Azmiu.Web.Security.ClientPartition.Key(httpContext),
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = builder.Configuration.GetValue<int?>($"RateLimiting:{policy}:PermitLimit") ?? limit,
@@ -144,6 +145,7 @@ builder.Services.AddHttpClient<ScheduleApiClient>(client => client.BaseAddress =
 builder.Services.AddHttpClient<AnnouncementApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<TwoFactorApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<AdminApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+builder.Services.AddHttpClient<ContactApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 // Bulud faylları böyük ola bilər — yükləmə/endirmə üçün ayrıca, daha uzun timeout.
 builder.Services.AddHttpClient<CloudApiClient>(client =>
 {
@@ -229,6 +231,8 @@ app.UseRateLimiter();
 app.MapAccountEndpoints();
 app.MapCloudEndpoints();
 app.MapAdminFileEndpoints();
+app.MapPublicFileEndpoints();
+app.MapContactEndpoints();
 app.MapSeoEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

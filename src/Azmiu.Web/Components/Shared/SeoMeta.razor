@@ -1,0 +1,58 @@
+@using Azmiu.Web.Seo
+@inject SeoUrlService SeoUrls
+@inject NavigationManager Nav
+
+@* V7-dəki SeoMeta kimi: <HeadContent> daxilində işlədilir. Teqlər prerenderdə HTML-ə düşür — WhatsApp, Telegram və
+   Facebook JavaScript işlətmir, önizləməni yalnız buradan qurur. İndeksləmə söndürülübsə (test hostu) robots
+   «noindex» olur, amma önizləmə teqləri yenə yazılır. *@
+
+<meta name="description" content="@Description" />
+<meta name="robots" content="@RobotsValue" />
+@if (CanonicalPath is not null)
+{
+    <link rel="canonical" href="@CanonicalUrl" />
+}
+<meta property="og:site_name" content="@University.PortalName" />
+<meta property="og:locale" content="az_AZ" />
+<meta property="og:type" content="@OgType" />
+<meta property="og:title" content="@Title" />
+<meta property="og:description" content="@Description" />
+<meta property="og:url" content="@CanonicalUrl" />
+<meta property="og:image" content="@ImageUrl" />
+<meta property="og:image:alt" content="@(ImageAlt ?? Title)" />
+@if (Image == University.DefaultImage)
+{
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+}
+@if (PublishedAt is { } published)
+{
+    <meta property="article:published_time" content="@published.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")" />
+}
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="@Title" />
+<meta name="twitter:description" content="@Description" />
+<meta name="twitter:image" content="@ImageUrl" />
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = University.PortalName;
+    [Parameter] public string Description { get; set; } = University.DefaultDescription;
+
+    /// <summary>Səhifənin kanonik yolu (sorğu parametrsiz); boşdursa og:url cari ünvandır və canonical yazılmır.</summary>
+    [Parameter] public string? CanonicalPath { get; set; }
+
+    [Parameter] public string Image { get; set; } = University.DefaultImage;
+    [Parameter] public string? ImageAlt { get; set; }
+    [Parameter] public string OgType { get; set; } = "website";
+    [Parameter] public DateTime? PublishedAt { get; set; }
+
+    /// <summary>Hesab və forma səhifələri üçün «noindex, nofollow».</summary>
+    [Parameter] public bool NoIndex { get; set; }
+
+    private string RobotsValue => NoIndex || !SeoUrls.IndexingEnabled ? "noindex, nofollow" : "index, follow";
+
+    private string CanonicalUrl => SeoUrls.Absolute(CanonicalPath ?? "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0]);
+
+    private string ImageUrl => SeoUrls.Absolute(Image);
+}

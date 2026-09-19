@@ -21,6 +21,9 @@ public interface IScheduleService
     Task<ServiceResult<LessonDto>> CreateLessonAsync(LessonUpsertRequest request, CancellationToken ct = default);
     Task<ServiceResult<LessonDto>> UpdateLessonAsync(int id, LessonUpsertRequest request, CancellationToken ct = default);
     Task<ServiceResult<bool>> DeleteLessonAsync(int id, CancellationToken ct = default);
+
+    /// <summary>Cədvəldə artıq olan otaq/müəllim toqquşmaları (yoxlama əlavə olunmazdan əvvəl daxil edilənlər).</summary>
+    Task<List<ScheduleConflictDto>> GetConflictsAsync(CancellationToken ct = default);
 }
 
 public class ScheduleService : IScheduleService
@@ -168,7 +171,6 @@ public class ScheduleService : IScheduleService
         }
 
         // Eyni para üçün üst və alt həftə ayrı dərs ola bilər, "hər həftə" isə hər ikisini tutur.
-        // Müəllim üçün toqquşma yoxlanılmır: mühazirə eyni vaxtda bir neçə qrupa (axına) keçirilə bilər.
         var clash = await _db.Lessons
             .Where(l => l.GroupId == request.GroupId
                         && l.DayOfWeek == request.DayOfWeek
@@ -178,10 +180,41 @@ public class ScheduleService : IScheduleService
             .Select(l => new { l.Subject, l.WeekType })
             .FirstOrDefaultAsync(ct);
 
-        return clash is null
-            ? null
-            : $"Bu parada qrupun artıq dərsi var: «{clash.Subject}» ({Labels.Week(clash.WeekType).ToLowerInvariant()}).";
+        if (clash is not null)
+            return $"Bu parada qrupun artıq dərsi var: «{clash.Subject}» ({Labels.Week(clash.WeekType).ToLowerInvariant()}).";
+
+        // Başqa qrupların eyni gündəki dərsləri: otaq və ya müəllim eyni vaxtda iki yerdə ola bilməz (axın istisnadır).
+        var candidate = new LessonConflicts.Slot(lessonId, request.GroupId, string.Empty, request.DayOfWeek,
+            request.StartTime, request.EndTime, request.WeekType, request.Subject.Trim(),
+            await TeacherNameAsync(request, ct), request.TeacherId, string.IsNullOrWhiteSpace(request.Room) ? null : request.Room.Trim());
+
+        var sameDay = await SlotsAsync(_db.Lessons.Where(l => l.DayOfWeek == request.DayOfWeek && l.GroupId != request.GroupId), ct);
+        return LessonConflicts.Find(candidate, sameDay)?.Message;
     }
+
+    public async Task<List<ScheduleConflictDto>> GetConflictsAsync(CancellationToken ct = default)
+    {
+        var slots = await SlotsAsync(_db.Lessons, ct);
+        return LessonConflicts.FindAll(slots)
+            .Select(c => new ScheduleConflictDto
+            {
+                Kind = c.Kind == LessonConflicts.Kind.Room ? "room" : "teacher",
+                Subject = c.Kind == LessonConflicts.Kind.Room ? c.Candidate.Room ?? string.Empty : c.Candidate.Teacher ?? c.Other.Teacher ?? string.Empty,
+                First = LessonConflicts.Describe(c.Candidate),
+                Second = LessonConflicts.Describe(c.Other),
+                FirstGroupId = c.Candidate.GroupId,
+                SecondGroupId = c.Other.GroupId
+            })
+            .ToList();
+    }
+
+    internal static async Task<List<LessonConflicts.Slot>> SlotsAsync(IQueryable<Lesson> query, CancellationToken ct) =>
+        (await query
+            .AsNoTracking()
+            .Select(l => new { l.Id, l.GroupId, GroupCode = l.Group!.Code, l.DayOfWeek, l.StartTime, l.EndTime, l.WeekType, l.Subject, l.Teacher, l.TeacherId, l.Room })
+            .ToListAsync(ct))
+        .Select(l => new LessonConflicts.Slot(l.Id, l.GroupId, l.GroupCode, l.DayOfWeek, l.StartTime, l.EndTime, l.WeekType, l.Subject, l.Teacher, l.TeacherId, l.Room))
+        .ToList();
 
     /// <summary>Hesab seçilib, amma ad yazılmayıbsa, cədvəldə hesabdakı ad göstərilir.</summary>
     private async Task<string?> TeacherNameAsync(LessonUpsertRequest request, CancellationToken ct)

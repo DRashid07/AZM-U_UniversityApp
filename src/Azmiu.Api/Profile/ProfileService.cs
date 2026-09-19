@@ -219,7 +219,11 @@ public class ProfileService : IProfileService
         var oldEmail = user.Email;
         var changed = await _users.ChangeEmailAsync(user, newEmail, token);
         if (!changed.Succeeded)
-            return ServiceResult<bool>.Invalid(invalid);
+        {
+            // Link ikinci dəfə açılıb (e-poçt proqramının link yoxlayıcısı, ikiqat klik): dəyişiklik artıq edilib, token isə
+            // birinci istifadədə security stamp ilə birlikdə etibarsız olub — istifadəçi yalandan «alınmadı» görməsin.
+            return await AlreadyChangedAsync(user, newEmail, ct) ? ServiceResult<bool>.Ok(true) : ServiceResult<bool>.Invalid(invalid);
+        }
 
         await _users.SetUserNameAsync(user, newEmail);
 
@@ -241,6 +245,24 @@ public class ProfileService : IProfileService
         }, null, null, "EmailChanged", ct);
 
         return ServiceResult<bool>.Ok(true);
+    }
+
+    /// <summary>
+    /// E-poçt artıq bu ünvandır və son sutkada (linkin ömrü) məhz bu dəyişikliklə dəyişdirilib. Yalnız onda təkrar açılış
+    /// uğur sayılır — istifadəçi id-si elanlarda görünür, ona görə «bu id-nin e-poçtu X-dir» sualına cavab verilməməlidir.
+    /// </summary>
+    private async Task<bool> AlreadyChangedAsync(ApplicationUser user, string newEmail, CancellationToken ct)
+    {
+        if (!string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var since = DateTime.UtcNow.AddDays(-1);
+        var userId = user.Id.ToString();
+        var details = await _db.AuditLogs.AsNoTracking()
+            .Where(a => a.Action == AuditActions.EmailChanged && a.EntityId == userId && a.CreatedAt >= since)
+            .Select(a => a.Details)
+            .ToListAsync(ct);
+        return details.Any(d => d is not null && d.EndsWith("→ " + newEmail, StringComparison.OrdinalIgnoreCase));
     }
 
     public async Task<ServiceResult<bool>> DeleteAccountAsync(Guid userId, DeleteAccountRequest request, CancellationToken ct = default)

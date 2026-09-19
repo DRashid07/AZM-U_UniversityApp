@@ -140,6 +140,20 @@ public class ProfileTests : IClassFixture<ApiFactory>
                }))
             Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
 
+        // Link təkrar açılır (link yoxlayıcısı, ikinci klik): token artıq işlənib, amma dəyişiklik edilib — uğur, «xəta» yox.
+        using (var again = await anonymous.PostAsJsonAsync("/api/auth/confirm-email-change", new ConfirmEmailChangeRequest
+               {
+                   UserId = Guid.Parse(query["userId"]!), Email = query["email"]!, Token = query["token"]!
+               }))
+            Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+
+        // Eyni id və indiki e-poçt, amma saxta token və son sutkada belə dəyişiklik olmayıbsa — yenə etibarsızdır.
+        using (var forged = await anonymous.PostAsJsonAsync("/api/auth/confirm-email-change", new ConfirmEmailChangeRequest
+               {
+                   UserId = Guid.Parse(query["userId"]!), Email = oldEmail, Token = query["token"]!
+               }))
+            Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
+
         var (after, auth) = await LoginAsync(newEmail);
         using var _a = after;
         Assert.Equal(AccountApproval.Approved, auth.User.Approval);

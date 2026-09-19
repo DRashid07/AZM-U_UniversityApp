@@ -15,8 +15,7 @@ public abstract class E2ETestBase
         var errors = new List<string>();
         page.Console += (_, message) =>
         {
-            // Font Awesome CDN testdə qəsdən bloklanır.
-            if (message.Type == "error" && !message.Text.Contains("net::ERR_FAILED", StringComparison.Ordinal))
+            if (message.Type == "error")
                 errors.Add(message.Text);
         };
         page.PageError += (_, error) => errors.Add(error);

@@ -1,0 +1,40 @@
+{
+    "id": "/",
+    "name": "AZMİU Tələbə Portalı",
+    "short_name": "AZMİU",
+    "description": "Dərs cədvəli, üst/alt həftə, universitet və tələbə elanları, dərs materialları və sərbəst işlər bir yerdə.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#F4F6F9",
+    "theme_color": "#1C4385",
+    "lang": "az",
+    "dir": "ltr",
+    "categories": ["education", "productivity"],
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        {
+            "name": "Dərs cədvəli",
+            "short_name": "Cədvəl",
+            "url": "/schedule",
+            "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "Elanlar",
+            "short_name": "Elanlar",
+            "url": "/announcements",
+            "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "Bulud",
+            "short_name": "Bulud",
+            "url": "/cloud",
+            "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        }
+    ]
+}

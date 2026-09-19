@@ -11,7 +11,7 @@
     <BrandedState Code="@_code" Icon="@_icon" Variant="@_variant" Title="@_title" Description="@_description">
         <Actions>
             <a class="az-btn" href="/"><i class="fa-solid fa-house" aria-hidden="true"></i> Ana səhifə</a>
-            <a class="az-btn az-btn-ghost" href="/schedule">Cədvəl</a>
+            <a class="az-btn az-btn-ghost" href="@_secondaryHref">@_secondaryLabel</a>
         </Actions>
     </BrandedState>
 </main>
@@ -24,11 +24,21 @@
     private string _variant = "info";
     private string _title = "Səhifə tapılmadı";
     private string _description = "Axtardığınız səhifə silinib və ya ünvan səhv yazılıb.";
+    private string _secondaryHref = "/schedule";
+    private string _secondaryLabel = "Cədvəl";
+
+    /// <summary>Status səhifəsi yenidən icra olunanda (UseStatusCodePagesWithReExecute) ilkin ünvan buradadır.</summary>
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
 
     protected override void OnInitialized()
     {
         var path = new Uri(Nav.Uri).AbsolutePath;
-        if (path.StartsWith("/forbidden", StringComparison.OrdinalIgnoreCase))
+        var original = HttpContext?.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodeReExecuteFeature>()?.OriginalPath;
+
+        if (original?.StartsWith("/announcements/", StringComparison.OrdinalIgnoreCase) == true)
+            (_icon, _title, _description, _secondaryHref, _secondaryLabel) = ("fa-regular fa-folder-open", "Elan tapılmadı",
+                "Elan silinib, göstərilmə müddəti bitib və ya ünvan səhvdir.", "/announcements", "Bütün elanlar");
+        else if (path.StartsWith("/forbidden", StringComparison.OrdinalIgnoreCase))
             (_code, _icon, _variant, _title, _description) = ("403", "fa-solid fa-lock", "warning",
                 "Giriş icazəniz yoxdur", "Bu bölmə yalnız universitet əməkdaşları üçündür.");
         else if (path.StartsWith("/Error", StringComparison.OrdinalIgnoreCase))

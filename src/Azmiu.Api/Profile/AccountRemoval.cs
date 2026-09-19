@@ -43,6 +43,10 @@ public class AccountRemoval : IAccountRemoval
             .Where(s => s.StudentId == user.Id)
             .Select(s => s.StoragePath)
             .ToListAsync(ct);
+        var announcementsWithImages = await _db.Announcements
+            .Where(a => a.AuthorId == user.Id && a.ImagePath != null)
+            .Select(a => a.Id)
+            .ToListAsync(ct);
 
         // Elanları istifadəçi ilə birlikdə gedir — onlara açılmış şikayətlər açıq qalıb adminin siyahısını tutmasın.
         await _db.AnnouncementReports
@@ -70,6 +74,9 @@ public class AccountRemoval : IAccountRemoval
                 _logger.LogWarning(ex, "Silinən hesabın faylı qaldı: {Path}", path);
             }
         }
+
+        foreach (var announcementId in announcementsWithImages)
+            await Announcements.AnnouncementService.DeleteImagesAsync(_storage, _logger, announcementId, ct);
 
         return ServiceResult<bool>.Ok(true);
     }

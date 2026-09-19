@@ -44,7 +44,8 @@ public class AppFixture : IAsyncLifetime
             ["Database__Provider"] = "Sqlite",
             ["Web__BaseUrl"] = BaseUrl,
             ["RateLimiting__Auth__PermitLimit"] = "1000000",
-            ["RateLimiting__Social__PermitLimit"] = "1000000"
+            ["RateLimiting__Social__PermitLimit"] = "1000000",
+            ["RateLimiting__Contact__PermitLimit"] = "1000000"
         });
         await WaitForReadyAsync($"{ApiUrl}/health/ready", TimeSpan.FromSeconds(90));
 
@@ -54,7 +55,8 @@ public class AppFixture : IAsyncLifetime
             ["ASPNETCORE_URLS"] = BaseUrl,
             ["ApiBaseUrl"] = ApiUrl,
             ["RateLimiting__sign-in__PermitLimit"] = "1000000",
-            ["RateLimiting__sign-up__PermitLimit"] = "1000000"
+            ["RateLimiting__sign-up__PermitLimit"] = "1000000",
+            ["RateLimiting__contact__PermitLimit"] = "1000000"
         });
         await WaitForReadyAsync($"{BaseUrl}/health/ready", TimeSpan.FromSeconds(90));
 
@@ -83,8 +85,8 @@ public class AppFixture : IAsyncLifetime
     {
         var context = await Browser.NewContextAsync(new BrowserNewContextOptions { BaseURL = BaseUrl });
         var page = await context.NewPageAsync();
-        // Font Awesome CDN-i testləri şəbəkədən asılı etməsin.
-        await page.RouteAsync("https://cdnjs.cloudflare.com/**", route => route.AbortAsync());
+        // Sayt xarici mənbə yükləmir (ikonlar və şriftlər öz serverindədir) — belə sorğu olarsa, test bunu görsün.
+        await page.RouteAsync(url => !url.StartsWith(BaseUrl, StringComparison.Ordinal), route => route.AbortAsync());
         return page;
     }
 

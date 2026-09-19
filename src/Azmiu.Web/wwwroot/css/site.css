@@ -705,7 +705,7 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
     max-width: 1240px;
     margin: 0 auto 34px;
     display: grid;
-    grid-template-columns: 1.4fr 1fr 1fr;
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 0.9fr)) minmax(0, 1.3fr);
     gap: 36px;
 }
 
@@ -716,8 +716,23 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
 .az-footer-sec ul { list-style: none; display: grid; gap: 10px; }
 .az-footer-sec li, .az-footer-sec a { font-size: 14px; color: rgba(255, 255, 255, .7); }
 .az-footer-sec a:hover { color: var(--az-orange-soft); }
-.az-footer-contact li { display: flex; align-items: center; gap: 10px; }
-.az-footer-contact i { width: 18px; color: var(--az-orange); }
+.az-footer-contact li { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
+.az-footer-contact i { width: 18px; margin-top: 4px; flex: none; color: var(--az-orange); }
+
+.az-footer-social { display: flex !important; flex-wrap: wrap; gap: 8px !important; margin-top: 16px; padding: 0; list-style: none; }
+.az-footer-social a {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .1);
+    color: #fff;
+    font-size: 15px;
+    transition: background var(--motion-fast) var(--ease-standard);
+}
+.az-footer-social a:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+.az-footer-social a:focus-visible { outline: 2px solid var(--az-orange); outline-offset: 2px; }
 
 .az-footer-bottom {
     max-width: 1240px;
@@ -726,7 +741,13 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
     border-top: 1px solid rgba(255, 255, 255, .14);
     font-size: 13px;
     color: rgba(255, 255, 255, .65);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
 }
+.az-footer-bottom a { color: rgba(255, 255, 255, .75); }
+.az-footer-bottom a:hover { color: var(--az-orange-soft); }
 
 /* ===== Blazor xəta zolağı ===== */
 #blazor-error-ui {
@@ -750,6 +771,7 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
 @media (max-width: 1080px) {
     .az-nav { display: none; }
     .az-burger { display: inline-flex; }
+    .az-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {

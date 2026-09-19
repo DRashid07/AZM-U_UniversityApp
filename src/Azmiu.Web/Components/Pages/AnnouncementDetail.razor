@@ -6,6 +6,20 @@
 @inject IJSRuntime JS
 
 <PageTitle>@(_item?.Title ?? "Elan") | AZMİU</PageTitle>
+@if (_item is not null)
+{
+    @* Link WhatsApp/Telegram-da paylaşılanda önizləmə buradan qurulur: başlıq, mətnin əvvəli və elanın şəkli. *@
+    <HeadContent>
+        <SeoMeta Title="@_item.Title"
+                 Description="@Format.Excerpt(_item.Body, 180)"
+                 CanonicalPath="@($"/announcements/{_item.Id}")"
+                 Image="@(_item.ImageUrl ?? University.DefaultImage)"
+                 ImageAlt="@(_item.ImageUrl is null ? null : _item.Title)"
+                 OgType="article"
+                 PublishedAt="_item.CreatedAt"
+                 NoIndex="_item.IsExpired" />
+    </HeadContent>
+}
 
 <SiteHeader Section="announcements" />
 
@@ -19,7 +33,7 @@
     else if (_item is null)
     {
         <BrandedState Code="404" Icon="fa-regular fa-folder-open" Title="Elan tapılmadı"
-                      Description="Elan silinib və ya ünvan səhvdir.">
+                      Description="Elan silinib, göstərilmə müddəti bitib və ya ünvan səhvdir.">
             <Actions>
                 <a class="az-btn" href="/announcements">Bütün elanlar</a>
             </Actions>
@@ -37,6 +51,23 @@
         @if (_error is not null)
         {
             <div class="az-alert az-mb" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@_error</span></div>
+        }
+        @if (_item.IsExpired)
+        {
+            <div class="az-alert warn az-mb az-expired-note" role="status">
+                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                <span>
+                    Bu elanın göstərilmə müddəti @(_item.LastDay is { } last ? Format.DateWithYear(last) + " tarixində" : string.Empty) bitib — onu yalnız siz görürsünüz.
+                    @if (_item.Source == AnnouncementSource.Student)
+                    {
+                        @($" Uzadılmasa, {AnnouncementRules.PurgeAfterDays} gün sonra silinəcək.")
+                    }
+                </span>
+                @if (_item.CanEdit)
+                {
+                    <a class="az-btn az-btn-sm" href="/announcements/@_item.Id/edit?extend=1"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Müddəti uzat</a>
+                }
+            </div>
         }
 
         <div class="az-detail">
@@ -78,9 +109,22 @@
                                 {
                                     <span class="az-muted"> · redaktə olunub @Format.DateTime(updated)</span>
                                 }
+                                @if (!_item.IsExpired && _item.LastDay is { } lastDay)
+                                {
+                                    <span class="az-muted"> · @Format.DateWithYear(lastDay) tarixinədək</span>
+                                }
                             </span>
                         </div>
                     </div>
+
+                    @if (_item.ImageUrl is { } image)
+                    {
+                        <figure class="az-article-figure">
+                            <a href="@image" target="_blank" rel="noopener" aria-label="Şəkli tam ölçüdə aç">
+                                <img src="@image" alt="«@_item.Title» elanının şəkli" decoding="async" />
+                            </a>
+                        </figure>
+                    }
 
                     <div class="az-article-text">
                         @foreach (var paragraph in Paragraphs(_item.Body))
@@ -209,6 +253,9 @@
     [SupplyParameterFromQuery(Name = "created")] public int? Created { get; set; }
     [SupplyParameterFromQuery(Name = "updated")] public int? Updated { get; set; }
 
+    /// <summary>Yalnız prerenderdə var: tapılmayan (silinmiş, müddəti bitmiş) elan HTTP 404 ilə gedir.</summary>
+    [CascadingParameter] private Microsoft.AspNetCore.Http.HttpContext? HttpContext { get; set; }
+
     private AnnouncementDto? _item;
     private List<AnnouncementDto> _related = new();
     private bool _loading = true;
@@ -273,6 +320,12 @@
             var feed = _item.Source.IsStaff() ? AnnouncementSource.University : AnnouncementSource.Student;
             var related = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = feed, PageSize = 5 });
             _related = related?.Items.Where(a => a.Id != _item.Id).Take(4).ToList() ?? new();
+        }
+        else if (HttpContext is { Response.HasStarted: false } http)
+        {
+            // Axtarış sistemi və link önizləyicisi (WhatsApp, Telegram) köhnə elanı «səhifə var» kimi saxlamasın. Blazor
+            // 404-də öz çıxışını atır — səhifəni /not-found (StatusPages) elana uyğun mətnlə göstərir.
+            http.Response.StatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status404NotFound;
         }
         _loading = false;
     }

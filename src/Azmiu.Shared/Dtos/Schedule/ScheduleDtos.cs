@@ -151,7 +151,26 @@ public class ScheduleImportResultDto
     public int Removed { get; set; }
 
     public List<string> Groups { get; set; } = new();
+
+    /// <summary>Portalda olmayan, fayldakı «Fakültə» və «Kurs» sütunlarına görə yaradılan (yaradılacaq) qruplar.</summary>
+    public List<string> NewGroups { get; set; } = new();
+
     public List<ImportErrorDto> Errors { get; set; } = new();
+}
+
+/// <summary>Eyni vaxtda eyni otaq və ya eyni müəllim — iki fərqli qrupun dərsində (axın deyil).</summary>
+public class ScheduleConflictDto
+{
+    /// <summary><c>room</c> və ya <c>teacher</c>.</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>Toqquşan otaq və ya müəllim.</summary>
+    public string Subject { get; set; } = string.Empty;
+
+    public string First { get; set; } = string.Empty;
+    public string Second { get; set; } = string.Empty;
+    public int FirstGroupId { get; set; }
+    public int SecondGroupId { get; set; }
 }
 
 public class ImportErrorDto

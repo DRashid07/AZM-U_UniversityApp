@@ -9,6 +9,9 @@
 @inject AccountApiClient AccountApi
 
 <PageTitle>@(IsEdit ? "Elanı redaktə et" : "Elan yarat") | AZMİU</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex, nofollow" />
+</HeadContent>
 
 <SiteHeader Section="announcements" />
 
@@ -85,8 +88,47 @@
                     </span>
                 </label>
 
+                <div class="az-field">
+                    <span class="az-label">Şəkil <small class="az-hint">(istəyə bağlı, bir ədəd)</small></span>
+                    @if (ShownImage is { } shown)
+                    {
+                        <div class="az-image-pick">
+                            <img src="@shown" alt="Seçilmiş şəkil" />
+                            <div class="az-image-pick-actions">
+                                <label class="az-btn az-btn-ghost az-btn-sm az-file-btn">
+                                    <i class="fa-regular fa-image" aria-hidden="true"></i> Dəyiş
+                                    <InputFile OnChange="OnImageSelectedAsync" accept="image/jpeg,image/png,image/webp" class="az-sr-only" />
+                                </label>
+                                <button type="button" class="az-btn az-btn-ghost az-btn-sm" @onclick="RemoveImage">
+                                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Şəkli sil
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <label class="az-image-drop @(_imageBusy ? "is-busy" : null)">
+                            <InputFile OnChange="OnImageSelectedAsync" accept="image/jpeg,image/png,image/webp" class="az-sr-only" />
+                            <i class="fa-regular @(_imageBusy ? "fa-hourglass-half" : "fa-image")" aria-hidden="true"></i>
+                            <span><b>@(_imageBusy ? "Şəkil hazırlanır…" : "Şəkil seç")</b><small>JPEG, PNG və ya WebP. Şəkil kiçildilir, içindəki yer (GPS) məlumatı silinir.</small></span>
+                        </label>
+                    }
+                    @if (_imageError is not null)
+                    {
+                        <span class="az-field-error" role="alert">@_imageError</span>
+                    }
+                </div>
+
                 @if (StaffMode)
                 {
+                    <label class="az-field">
+                        <span class="az-label">Son gün <small class="az-hint">(istəyə bağlı)</small></span>
+                        <input class="az-input" type="date" min="@AzClock.Today.ToString("yyyy-MM-dd")"
+                               max="@AzClock.Today.AddDays(AnnouncementRules.StaffMaxDays).ToString("yyyy-MM-dd")"
+                               value="@_model.ExpiresOn?.ToString("yyyy-MM-dd")" @onchange="OnStaffLastDayChanged" />
+                        <span class="az-hint">Boş qalsa elan müddətsizdir. Tədbir və ya son tarixi olan elanda o günü seçin — sonra elan lentdən öz-özünə çıxır.</span>
+                    </label>
+
                     <label class="az-field">
                         <span class="az-label">Hədəf fakültə</span>
                         <InputSelect class="az-select" @bind-Value="_model.FacultyId">
@@ -107,11 +149,32 @@
                         <ValidationMessage For="() => _model.ContactInfo" />
                         <span class="az-hint">Telefon nömrəsi yazsanız, elanı görən hər kəs onu görəcək.</span>
                     </label>
+
+                    <div class="az-field">
+                        <span class="az-label">Nə qədər görünsün?</span>
+                        <div class="az-chips" role="radiogroup" aria-label="Elanın müddəti">
+                            @foreach (var days in AnnouncementRules.StudentChoices)
+                            {
+                                var value = days;
+                                <button type="button" role="radio" class="az-chip @(_lifetime == value ? "is-on" : null)"
+                                        aria-checked="@(_lifetime == value ? "true" : "false")" @onclick="() => ChooseLifetime(value)">
+                                    @LifetimeLabel(value)
+                                </button>
+                            }
+                        </div>
+                        <span class="az-hint">
+                            @if (_model.ExpiresOn is { } lastDay)
+                            {
+                                @($"Son gün: {Format.DateWithYear(lastDay)}. ")
+                            }
+                            Müddət bitəndə elan lentdən çıxır, «Mənim elanlarım»da qalır və onu uzada bilərsiniz.
+                        </span>
+                    </div>
                 }
 
                 <div class="az-create-actions">
                     <a class="az-btn az-btn-ghost" href="@(IsEdit ? $"/announcements/{Id}" : "/announcements")">Ləğv et</a>
-                    <button type="submit" class="az-btn" disabled="@_saving">
+                    <button type="submit" class="az-btn" disabled="@(_saving || _imageBusy)">
                         @if (_saving)
                         {
                             <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> <span>@(IsEdit ? "Yadda saxlanılır…" : "Dərc olunur…")</span>
@@ -130,7 +193,7 @@
             <section class="az-card">
                 <div class="az-card-h"><h2><i class="fa-regular fa-eye" aria-hidden="true"></i> Önizləmə</h2></div>
                 <div class="az-card-b az-preview" inert>
-                    <AnnouncementCard Item="Preview" />
+                    <AnnouncementCard Item="Preview" ImageOverride="@ShownImage" />
                 </div>
             </section>
 
@@ -141,6 +204,8 @@
                     <li><i class="fa-solid fa-check" aria-hidden="true"></i> Başqasının şəxsi məlumatını paylaşmayın.</li>
                     <li><i class="fa-solid fa-check" aria-hidden="true"></i> Reklam, spam və təhqir silinir.</li>
                     <li><i class="fa-solid fa-check" aria-hidden="true"></i> Gündə ən çox 5 elan yerləşdirmək olar.</li>
+                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Şəkildə başqasının üzü və ya sənədi olmasın.</li>
+                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> Tələbə elanı seçilən müddət bitəndə lentdən çıxır.</li>
                 </ul>
             </section>
         </aside>
@@ -152,6 +217,147 @@
 @code {
     /// <summary>Redaktə rejimi: <c>/announcements/{Id}/edit</c>. Elanın növü (rəsmi / müəllim / tələbə) dəyişmir.</summary>
     [Parameter] public int? Id { get; set; }
+
+    /// <summary>«Müddəti uzat» linki: tələbə elanına standart 30 gün seçilmiş gəlir.</summary>
+    [SupplyParameterFromQuery(Name = "extend")] public int? Extend { get; set; }
+
+    /// <summary>Elan yaradıldı, amma şəkil yüklənmədi — redaktə səhifəsinə bu işarə ilə gəlinir.</summary>
+    [SupplyParameterFromQuery(Name = "image")] public string? ImageState { get; set; }
+
+    // Tələbə elanının müddəti (gün): seçilmiş çip; redaktədə mövcud son gün saxlanılırsa null.
+    private int? _lifetime;
+
+    // Şəkil brauzerdə kiçildilib gəlir (foto JPEG, PNG/WebP öz formatında); elan yadda saxlanandan sonra ayrıca yüklənir.
+    private byte[]? _imageBytes;
+    private (string ContentType, string Extension) _imageType = ("image/jpeg", ".jpg");
+    private string? _imagePreview;
+    private bool _removeImage;
+    private bool _imageBusy;
+    private string? _imageError;
+
+    private string? ShownImage => _imagePreview ?? (_removeImage ? null : _editing?.ImageUrl);
+
+    private static string LifetimeLabel(int days) => days switch
+    {
+        7 => "1 həftə",
+        14 => "2 həftə",
+        30 => "1 ay",
+        60 => "2 ay",
+        _ => $"{days} gün"
+    };
+
+    private void ChooseLifetime(int days)
+    {
+        _lifetime = days;
+        _model.ExpiresOn = AzClock.Today.AddDays(days);
+    }
+
+    private void OnStaffLastDayChanged(ChangeEventArgs e) =>
+        _model.ExpiresOn = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var day) ? day : null;
+
+    private async Task OnImageSelectedAsync(InputFileChangeEventArgs e)
+    {
+        _imageError = null;
+        var file = e.File;
+        if (!new[] { "image/jpeg", "image/png", "image/webp" }.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+        {
+            _imageError = "Yalnız JPEG, PNG və ya WebP şəkil seçin.";
+            return;
+        }
+        if (file.Size > 20L * 1024 * 1024)
+        {
+            _imageError = "Şəkil çox böyükdür (20 MB-dan çox).";
+            return;
+        }
+
+        _imageBusy = true;
+        try
+        {
+            // Brauzer şəkli kiçildib yenidən çəkir: fayl yüngülləşir, EXIF (GPS, cihaz) ümumiyyətlə getmir. Foto JPEG olur,
+            // PNG və WebP isə öz formatında qalır ki, şəffaf fon (məs. dərnəyin loqosu) qara çıxmasın.
+            var format = file.ContentType.Equals("image/jpeg", StringComparison.OrdinalIgnoreCase) ? "image/jpeg" : file.ContentType.ToLowerInvariant();
+            var resized = await ResizeAsync(file, format);
+            if (resized is { Size: > AnnouncementRules.ImageMaxBytes } && format != "image/jpeg")
+                resized = await ResizeAsync(file, "image/jpeg"); // böyük foto PNG kimi limiti aşır
+            if (resized is null)
+            {
+                _imageError = "Brauzer bu şəkli aça bilmədi. JPEG, PNG və ya WebP formatında başqa şəkil seçin.";
+                return;
+            }
+
+            await using var stream = resized.OpenReadStream(AnnouncementRules.ImageMaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+
+            // Safari WebP yaza bilmir və PNG qaytarır — göndərilən növ faylın özündən götürülür.
+            if (Sniff(buffer.ToArray()) is not { } type)
+            {
+                _imageError = "Şəkil oxunmadı — başqa fayl seçin.";
+                return;
+            }
+
+            _imageBytes = buffer.ToArray();
+            _imageType = type;
+            _imagePreview = $"data:{type.ContentType};base64," + Convert.ToBase64String(_imageBytes);
+            _removeImage = false;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or JSException or OperationCanceledException)
+        {
+            _imageError = "Şəkil oxunmadı — başqa fayl seçin.";
+        }
+        finally
+        {
+            _imageBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Brauzer faylı aça bilməyəndə (zədəli fayl, HEIC) Blazor-un vədi heç vaxt bitmir və yalnız JS interop-un 60 saniyəlik
+    /// limitində düşür — gözləmə 20 saniyə ilə məhduddur, null «açılmadı» deməkdir.
+    /// </summary>
+    private static async Task<IBrowserFile?> ResizeAsync(IBrowserFile file, string format)
+    {
+        var resizing = file.RequestImageFileAsync(format, AnnouncementRules.ImageMaxSide, AnnouncementRules.ImageMaxSide).AsTask();
+        if (await Task.WhenAny(resizing, Task.Delay(TimeSpan.FromSeconds(20))) == resizing)
+            return await resizing;
+
+        _ = resizing.ContinueWith(static t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        return null;
+    }
+
+    private static (string ContentType, string Extension)? Sniff(byte[] bytes) => bytes switch
+    {
+        [0xFF, 0xD8, 0xFF, ..] => ("image/jpeg", ".jpg"),
+        [0x89, 0x50, 0x4E, 0x47, ..] => ("image/png", ".png"),
+        [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] => ("image/webp", ".webp"),
+        _ => null
+    };
+
+    private void RemoveImage()
+    {
+        _imageBytes = null;
+        _imagePreview = null;
+        _removeImage = true;
+        _imageError = null;
+    }
+
+    /// <summary>Mətn saxlanandan sonra şəkil: yeni seçilibsə yüklənir, silinibsə silinir.</summary>
+    private async Task<string?> SyncImageAsync(int id, bool hadImage)
+    {
+        if (_imageBytes is not null)
+        {
+            var upload = await AnnouncementApi.UploadImageAsync(id, new MemoryStream(_imageBytes), "elan" + _imageType.Extension, _imageType.ContentType);
+            return upload.Succeeded ? null : upload.Error;
+        }
+
+        if (_removeImage && hadImage)
+        {
+            var removed = await AnnouncementApi.RemoveImageAsync(id);
+            return removed.Succeeded ? null : removed.Error;
+        }
+
+        return null;
+    }
 
     private readonly CreateAnnouncementRequest _model = new() { Category = AnnouncementCategory.LostFound };
     private EditContext _editContext = default!;
@@ -242,6 +448,18 @@
             _model.ContactInfo = _editing.ContactInfo;
             _model.FacultyId = _editing.FacultyId;
             _model.Official = _editing.Source == AnnouncementSource.University;
+            _model.ExpiresOn = _editing.IsExpired ? null : _editing.LastDay;
+
+            // Müddəti bitmiş rəsmi/müəllim elanında boş son gün «müddətsiz» olardı — elan səssizcə həmişəlik qayıtmasın.
+            if (_editing.Source.IsStaff() && _editing.IsExpired)
+                _model.ExpiresOn = AzClock.Today.AddDays(AnnouncementRules.StudentDefaultDays);
+
+            // Müddəti bitmiş (və ya «uzat» linki ilə açılan) tələbə elanına yeni müddət hazır seçilir.
+            if (_editing.Source == AnnouncementSource.Student && (_editing.IsExpired || Extend == 1 || _model.ExpiresOn is null))
+                ChooseLifetime(AnnouncementRules.StudentDefaultDays);
+
+            if (ImageState == "failed")
+                _error = "Elan dərc olundu, amma şəkil yüklənmədi. Şəkli yenidən seçib yadda saxlayın.";
         }
         else
         {
@@ -256,6 +474,8 @@
                 _model.Official = true;
             if (StaffMode)
                 _model.Category = _isTeacher ? AnnouncementCategory.Academic : AnnouncementCategory.General;
+            else
+                ChooseLifetime(AnnouncementRules.StudentDefaultDays);
         }
 
         if (StaffMode)
@@ -268,6 +488,12 @@
             _model.Category = Categories[0];
         if (!_model.Official)
             _model.FacultyId = null;
+
+        // Rəsmi elan standart olaraq müddətsizdir, tələbə elanı isə həmişə müddətlidir.
+        if (StaffMode)
+            (_lifetime, _model.ExpiresOn) = (null, null);
+        else
+            ChooseLifetime(AnnouncementRules.StudentDefaultDays);
     }
 
     private void Touch(string field) => _editContext.NotifyFieldChanged(new FieldIdentifier(_model, field));
@@ -277,7 +503,8 @@
 
     private async Task SubmitAsync()
     {
-        if (_saving || _blocked)
+        // Şəkil hələ hazırlanırsa elan onsuz dərc olunmasın.
+        if (_saving || _blocked || _imageBusy)
             return;
 
         _saving = true;
@@ -288,6 +515,21 @@
             : await AnnouncementApi.CreateAsync(_model);
         if (result.Succeeded && result.Value is not null)
         {
+            var imageError = await SyncImageAsync(result.Value.Id, _editing?.ImageUrl is not null);
+            if (imageError is not null)
+            {
+                if (IsEdit)
+                {
+                    // Mətn artıq saxlanılıb — yalnız şəkil xətası göstərilir, forma açıq qalır.
+                    _editing = result.Value;
+                    (_error, _saving) = ($"Dəyişikliklər saxlanıldı, amma şəkil alınmadı: {imageError}", false);
+                    return;
+                }
+
+                Nav.NavigateTo($"/announcements/{result.Value.Id}/edit?image=failed");
+                return;
+            }
+
             Nav.NavigateTo($"/announcements/{result.Value.Id}?{(IsEdit ? "updated" : "created")}=1");
             return;
         }

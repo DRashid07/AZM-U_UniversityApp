@@ -5,28 +5,44 @@
                 <span class="az-logo-mark" aria-hidden="true"><AzmiuMark /></span>
                 <span class="az-logo-text"><b>AZMİU</b><small>Tələbə portalı</small></span>
             </h3>
-            <p>Azərbaycan Memarlıq və İnşaat Universitetinin tələbələri üçün dərs cədvəli, üst/alt həftə və elanlar bir yerdə.</p>
+            <p>@University.Name tələbələri və müəllimləri üçün dərs cədvəli, üst/alt həftə, elanlar və bulud bir yerdə.</p>
+            <ul class="az-footer-social" aria-label="Universitet sosial şəbəkələrdə">
+                @foreach (var (name, icon, url) in University.Social)
+                {
+                    <li><a href="@url" target="_blank" rel="noopener" aria-label="@name"><i class="@icon" aria-hidden="true"></i></a></li>
+                }
+            </ul>
         </div>
         <div class="az-footer-sec">
-            <h3>Keçidlər</h3>
+            <h3>Portal</h3>
             <ul>
-                <li><a href="/">Ana səhifə</a></li>
                 <li><a href="/schedule">Dərs cədvəli</a></li>
                 <li><a href="/announcements?tab=university">Universitet elanları</a></li>
                 <li><a href="/announcements?tab=student">Tələbə elanları</a></li>
+                <li><a href="/faq">Tez-tez verilən suallar</a></li>
+                <li><a href="/contact">Portal dəstəyi</a></li>
+            </ul>
+        </div>
+        <div class="az-footer-sec">
+            <h3>Qaydalar</h3>
+            <ul>
                 <li><a href="/terms">İstifadə qaydaları</a></li>
+                <li><a href="/privacy">Məxfilik siyasəti</a></li>
+                <li><a href="@University.Website" target="_blank" rel="noopener">Universitetin saytı</a></li>
             </ul>
         </div>
         <div class="az-footer-sec">
             <h3>Universitet</h3>
             <ul class="az-footer-contact">
-                <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Bakı, Azərbaycan</li>
-                <li><i class="fa-solid fa-globe" aria-hidden="true"></i> <a href="https://azmiu.edu.az" target="_blank" rel="noopener">azmiu.edu.az</a></li>
-                <li><i class="fa-solid fa-clock" aria-hidden="true"></i> B.e. – Cümə: 09:00 – 18:00</li>
+                <li><i class="fa-solid fa-phone" aria-hidden="true"></i> <a href="@University.PhoneHref">@University.Phone</a></li>
+                <li><i class="fa-solid fa-envelope" aria-hidden="true"></i> <a href="mailto:@University.Email">@University.Email</a></li>
+                <li><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <a href="@University.MapUrl" target="_blank" rel="noopener">@University.Address</a></li>
+                <li><i class="fa-solid fa-clock" aria-hidden="true"></i> @University.Hours</li>
             </ul>
         </div>
     </div>
     <div class="az-footer-bottom">
-        <p>&copy; @AzClock.Today.Year AZMİU Tələbə Portalı</p>
+        <p>&copy; @AzClock.Today.Year @University.PortalName</p>
+        <p><a href="/privacy">Məxfilik</a> · <a href="/terms">Qaydalar</a> · <a href="/contact">Əlaqə</a></p>
     </div>
 </footer>

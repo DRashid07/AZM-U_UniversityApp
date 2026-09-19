@@ -46,6 +46,9 @@ public class AdminOverviewDto
     public int PendingUsers { get; set; }
     public int PendingGroupRequests { get; set; }
     public int OpenReports { get; set; }
+
+    /// <summary>Əlaqə formasından gəlib hələ baxılmamış müraciətlər.</summary>
+    public int NewContactMessages { get; set; }
 }
 
 public class ApproveUsersRequest

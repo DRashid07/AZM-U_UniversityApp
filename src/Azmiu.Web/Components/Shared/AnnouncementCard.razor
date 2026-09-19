@@ -1,4 +1,4 @@
-<a class="az-ann @(Item.IsPinned ? "is-pinned" : null) @(Item.Source.IsStaff() ? "is-official" : "is-student") @(Compact ? "is-compact" : null)"
+<a class="az-ann @(Item.IsPinned ? "is-pinned" : null) @(Item.Source.IsStaff() ? "is-official" : "is-student") @(Compact ? "is-compact" : null) @(Item.IsExpired ? "is-expired" : null)"
    href="/announcements/@Item.Id">
     <span class="az-ann-icon tone-@Labels.CategoryTone(Item.Category)" aria-hidden="true">
         <i class="@Labels.CategoryIcon(Item.Category)"></i>
@@ -6,6 +6,10 @@
 
     <span class="az-ann-main">
         <span class="az-ann-tags">
+            @if (Item.IsExpired)
+            {
+                <span class="az-pill bad"><i class="fa-regular fa-clock" aria-hidden="true"></i> Müddəti bitib</span>
+            }
             @if (Item.IsPinned)
             {
                 <span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span>
@@ -38,10 +42,20 @@
         </span>
     </span>
 
-    <span class="az-ann-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+    @if ((ImageOverride ?? Item.ImageUrl) is { } image)
+    {
+        <span class="az-ann-thumb" aria-hidden="true"><img src="@image" alt="" loading="lazy" decoding="async" /></span>
+    }
+    else
+    {
+        <span class="az-ann-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+    }
 </a>
 
 @code {
     [Parameter, EditorRequired] public AnnouncementDto Item { get; set; } = default!;
     [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Formadakı önizləmə: hələ yüklənməmiş şəklin data: ünvanı.</summary>
+    [Parameter] public string? ImageOverride { get; set; }
 }

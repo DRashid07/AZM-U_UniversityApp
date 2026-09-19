@@ -13,7 +13,8 @@ public static partial class ApiDocCatalog
             Summary = "Elanların siyahısı (public)",
             Description = "Mənbə, kateqoriya və axtarışa görə süzülür; sancaqlanmış elanlar həmişə öndədir. "
                           + "`source=University` universitet lentidir — rəsmi və müəllim elanlarını birlikdə qaytarır. "
-                          + "`mine=true` yalnız daxil olmuş istifadəçi üçün işləyir. Səhifə ölçüsü ən çox 50-dir.",
+                          + "`mine=true` yalnız daxil olmuş istifadəçi üçün işləyir və müddəti bitmiş öz elanlarını da qaytarır. Müddəti bitmiş elanlar "
+                          + "lentdə görünmür; `includeExpired=true` bunları yalnız adminə göstərir. Səhifə ölçüsü ən çox 50-dir.",
             Responses = new Dictionary<int, string> { [200] = "Səhifələnmiş elan siyahısı." }
         };
 
@@ -34,7 +35,7 @@ public static partial class ApiDocCatalog
             Responses = new Dictionary<int, string>
             {
                 [200] = "Elan qaytarılır; `canDelete` sorğunu göndərənin silmə hüququnu bildirir.",
-                [404] = "Elan tapılmadı."
+                [404] = "Elan tapılmadı və ya müddəti bitib (müddəti bitmiş elanı yalnız müəllif və admin açır)."
             }
         };
 
@@ -45,11 +46,13 @@ public static partial class ApiDocCatalog
             Summary = "Elanın yaradılması",
             Description = "Tələbə gündə ən çox 5 elan yerləşdirə bilər və yalnız tələbə kateqoriyalarını seçə bilər; "
                           + "rəsmi elanı yalnız admin yarada bilir. Müəllimin elanı həmişə «Müəllim elanı»dır (`source=Teacher`): "
-                          + "universitet kateqoriyaları ilə, universitet lentində. `social` rate limit siyasəti tətbiq olunur.",
+                          + "universitet kateqoriyaları ilə, universitet lentində. `expiresOn` — elanın göstərildiyi son gün (Bakı vaxtı, daxil): tələbə elanında "
+                          + "boşdursa 30 gün, ən çox 60 gün; rəsmi və müəllim elanında boşdursa müddətsizdir, ən çox bir il. Müddəti bitmiş tələbə "
+                          + "elanı 30 gün sonra şəkli ilə birlikdə silinir. `social` rate limit siyasəti tətbiq olunur.",
             Responses = new Dictionary<int, string>
             {
                 [200] = "Yaradılmış elan qaytarılır.",
-                [400] = "Kateqoriya uyğun deyil və ya gündəlik limit aşılıb."
+                [400] = "Kateqoriya uyğun deyil, son gün yanlışdır və ya gündəlik limit aşılıb."
             }
         };
 
@@ -109,6 +112,50 @@ public static partial class ApiDocCatalog
             {
                 [200] = "Yeni sancaq vəziyyəti (`true`/`false`).",
                 [404] = "Elan tapılmadı."
+            }
+        };
+
+        map["PUT /api/announcements/{id}/image"] = new()
+        {
+            Id = "announcement_image_set",
+            Tag = tag,
+            Summary = "Elanın şəkli",
+            Description = "multipart: `file` — JPEG, PNG və ya WebP, ən çox 5 MB, bir şəkil (köhnəsi əvəz olunur). Fayl imzası yoxlanılır, "
+                          + "EXIF/XMP/mətn blokları (GPS koordinatı, cihaz, vaxt) silinir; JPEG-də yalnız istiqamət saxlanılır. Hər yükləmədə fayl "
+                          + "yeni ad alır — `imageVersion` dəyişir, köhnə keş işləmir. Müəllif və admin dəyişə bilər.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Yenilənmiş elan.",
+                [400] = "Şəkil seçilməyib, növü və ya ölçüsü uyğun deyil.",
+                [403] = "Elan sizin deyil.",
+                [404] = "Elan tapılmadı."
+            }
+        };
+
+        map["DELETE /api/announcements/{id}/image"] = new()
+        {
+            Id = "announcement_image_remove",
+            Tag = tag,
+            Summary = "Elanın şəklinin silinməsi",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Yenilənmiş elan (şəkilsiz).",
+                [403] = "Elan sizin deyil.",
+                [404] = "Elan tapılmadı."
+            }
+        };
+
+        map["GET /api/announcements/{id}/image"] = new()
+        {
+            Id = "announcement_image_get",
+            Tag = tag,
+            Summary = "Elanın şəkli (public)",
+            Description = "Açıq elanın şəkli hamıya verilir və keşlənir — link önizləməsi (`og:image`) də bunu işlədir. Müddəti bitmiş elanın "
+                          + "şəklini yalnız müəllif və admin açır (`private, no-store`).",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Şəkil.",
+                [404] = "Elanın şəkli yoxdur və ya elanı görmək icazəniz yoxdur."
             }
         };
     }

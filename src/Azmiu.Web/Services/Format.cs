@@ -51,16 +51,5 @@ public static class Format
     }
 
     /// <summary>1-ci, 2-ci, 3-cü, 4-cü, 5-ci, 6-cı … — Azərbaycan dilində sıra şəkilçisi.</summary>
-    public static string Ordinal(int number)
-    {
-        // Şəkilçi sonuncu sıfırdan fərqli sözün saitinə uyğunlaşır: bir-ci, üç-cü, altı-cı, on-cu, qırx-cı, yüz-cü.
-        string[] units = { "", "ci", "ci", "cü", "cü", "ci", "cı", "ci", "ci", "cu" };
-        string[] tens = { "", "cu", "ci", "cu", "cı", "ci", "cı", "ci", "ci", "cı" };
-
-        var n = Math.Abs(number);
-        var suffix = n % 10 != 0 ? units[n % 10]
-            : n % 100 != 0 ? tens[n % 100 / 10]
-            : "cü";
-        return $"{number}-{suffix}";
-    }
+    public static string Ordinal(int number) => Azmiu.Shared.Labels.Ordinal(number);
 }

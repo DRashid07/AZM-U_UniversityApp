@@ -5,8 +5,15 @@
 @inject AccountApiClient AccountApi
 @inject AuthenticationStateProvider AuthState
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 <PageTitle>@PageTitleText | AZMİU</PageTitle>
+<HeadContent>
+    <SeoMeta Title="@($"{PageTitleText} | AZMİU Tələbə Portalı")"
+             Description="@SeoDescription"
+             CanonicalPath="@(_schedule is null ? "/schedule" : $"/schedule?group={_schedule.Group.Id}")"
+             NoIndex="_teacherMode" />
+</HeadContent>
 
 <SiteHeader Section="schedule" />
 
@@ -51,6 +58,7 @@
             }
             @if (_items.Count > 0)
             {
+                <p class="az-print-only az-print-scope">@PrintScope</p>
                 <div class="az-sched-stats">
                     <div><b>@VisibleItems.Count()</b><span>para @WeekScopeLabel</span></div>
                     <div><b>@VisibleItems.Select(i => i.Lesson.DayOfWeek).Distinct().Count()</b><span>dərs günü</span></div>
@@ -121,6 +129,53 @@
             </button>
         }
     </div>
+
+    @if (_items.Count > 0)
+    {
+        @* Fayllar Web-in öz ünvanlarından gəlir (download atributu Blazor-un səhifə keçidini söndürür). *@
+        <div class="az-sched-export" role="group" aria-label="Cədvəlin ixracı">
+            <div class="az-export">
+                <button type="button" class="az-btn az-btn-ghost az-btn-sm" data-dropdown="#azCalendarMenu" aria-haspopup="true" aria-expanded="false">
+                    <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> Təqvimə əlavə et <i class="fa-solid fa-chevron-down az-export-caret" aria-hidden="true"></i>
+                </button>
+                <div class="az-dropdown az-export-menu" id="azCalendarMenu">
+                    @if (_teacherMode)
+                    {
+                        <a class="az-dropdown-item" href="/calendar/mine.ics" download>
+                            <i class="fa-solid fa-download" aria-hidden="true"></i>
+                            <span>.ics faylını yüklə<small>Google, Apple və Outlook təqviminə idxal edin</small></span>
+                        </a>
+                        <p class="az-export-note">Şəxsi cədvəl abunə linki ilə paylaşılmır — dəyişiklikdən sonra faylı yenidən yükləyin.</p>
+                    }
+                    else if (_schedule is not null)
+                    {
+                        <a class="az-dropdown-item" href="@WebcalUrl">
+                            <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+                            <span>Təqvimə abunə ol<small>iPhone, Mac və Outlook — cədvəl dəyişəndə özü yenilənir</small></span>
+                        </a>
+                        <a class="az-dropdown-item" href="@GoogleUrl" target="_blank" rel="noopener">
+                            <i class="fa-brands fa-google" aria-hidden="true"></i>
+                            <span>Google Təqvimə əlavə et<small>Google hesabınızda abunə kimi açılır</small></span>
+                        </a>
+                        <button type="button" class="az-dropdown-item" data-copy="@CalendarUrl">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                            <span><span data-copy-label>Linki kopyala</span><small>Başqa təqvim tətbiqinə «URL ilə» əlavə etmək üçün</small></span>
+                        </button>
+                        <a class="az-dropdown-item" href="@IcsPath" download>
+                            <i class="fa-solid fa-download" aria-hidden="true"></i>
+                            <span>.ics faylını yüklə<small>Bir dəfəlik idxal — sonrakı dəyişikliklər düşmür</small></span>
+                        </a>
+                    }
+                </div>
+            </div>
+            <a class="az-btn az-btn-ghost az-btn-sm" href="@PdfHref" download>
+                <i class="fa-regular fa-file-pdf" aria-hidden="true"></i> PDF yüklə
+            </a>
+            <button type="button" class="az-btn az-btn-ghost az-btn-sm" data-print>
+                <i class="fa-solid fa-print" aria-hidden="true"></i> Çap et
+            </button>
+        </div>
+    }
 
     @if (_loading && _items.Count == 0 && _schedule is null && _mine is null)
     {
@@ -251,6 +306,41 @@
     private bool _teacherMode;
     private WeekType _selected = WeekType.Upper;
     private bool _loading = true;
+
+    private string CalendarUrl => _schedule is null ? string.Empty : $"{Nav.BaseUri}calendar/groups/{_schedule.Group.Id}.ics";
+
+    private string IcsPath => _schedule is null ? string.Empty : $"/calendar/groups/{_schedule.Group.Id}.ics";
+
+    // webcal:// təqvim tətbiqinə «bu ünvana abunə ol» deyir; Google isə eyni ünvanı cid parametri ilə qəbul edir.
+    private string WebcalUrl => CalendarUrl.Length == 0
+        ? string.Empty
+        : "webcal://" + CalendarUrl[(CalendarUrl.IndexOf("://", StringComparison.Ordinal) + 3)..];
+
+    private string GoogleUrl => "https://calendar.google.com/calendar/r?cid=" + Uri.EscapeDataString(WebcalUrl);
+
+    private string PdfHref
+    {
+        get
+        {
+            var week = _selected switch { WeekType.Upper => "?week=ust", WeekType.Lower => "?week=alt", _ => string.Empty };
+            return _teacherMode ? "/schedule/pdf/mine" + week : $"/schedule/pdf/{_groupId}{week}";
+        }
+    }
+
+    /// <summary>Çap olunan vərəqdə həftə kartı görünmür — hansı həftənin çap olunduğu bir sətirlə yazılır.</summary>
+    private string PrintScope
+    {
+        get
+        {
+            var scope = _selected == WeekType.Both ? "Üst və alt həftə" : Labels.Week(_selected);
+            var dates = DateFor(1) is { } monday ? $" · {Format.Date(monday)} – {Format.DateWithYear(monday.AddDays(5))}" : string.Empty;
+            return $"{scope}{dates} · {_week?.SemesterTitle}";
+        }
+    }
+
+    private string SeoDescription => _schedule is null
+        ? "AZMİU qruplarının dərs cədvəli: üst və alt həftə, dərslərin vaxtı, otağı və müəllimi. Cədvəli təqvimə əlavə etmək və PDF kimi yükləmək olar."
+        : $"{_schedule.Group.Code} qrupunun dərs cədvəli ({_schedule.Group.FacultyName}, {Format.Ordinal(_schedule.Group.Course)} kurs): üst və alt həftə, otaqlar və müəllimlər.";
 
     private string PageTitleText => _teacherMode
         ? "Mənim cədvəlim"

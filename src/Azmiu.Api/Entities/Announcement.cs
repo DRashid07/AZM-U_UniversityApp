@@ -33,4 +33,17 @@ public class Announcement
 
     /// <summary>Dərcdən sonrakı son redaktə — elanda «redaktə olunub» kimi göstərilir.</summary>
     public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>
+    /// Elanın göstərilmə müddətinin sonu (UTC, son günün Bakı vaxtı ilə gecəyarısı). Bundan sonra elan lentlərdən
+    /// çıxır, yalnız müəllif və admin görür. null — müddətsiz (rəsmi və müəllim elanlarında standartdır).
+    /// </summary>
+    public DateTime? ExpiresAt { get; set; }
+
+    /// <summary>Anbardakı şəkil (təsadüfi adla, metaməlumatı silinmiş); şəkil yoxdursa null.</summary>
+    [MaxLength(200)]
+    public string? ImagePath { get; set; }
+
+    [MaxLength(40)]
+    public string? ImageContentType { get; set; }
 }

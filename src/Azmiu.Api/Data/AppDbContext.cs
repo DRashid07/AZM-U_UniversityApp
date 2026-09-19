@@ -25,6 +25,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AnnouncementReport> AnnouncementReports => Set<AnnouncementReport>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<GroupChangeRequest> GroupChangeRequests => Set<GroupChangeRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -87,6 +88,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         {
             entity.HasIndex(a => new { a.Source, a.CreatedAt });
             entity.HasIndex(a => a.AuthorId);
+            entity.HasIndex(a => a.ExpiresAt);
             entity.HasOne(a => a.Author)
                 .WithMany()
                 .HasForeignKey(a => a.AuthorId)
@@ -162,6 +164,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
                 .WithMany()
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ContactMessage>(entity =>
+        {
+            entity.HasIndex(m => new { m.Status, m.CreatedAt });
+            entity.HasOne(m => m.User)
+                .WithMany()
+                .HasForeignKey(m => m.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<AnnouncementReport>(entity =>

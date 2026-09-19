@@ -28,9 +28,14 @@ public class ReportService : IReportService
     private readonly AppDbContext _db;
     private readonly INotificationService _notifications;
     private readonly IAuditService _audit;
+    private readonly Storage.IFileStorage _storage;
+    private readonly ILogger<ReportService> _logger;
 
-    public ReportService(AppDbContext db, INotificationService notifications, IAuditService audit)
+    public ReportService(AppDbContext db, INotificationService notifications, IAuditService audit,
+        Storage.IFileStorage storage, ILogger<ReportService> logger)
     {
+        _storage = storage;
+        _logger = logger;
         _db = db;
         _notifications = notifications;
         _audit = audit;
@@ -148,6 +153,8 @@ public class ReportService : IReportService
             {
                 _db.Announcements.Remove(announcement);
                 await _db.SaveChangesAsync(ct);
+                if (announcement.ImagePath is not null)
+                    await Announcements.AnnouncementService.DeleteImagesAsync(_storage, _logger, announcementId, ct);
                 await _audit.LogAsync(AuditActions.AnnouncementDeleted, "Announcement", announcementId.ToString(),
                     $"{announcement.Title} (şikayət əsasında)", ct);
             }

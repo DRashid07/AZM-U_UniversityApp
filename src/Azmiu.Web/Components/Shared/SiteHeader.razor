@@ -160,6 +160,10 @@
                 </form>
             </Authorized>
         </AuthorizeView>
+
+        <div class="az-mnav-sec">Kömək</div>
+        <a class="az-mnav-row @Active("faq")" href="/faq"><span class="ic"><i class="fa-regular fa-circle-question"></i></span>Tez-tez verilən suallar</a>
+        <a class="az-mnav-row @Active("contact")" href="/contact"><span class="ic"><i class="fa-regular fa-envelope"></i></span>Əlaqə</a>
     </div>
 
     <div class="az-mnav-foot">
@@ -172,6 +176,9 @@
 @code {
     [Parameter] public string? Section { get; set; }
 
+    /// <summary>Bildirişlər səhifəsi oxunmamışların sayını özü bilir — «oxunmuş et»dən sonra zəngdəki rəqəm də dəyişsin.</summary>
+    [Parameter] public int? Unread { get; set; }
+
     [Inject] private NotificationApiClient NotificationApi { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
 
@@ -181,6 +188,12 @@
     {
         var state = await AuthState.GetAuthenticationStateAsync();
         _unread = await NotificationApi.UnreadCountAsync(state.User);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Unread is { } unread)
+            _unread = unread;
     }
 
     private string? Current(string key) =>

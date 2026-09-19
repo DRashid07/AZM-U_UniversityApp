@@ -6,6 +6,7 @@ using Azmiu.Api.Announcements;
 using Azmiu.Api.Audit;
 using Azmiu.Api.Auth;
 using Azmiu.Api.Cloud;
+using Azmiu.Api.Contact;
 using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
@@ -99,6 +100,7 @@ builder.Services.AddAuthorization();
 
 var authPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:Auth:PermitLimit") ?? 120;
 var socialPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:Social:PermitLimit") ?? 20;
+var contactPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:Contact:PermitLimit") ?? 60;
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -113,6 +115,15 @@ builder.Services.AddRateLimiter(options =>
                 ?? httpContext.Connection.RemoteIpAddress?.ToString()
                 ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = socialPermitLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+    // Anonim müraciətlər Web-dən gəlir (IP Web-inkidir) — bu, ümumi tavandır; hər ziyarətçinin (IPv6-da /64) limiti
+    // Web-dədir. Daxil olmuş istifadəçi öz kvotası ilə yazır: anonim spam tavanı doldursa da, onun müraciəti keçir.
+    options.AddPolicy("contact", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = contactPermitLimit, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
 });
 
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
@@ -138,6 +149,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ISemesterService, SemesterService>();
 builder.Services.AddScoped<IAcademicService, AcademicService>();
 builder.Services.AddScoped<IScheduleService, ScheduleService>();
+builder.Services.AddScoped<IScheduleDocuments, ScheduleDocuments>();
 builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
 builder.Services.AddScoped<ITeacherAdminService, TeacherAdminService>();
 builder.Services.AddAzmiuFileStorage(builder.Configuration);
@@ -151,8 +163,12 @@ builder.Services.AddScoped<IAccountRemoval, AccountRemoval>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IScheduleTransferService, ScheduleTransferService>();
+builder.Services.AddScoped<IContactService, ContactService>();
 if (runMode == HostRunMode.Normal)
+{
     builder.Services.AddHostedService<DeadlineReminderService>();
+    builder.Services.AddHostedService<AnnouncementCleanupService>();
+}
 
 builder.Services.AddForwardedHeadersSupport(builder.Configuration, builder.Environment);
 builder.Services.AddControllers();

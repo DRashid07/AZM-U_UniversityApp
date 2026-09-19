@@ -17,7 +17,8 @@ public sealed record UploadCheck(bool Succeeded, string? Error, string Extension
 /// </summary>
 public static class UploadRules
 {
-    public const int SignatureLength = 8;
+    /// <summary>WebP-nin imzası 12 baytdır («RIFF», ölçü, «WEBP»).</summary>
+    public const int SignatureLength = 12;
 
     /// <summary>Bazadakı sütun 200 simvoldur.</summary>
     private const int MaxFileNameLength = 200;
@@ -26,7 +27,11 @@ public static class UploadRules
     {
         [".pdf"] = "application/pdf",
         [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        [".pptx"] = "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        [".jpg"] = "image/jpeg",
+        [".jpeg"] = "image/jpeg",
+        [".png"] = "image/png",
+        [".webp"] = "image/webp"
     };
 
     public static UploadCheck Validate(string? fileName, long size, ReadOnlySpan<byte> head, IReadOnlyList<string> allowedExtensions, long maxBytes)
@@ -80,6 +85,9 @@ public static class UploadRules
         ".pdf" => StartsWith(head, 0x25, 0x50, 0x44, 0x46),
         // docx və pptx ZIP konteynerdir.
         ".docx" or ".pptx" => StartsWith(head, 0x50, 0x4B, 0x03, 0x04),
+        ".jpg" or ".jpeg" => StartsWith(head, 0xFF, 0xD8, 0xFF),
+        ".png" => StartsWith(head, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+        ".webp" => StartsWith(head, 0x52, 0x49, 0x46, 0x46) && head.Length >= 12 && head[8..12].SequenceEqual("WEBP"u8),
         _ => false
     };
 

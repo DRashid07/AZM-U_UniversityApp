@@ -12,6 +12,7 @@ public static class ApiTagCatalog
     public const string Cloud = "Tələbə buludu";
     public const string Profile = "Profil";
     public const string Notifications = "Bildirişlər";
+    public const string Contact = "Əlaqə";
     public const string Administration = "Admin paneli";
 
     public static readonly IReadOnlyList<TagInfo> Tags =
@@ -21,8 +22,9 @@ public static class ApiTagCatalog
         new(Profile, "Ad, telefon, bildiriş seçimi, şifrə və e-poçt dəyişikliyi, hesabın silinməsi və qrup dəyişmə sorğusu.", "Hesab"),
         new(Notifications, "Başlıqdakı zəngin bildirişləri: siyahı, oxunmamışların sayı və oxundu kimi işarələmə.", "Hesab"),
         new(Academic, "Fakültələr, qruplar və semestr ayarları — oxu hissəsi hamı üçün, dəyişiklik admin üçündür.", "Universitet"),
-        new(Schedule, "Həftəlik dərs cədvəli və üst/alt həftə hesablaması.", "Universitet"),
-        new(Announcements, "Rəsmi və tələbə elanları: siyahı, detal, yaratma, silmə və sancaqlama.", "Universitet"),
+        new(Schedule, "Həftəlik dərs cədvəli, üst/alt həftə hesablaması, təqvim (.ics) və PDF ixracı, otaq və müəllim toqquşmalarının yoxlanması.", "Universitet"),
+        new(Announcements, "Rəsmi və tələbə elanları: siyahı, detal, yaratma, göstərilmə müddəti, şəkil, silmə və sancaqlama.", "Universitet"),
+        new(Contact, "Əlaqə forması: müraciəti hər kəs göndərir, admin siyahıya baxır və baxıldı kimi işarələyir.", "Universitet"),
         new(Cloud, "Fənlər, PDF dərs materialları və sərbəst iş tapşırıqları: müəllim yükləyir, tələbə endirir və öz işini göndərir.", "Universitet"),
         new(Administration, "Audit jurnalı, müəllim hesabları, istifadəçilər (təsdiq, blok, qrup, admin hüququ), qrup sorğuları və elan şikayətləri.", "İdarəetmə")
     ];

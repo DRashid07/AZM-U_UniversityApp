@@ -39,6 +39,9 @@ public static class DbInitializer
         if (run.SeedCore || run.SeedAdmin || run.SeedDemo)
             await SeedRolesAsync(sp);
 
+        if (run.SeedCore || run.SeedDemo)
+            await SeedFacultiesAsync(db);
+
         if (run.SeedAdmin)
             await SeedAdminAsync(sp);
 
@@ -225,13 +228,42 @@ public static class DbInitializer
             await users.AddToRoleAsync(admin, Roles.Admin);
     }
 
+    /// <summary>
+    /// AZMİU-nun fakültələri (www.azmiu.edu.az, 2026). Baza boşdursa (yeni quraşdırma) produksiyada da yaradılır —
+    /// admin qrupları dərhal əlavə edə bilir. Sonra ad və sıranı admin dəyişir; mövcud fakültələrə toxunulmur.
+    /// </summary>
+    public static readonly string[] UniversityFaculties =
+    {
+        "Memarlıq fakültəsi",
+        "İnşaat fakültəsi",
+        "Su təsərrüfatı və mühəndis kommunikasiya sistemləri fakültəsi",
+        "Nəqliyyat fakültəsi",
+        "Tikinti-iqtisad fakültəsi",
+        "Mexanika və informasiya texnologiyaları fakültəsi",
+        "Dizayn fakültəsi"
+    };
+
+    private static async Task SeedFacultiesAsync(AppDbContext db)
+    {
+        if (await db.Faculties.AnyAsync())
+            return;
+
+        for (var i = 0; i < UniversityFaculties.Length; i++)
+            db.Faculties.Add(new Faculty { Name = UniversityFaculties[i], SortOrder = i + 1 });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Demo: fakültələr realdır, qruplar, fənlər, müəllimlər və otaqlar isə uydurmadır — yalnız inkişaf və testlər
+    /// üçündür (produksiyada <c>Seed:DemoData</c> söndürülüdür). Real cədvəl admin paneldən və ya Excel idxalı ilə gəlir.
+    /// </summary>
     private sealed record FacultySeed(string Name, string Prefix, string[] Subjects, string[] Teachers, string Building, (int Course, string Suffix)[] Groups);
 
     private sealed record Slot(int Day, int Pair, int Subject, LessonType Type, WeekType Week);
 
     private static readonly FacultySeed[] Faculties =
     {
-        new("İnformasiya texnologiyaları və idarəetmə fakültəsi", "İT",
+        new("Mexanika və informasiya texnologiyaları fakültəsi", "İT",
             new[] { "Proqramlaşdırmanın əsasları", "Ali riyaziyyat", "Diskret riyaziyyat", "Fizika", "Verilənlər bazası", "Kompüter şəbəkələri", "Xarici dil (ingilis)" },
             new[] { "dos. R. Məmmədov", "prof. A. Həsənova", "dos. E. Quliyev", "b/m. N. Əliyeva", "dos. T. Kərimov", "b/m. S. İsmayılov", "b/m. L. Babayeva" },
             "III korpus", new[] { (1, "26-1"), (1, "26-2"), (2, "25-1") }),
@@ -243,10 +275,22 @@ public static class DbInitializer
             new[] { "Materiallar müqaviməti", "Nəzəri mexanika", "Ali riyaziyyat", "Tikinti materialları", "Geodeziya", "Fizika", "Mühəndis qrafikası" },
             new[] { "prof. M. Səfərov", "dos. Z. Hacıyeva", "dos. B. Allahverdiyev", "b/m. X. Mustafayeva", "dos. C. Novruzov", "b/m. P. Əsgərova", "b/m. Ə. Bağırov" },
             "II korpus", new[] { (1, "26-1"), (2, "25-1") }),
-        new("Nəqliyyat və kommunikasiya fakültəsi", "NK",
+        new("Nəqliyyat fakültəsi", "NK",
             new[] { "Nəqliyyat sistemləri", "Avtomobil yolları", "Ali riyaziyyat", "Fizika", "Mühəndis qrafikası", "Nəzəri mexanika", "Xarici dil (ingilis)" },
             new[] { "prof. Y. Qasımov", "dos. D. Vəliyeva", "dos. H. Nəbiyev", "b/m. R. Tağıyeva", "dos. A. Paşayev", "b/m. M. Rüstəmova", "b/m. E. Zeynalov" },
-            "IV korpus", new[] { (1, "26-1") })
+            "IV korpus", new[] { (1, "26-1") }),
+        new("Su təsərrüfatı və mühəndis kommunikasiya sistemləri fakültəsi", "SM",
+            new[] { "Hidravlika", "Su təchizatı və kanalizasiya", "Ali riyaziyyat", "İstilik təchizatı və ventilyasiya", "Fizika", "Mühəndis qrafikası", "Xarici dil (ingilis)" },
+            new[] { "prof. N. Hacıyev", "dos. S. Məmmədli", "dos. Ü. Kazımova", "b/m. Ə. Əhmədov", "dos. L. Rəhimova", "b/m. T. Salmanov", "b/m. G. Əzizova" },
+            "V korpus", new[] { (1, "26-1") }),
+        new("Tikinti-iqtisad fakültəsi", "Tİ",
+            new[] { "İqtisadiyyat nəzəriyyəsi", "Tikintidə menecment", "Ali riyaziyyat", "Mühasibat uçotu", "Statistika", "Smeta işi", "Xarici dil (ingilis)" },
+            new[] { "prof. R. Əliyev", "dos. M. Qurbanova", "dos. F. Babayev", "b/m. Z. İbrahimova", "dos. V. Mehdiyev", "b/m. K. Sultanova", "b/m. A. Musayev" },
+            "VI korpus", new[] { (1, "26-1") }),
+        new("Dizayn fakültəsi", "DZ",
+            new[] { "Dizaynın əsasları", "Kompozisiya", "Rəsm", "Rəngşünaslıq", "Kompüter qrafikası", "Dizayn tarixi", "Xarici dil (ingilis)" },
+            new[] { "prof. Ş. Nağıyeva", "dos. E. Abbasov", "dos. N. Səlimova", "b/m. R. Həsənli", "dos. Ç. Əkbərov", "b/m. İ. Nəbiyeva", "b/m. O. Cavadov" },
+            "VII korpus", new[] { (1, "26-1") })
     };
 
     private static readonly Slot[] WeekTemplate =
@@ -272,13 +316,22 @@ public static class DbInitializer
 
     private static async Task SeedAcademicAsync(AppDbContext db)
     {
-        if (await db.Faculties.AnyAsync())
+        if (await db.Groups.AnyAsync())
             return;
 
+        var existing = await db.Faculties.ToListAsync();
         for (var f = 0; f < Faculties.Length; f++)
         {
             var seed = Faculties[f];
-            var faculty = new Faculty { Name = seed.Name, SortOrder = f + 1 };
+            var faculty = existing.FirstOrDefault(x => x.Name == seed.Name);
+            if (faculty is null)
+            {
+                faculty = new Faculty { Name = seed.Name };
+                db.Faculties.Add(faculty);
+            }
+
+            // Demo sırası: ən çox məlumatı olan fakültə (demo tələbə, müəllim və fənn) siyahıda birinci gəlir.
+            faculty.SortOrder = f + 1;
 
             for (var g = 0; g < seed.Groups.Length; g++)
             {
@@ -305,8 +358,6 @@ public static class DbInitializer
 
                 faculty.Groups.Add(group);
             }
-
-            db.Faculties.Add(faculty);
         }
 
         await db.SaveChangesAsync();
@@ -397,7 +448,7 @@ public static class DbInitializer
         if (admin is null || student is null)
             return;
 
-        var itFaculty = await db.Faculties.Where(f => f.Name.StartsWith("İnformasiya")).Select(f => (int?)f.Id).FirstOrDefaultAsync();
+        var itFaculty = await db.Faculties.Where(f => f.Name.StartsWith("Mexanika")).Select(f => (int?)f.Id).FirstOrDefaultAsync();
         var now = DateTime.UtcNow;
 
         db.Announcements.AddRange(
@@ -438,7 +489,7 @@ public static class DbInitializer
                 Source = AnnouncementSource.University, Category = AnnouncementCategory.General, FacultyId = itFaculty,
                 AuthorId = admin.Id, CreatedAt = now.AddHours(-4),
                 Title = "Kompüter laboratoriyası III korpusun 3-cü mərtəbəsinə köçürüldü",
-                Body = "İnformasiya texnologiyaları və idarəetmə fakültəsinin laboratoriya məşğələləri bu həftədən etibarən III korpusun 3-cü mərtəbəsində keçiriləcək. Otaq nömrələri cədvəldə yenilənib."
+                Body = "Mexanika və informasiya texnologiyaları fakültəsinin laboratoriya məşğələləri bu həftədən etibarən III korpusun 3-cü mərtəbəsində keçiriləcək. Otaq nömrələri cədvəldə yenilənib."
             },
             new Announcement
             {

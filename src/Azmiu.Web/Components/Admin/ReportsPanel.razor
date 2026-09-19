@@ -8,8 +8,8 @@
         <p>İstifadəçilərin qaydanı pozan elanlar barədə şikayətləri. Bir elana bir neçə şikayət ola bilər — qərar hamısına aiddir və şikayətçilər nəticəni bildirişdə görür.</p>
     </div>
     <div class="az-tabs" role="group" aria-label="Şikayətlər">
-        <button type="button" class="az-tab @(_openOnly ? "is-on" : null)" aria-pressed="@(_openOnly ? "true" : "false")" @onclick="() => SetOpenOnlyAsync(true)">Baxılmayanlar</button>
-        <button type="button" class="az-tab @(!_openOnly ? "is-on" : null)" aria-pressed="@(!_openOnly ? "true" : "false")" @onclick="() => SetOpenOnlyAsync(false)">Hamısı</button>
+        <button type="button" class="az-tab @(_openOnly ? "is-on" : null)" disabled="@(!_ready)" aria-pressed="@(_openOnly ? "true" : "false")" @onclick="() => SetOpenOnlyAsync(true)">Baxılmayanlar</button>
+        <button type="button" class="az-tab @(!_openOnly ? "is-on" : null)" disabled="@(!_ready)" aria-pressed="@(!_openOnly ? "true" : "false")" @onclick="() => SetOpenOnlyAsync(false)">Hamısı</button>
     </div>
 </header>
 
@@ -64,11 +64,11 @@ else
                 @if (report.Status == ReportStatus.Open)
                 {
                     <div class="az-card-f">
-                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="() => DismissAsync(current)">Rədd et — pozuntu yoxdur</button>
-                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@_busy" @onclick="() => ResolveAsync(current, false)">Qəbul et, elan qalsın</button>
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(_busy || !_ready)" @onclick="() => DismissAsync(current)">Rədd et — pozuntu yoxdur</button>
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(_busy || !_ready)" @onclick="() => ResolveAsync(current, false)">Qəbul et, elan qalsın</button>
                         @if (report.AnnouncementId is not null)
                         {
-                            <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@_busy" @onclick="() => ResolveAsync(current, true)">
+                            <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@(_busy || !_ready)" @onclick="() => ResolveAsync(current, true)">
                                 <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Elanı sil
                             </button>
                         }
@@ -89,6 +89,18 @@ else
     private string? _error;
 
     protected override Task OnInitializedAsync() => LoadAsync();
+
+    // Prerenderdə düymələr sönülüdür: circuit qoşulmamış edilən klik itir.
+    private bool _ready;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
 
     private async Task LoadAsync() =>
         _reports = await AdminApi.GetReportsAsync(_openOnly ? ReportStatus.Open : null);

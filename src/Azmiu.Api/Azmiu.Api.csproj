@@ -26,6 +26,8 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.10" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.11.0" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2" />
+    <!-- Cədvəlin PDF ixracı: tam idarə olunan kod, native kitabxana və sistem şrifti tələb etmir (MIT) -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <PackageReference Include="Scalar.AspNetCore" Version="2.16.12" />
     <!-- EF Sqlite ilə gələn 2.1.11 versiyasında məlum zəiflik var (GHSA-2m69-gcr7-jv3q) -->
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" />
@@ -39,6 +41,11 @@
     <!-- Scalar sənəd səhifəsinin AZMİU görünüşü — işləmə zamanı fayldan oxunur -->
     <Content Include="OpenApi\scalar-theme.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="OpenApi\docs-favicon.svg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PDF şrifti (Onest, SIL OFL 1.1 — Fonts/OFL.txt): Linux konteynerində sistem şrifti yoxdur, «ə» hərfi də hər şriftdə olmur -->
+    <EmbeddedResource Include="Schedule\Fonts\*.ttf" LogicalName="Azmiu.Fonts.%(Filename).ttf" />
   </ItemGroup>
 
 </Project>

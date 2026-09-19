@@ -62,6 +62,26 @@ public class ScheduleApiClient : ApiClientBase
     public Task<ApiResult<CopyScheduleResultDto>> CopyAsync(CopyScheduleRequest request, CancellationToken ct = default) =>
         SendForResultAsync<CopyScheduleResultDto>(HttpMethod.Post, "api/schedule/copy", request, ct);
 
+    /// <summary>Cədvəldə artıq olan otaq/müəllim toqquşmaları (admin).</summary>
+    public async Task<List<ScheduleConflictDto>> GetConflictsAsync(CancellationToken ct = default) =>
+        await GetOrDefaultAsync<List<ScheduleConflictDto>>("api/schedule/conflicts", ct) ?? new List<ScheduleConflictDto>();
+
+    /// <summary>Qrupun təqvimi (.ics) — açıqdır, abunə ünvanı da budur.</summary>
+    public Task<HttpResponseMessage> OpenGroupCalendarAsync(int groupId, CancellationToken ct = default) =>
+        OpenStreamAsync($"api/schedule/groups/{groupId}/ical", ct);
+
+    public Task<HttpResponseMessage> OpenMyCalendarAsync(CancellationToken ct = default) =>
+        OpenStreamAsync("api/schedule/mine/ical", ct);
+
+    public Task<HttpResponseMessage> OpenGroupPdfAsync(int groupId, string? week, CancellationToken ct = default) =>
+        OpenStreamAsync($"api/schedule/groups/{groupId}/pdf" + WeekQuery(week), ct);
+
+    public Task<HttpResponseMessage> OpenMyPdfAsync(string? week, CancellationToken ct = default) =>
+        OpenStreamAsync("api/schedule/mine/pdf" + WeekQuery(week), ct);
+
+    private static string WeekQuery(string? week) =>
+        week is "ust" or "alt" ? "?week=" + week : string.Empty;
+
     /// <summary>İxrac faylı axınla — Web onu brauzerə ötürür.</summary>
     public Task<HttpResponseMessage> OpenExportAsync(int? groupId, bool csv, CancellationToken ct = default)
     {

@@ -53,6 +53,9 @@ public partial class WebTests : IClassFixture<WebFactory>
         Assert.Contains($"script-src 'self' 'nonce-{nonce}'", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.DoesNotContain("unsafe-eval", csp);
+        // İkonlar və şriftlər saytın özündəndir; blob: — InputFile-ın şəkli kiçiltməsi üçün.
+        Assert.DoesNotContain("https:", csp);
+        Assert.Contains("img-src 'self' data: blob:", csp);
         Assert.Contains($"<script type=\"importmap\" nonce=\"{nonce}\"", html);
         Assert.DoesNotContain(nonce, second.Headers.GetValues("Content-Security-Policy").Single());
     }

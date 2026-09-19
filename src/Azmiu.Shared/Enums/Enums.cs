@@ -88,6 +88,22 @@ public enum ReportStatus
     Dismissed = 2
 }
 
+/// <summary>Əlaqə formasındakı müraciətin mövzusu — admin siyahını buna görə süzür.</summary>
+public enum ContactTopic
+{
+    Portal = 0,
+    Schedule = 1,
+    Account = 2,
+    Suggestion = 3,
+    Other = 4
+}
+
+public enum ContactStatus
+{
+    New = 0,
+    Handled = 1
+}
+
 /// <summary>Cədvəl idxalı: mövcud dərslərə əlavə et və ya fayldakı qrupların cədvəlini tamamilə əvəz et.</summary>
 public enum ImportMode
 {

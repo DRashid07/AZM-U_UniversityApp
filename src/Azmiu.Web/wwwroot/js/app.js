@@ -261,6 +261,32 @@
         if (dismiss) dismiss.parentElement.style.display = 'none';
     });
 
+    /* ---------- cədvəlin çapı və təqvim linkinin kopyalanması ---------- */
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('[data-print]')) {
+            e.preventDefault();
+            window.print();
+            return;
+        }
+
+        const copy = e.target.closest('[data-copy]');
+        if (!copy) return;
+        e.preventDefault();
+        const value = copy.getAttribute('data-copy');
+        const done = function () {
+            const label = copy.querySelector('[data-copy-label]');
+            if (!label) return;
+            const original = label.textContent;
+            label.textContent = 'Kopyalandı';
+            setTimeout(function () { label.textContent = original; }, 2000);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(value).then(done, function () { window.prompt('Linki kopyalayın:', value); });
+        } else {
+            window.prompt('Linki kopyalayın:', value);
+        }
+    });
+
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         closeDropdowns(null);
@@ -388,11 +414,23 @@
     document.addEventListener('visibilitychange', initCarousels);
     initCarousels();
 
+    /* ---------- FAQ: /faq#teqvim kimi link sualı açıq göstərsin ---------- */
+    function openHashTarget() {
+        if (!location.hash) return;
+        let target = null;
+        try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { return; }
+        if (target && target.tagName === 'DETAILS') target.open = true;
+    }
+
+    openHashTarget();
+    window.addEventListener('hashchange', openHashTarget);
+
     function onPageChange() {
         ensureThemeAttribute();
         root.classList.remove('az-mnav-open');
         closeDropdowns(null);
         initCarousels();
+        openHashTarget();
     }
 
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
@@ -416,4 +454,11 @@
             return window.prompt(message, value || '');
         }
     };
+
+    /* ---------- PWA: ana ekrana əlavə və oflayn səhifə (wwwroot/sw.js) ---------- */
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { });
+        });
+    }
 })();

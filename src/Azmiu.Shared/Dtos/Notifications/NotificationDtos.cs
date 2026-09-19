@@ -36,4 +36,5 @@ public static class NotificationTypes
     public const string Account = "account";
     public const string GroupRequest = "group-request";
     public const string Report = "report";
+    public const string Contact = "contact";
 }

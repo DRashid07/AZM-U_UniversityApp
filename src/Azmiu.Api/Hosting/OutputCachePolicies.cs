@@ -26,7 +26,7 @@ public static class OutputCachePolicies
             options.AddPolicy(Schedule, policy => policy
                 .With(IsAnonymous)
                 .Expire(TimeSpan.FromSeconds(section.GetValue<int?>("ScheduleSeconds") ?? 60))
-                .SetVaryByQuery("date")
+                .SetVaryByQuery("date", "week")
                 .Tag(Schedule));
 
             options.AddPolicy(Announcements, policy => policy

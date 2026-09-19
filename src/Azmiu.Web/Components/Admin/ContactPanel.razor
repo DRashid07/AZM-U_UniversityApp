@@ -1,0 +1,145 @@
+@* Admin: əlaqə formasından gələn müraciətlər. Cavab adminin öz poçtundan yazılır (mailto) — portal cavab göndərmir. *@
+@inject ContactApiClient ContactApi
+@inject IJSRuntime JS
+
+<header class="az-admin-head">
+    <div>
+        <h1>Müraciətlər</h1>
+        <p>Əlaqə formasından gələn yazılar: portal xətaları, cədvəldəki səhvlər, hesab sualları və təkliflər. Cavabı e-poçtla yazın, sonra «Baxıldı» qeyd edin.</p>
+    </div>
+    <div class="az-tabs" role="group" aria-label="Müraciətlər">
+        <button type="button" class="az-tab @(_newOnly ? "is-on" : null)" disabled="@(!_ready)" aria-pressed="@(_newOnly ? "true" : "false")" @onclick="() => SetNewOnlyAsync(true)">Yeni</button>
+        <button type="button" class="az-tab @(!_newOnly ? "is-on" : null)" disabled="@(!_ready)" aria-pressed="@(!_newOnly ? "true" : "false")" @onclick="() => SetNewOnlyAsync(false)">Hamısı</button>
+    </div>
+</header>
+
+<Notice Text="@_notice" Error="@_error" />
+
+@if (_page is null)
+{
+    <div class="az-skel az-skel-ann" aria-hidden="true"></div>
+}
+else if (_page.TotalCount == 0)
+{
+    <BrandedState Icon="fa-regular fa-envelope-open" Variant="success" Title="@(_newOnly ? "Yeni müraciət yoxdur" : "Hələ müraciət olmayıb")"
+                  Description="Tələbə və müəllimlər «Əlaqə» səhifəsindən yazanda burada görünəcək." />
+}
+else
+{
+    <div class="az-report-list">
+        @foreach (var message in _page.Items)
+        {
+            var current = message;
+            <article class="az-card az-report-item @(message.Status == ContactStatus.New ? "is-open" : null)">
+                <div class="az-card-b">
+                    <div class="az-ann-tags">
+                        <span class="az-pill @(message.Status == ContactStatus.New ? "warn" : "ok")">@(message.Status == ContactStatus.New ? "Yeni" : "Baxıldı")</span>
+                        <span class="az-pill"><i class="@Labels.ContactIcon(message.Topic)" aria-hidden="true"></i> @Labels.Contact(message.Topic)</span>
+                        @if (message.FromAccount)
+                        {
+                            <span class="az-pill pri"><i class="fa-regular fa-user" aria-hidden="true"></i> Portal hesabı@(message.GroupCode is { } group ? $" · {group}" : string.Empty)</span>
+                        }
+                    </div>
+                    <h3>@message.Subject</h3>
+                    <p class="az-hint">
+                        @message.Name · <a href="@ReplyHref(message)">@message.Email</a> · @Format.DateTime(message.CreatedAt)
+                        @if (message.HandledAt is { } handled)
+                        {
+                            @($" · baxıldı {Format.DateTime(handled)}")
+                        }
+                    </p>
+                    <blockquote class="az-report-comment az-contact-body">@message.Body</blockquote>
+                </div>
+                <div class="az-card-f">
+                    <a class="az-btn az-btn-ghost az-btn-sm" href="@ReplyHref(message)">
+                        <i class="fa-regular fa-envelope" aria-hidden="true"></i> Cavab yaz
+                    </a>
+                    @if (message.Status == ContactStatus.New)
+                    {
+                        <button type="button" class="az-btn az-btn-sm" disabled="@(_busy || !_ready)" @onclick="() => MarkHandledAsync(current)">
+                            <i class="fa-solid fa-check" aria-hidden="true"></i> Baxıldı
+                        </button>
+                    }
+                    <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@(_busy || !_ready)" @onclick="() => DeleteAsync(current)">
+                        <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Sil
+                    </button>
+                </div>
+            </article>
+        }
+    </div>
+
+    @if (_page.TotalPages > 1)
+    {
+        <nav class="az-pager" aria-label="Səhifələr">
+            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_ready || !_page.HasPrevious)" @onclick="() => LoadAsync(_pageNumber - 1)">Əvvəlki</button>
+            <span>Səhifə <b>@_page.Page</b> / @_page.TotalPages</span>
+            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!_ready || !_page.HasNext)" @onclick="() => LoadAsync(_pageNumber + 1)">Növbəti</button>
+        </nav>
+    }
+}
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private PagedResult<ContactMessageDto>? _page;
+    private int _pageNumber = 1;
+    private bool _newOnly = true;
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    // Prerenderdə düymələr sönülüdür: circuit qoşulmamış edilən klik itir.
+    private bool _ready;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync(int page)
+    {
+        _pageNumber = Math.Max(1, page);
+        _page = await ContactApi.ListAsync(_newOnly ? ContactStatus.New : null, _pageNumber);
+    }
+
+    private async Task SetNewOnlyAsync(bool newOnly)
+    {
+        _newOnly = newOnly;
+        await LoadAsync(1);
+    }
+
+    private static string ReplyHref(ContactMessageDto message) =>
+        $"mailto:{message.Email}?subject={Uri.EscapeDataString("Re: " + message.Subject)}";
+
+    private Task MarkHandledAsync(ContactMessageDto message) =>
+        RunAsync(() => ContactApi.MarkHandledAsync(message.Id), "Müraciət baxılmış kimi qeyd olundu.");
+
+    private async Task DeleteAsync(ContactMessageDto message)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{message.Subject}» müraciəti silinsin? Bu geri qaytarılmır."))
+            return;
+
+        await RunAsync(() => ContactApi.DeleteAsync(message.Id), "Müraciət silindi.");
+    }
+
+    private async Task RunAsync(Func<Task<ApiResult<bool>>> action, string success)
+    {
+        _busy = true;
+        var result = await action();
+        _busy = false;
+
+        _notice = result.Succeeded ? success : null;
+        _error = result.Succeeded ? null : result.Error;
+        if (!result.Succeeded)
+            return;
+
+        await LoadAsync(_pageNumber);
+        await OnChanged.InvokeAsync();
+    }
+}

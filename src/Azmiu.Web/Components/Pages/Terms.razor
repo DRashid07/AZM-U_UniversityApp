@@ -1,12 +1,17 @@
 @page "/terms"
 
 <PageTitle>İstifadə qaydaları | AZMİU</PageTitle>
+<HeadContent>
+    <SeoMeta Title="İstifadə qaydaları | AZMİU Tələbə Portalı"
+             Description="AZMİU tələbə portalının qaydaları: hesab, elanlar, şikayətlər və qadağan olunan məzmun."
+             CanonicalPath="/terms" />
+</HeadContent>
 
 <SiteHeader />
 
 <main class="az-page az-terms">
     <header class="az-form-hero">
-        <h1>İstifadə qaydaları və məxfilik</h1>
+        <h1>İstifadə qaydaları</h1>
         <p>Portalda qeydiyyatdan keçməklə aşağıdakı qaydaları qəbul etmiş olursan.</p>
     </header>
 
@@ -30,6 +35,8 @@
             <li><i class="fa-solid fa-check" aria-hidden="true"></i> Başqasının şəxsi məlumatını paylaşma.</li>
             <li><i class="fa-solid fa-check" aria-hidden="true"></i> Reklam, spam və təhqir silinir.</li>
             <li><i class="fa-solid fa-check" aria-hidden="true"></i> Gündə ən çox 5 elan yerləşdirmək olar; öz elanını redaktə edə və silə bilərsən.</li>
+            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Tələbə elanı seçdiyin son günə qədər (ən çox @AnnouncementRules.StudentMaxDays gün) görünür; müddəti bitmiş elanı uzada bilərsən, uzadılmayan elan @AnnouncementRules.PurgeAfterDays gün sonra silinir.</li>
+            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Elana bir şəkil əlavə etmək olar — başqasının üzü, sənədi və ya şəxsi məlumatı olan şəkil yerləşdirmə.</li>
             <li><i class="fa-solid fa-check" aria-hidden="true"></i> Qaydanı pozan elanı «Şikayət et» ilə bildir — admin baxıb qərar verir, nəticəni bildirişdə görürsən.</li>
         </ul>
     </section>
@@ -37,13 +44,9 @@
     <section class="az-card az-rules">
         <div class="az-card-h"><h2><i class="fa-solid fa-lock" aria-hidden="true"></i> Məxfilik</h2></div>
         <ul class="az-card-b">
-            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Saxlanılan məlumatlar: ad və soyad, e-poçt, telefon nömrəsi və qrup.</li>
-            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Şifrə açıq mətn kimi saxlanılmır — yalnız geri açıla bilməyən heş (hash) formasında saxlanılır.</li>
-            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Telefon nömrən digər tələbələrə göstərilmir.</li>
-            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Təhlükəsizlik məqsədilə giriş sessiyalarının IP ünvanı qeydə alınır.</li>
+            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Telefon nömrən və e-poçtun digər tələbələrə göstərilmir; şifrə yalnız geri açıla bilməyən heş kimi saxlanılır.</li>
             <li><i class="fa-solid fa-check" aria-hidden="true"></i> Məlumatlar yalnız portalın işləməsi üçün istifadə olunur və üçüncü tərəflərə verilmir.</li>
-            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Bildiriş məktublarını (tapşırıq, qiymət, elan) profildə söndürə bilərsən; şifrə və hesab məktubları həmişə gedir.</li>
-            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Hesabı silsən, elanların, göndərdiyin sərbəst işlər və bildirişlərin də silinir.</li>
+            <li><i class="fa-solid fa-check" aria-hidden="true"></i> Nəyin saxlanıldığı, kimin gördüyü və nə vaxt silindiyi <a href="/privacy">məxfilik siyasətində</a> ətraflı yazılıb.</li>
         </ul>
     </section>
 </main>

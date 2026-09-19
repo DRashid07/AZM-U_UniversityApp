@@ -1,0 +1,180 @@
+@page "/contact"
+@inject Azmiu.Web.Security.FormTimestamp FormTimestamp
+
+<PageTitle>Əlaqə | AZMİU</PageTitle>
+<HeadContent>
+    <SeoMeta Title="Əlaqə | AZMİU Tələbə Portalı"
+             Description="AZMİU-nun telefonu, e-poçtu və ünvanı; portalla bağlı problem, cədvəldəki səhv və təkliflər üçün müraciət forması."
+             CanonicalPath="/contact" />
+</HeadContent>
+
+<SiteHeader Section="contact" />
+
+<main class="az-page az-contact">
+    <header class="az-form-hero">
+        <span class="az-eyebrow"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Əlaqə</span>
+        <h1>Bizə yazın</h1>
+        <p>Portal işləmir, cədvəldə səhv var və ya təklifiniz var? Müraciət tədris şöbəsinə çatır, cavab e-poçtunuza gəlir.</p>
+    </header>
+
+    <div class="az-contact-grid">
+        <section class="az-card az-contact-form">
+            @if (Sent == 1)
+            {
+                <div class="az-card-b az-contact-done" role="status">
+                    <span class="az-contact-done-ic" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                    <h2>Müraciətiniz göndərildi</h2>
+                    <p>Tədris şöbəsi baxıb e-poçtunuza cavab yazacaq. İş günlərində bu adətən 1–2 gün çəkir.</p>
+                    <div class="az-contact-done-actions">
+                        <a class="az-btn az-btn-ghost" href="/contact">Yeni müraciət</a>
+                        <a class="az-btn" href="/">Ana səhifə</a>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="az-card-h"><h2><i class="fa-regular fa-paper-plane" aria-hidden="true"></i> Müraciət forması</h2></div>
+
+                <form method="post" action="/contact/send" class="az-card-b az-form">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="form_loaded_at" value="@FormTimestamp.Issue()" />
+
+                    @* Honeypot: insanlar görmür, botlar doldurur. *@
+                    <div class="az-hp" aria-hidden="true">
+                        <label>Vebsayt <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(Error))
+                    {
+                        <div class="az-alert" role="alert"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i><span>@Error</span></div>
+                    }
+
+                    <fieldset class="az-field az-contact-topics">
+                        <legend class="az-label">Mövzu</legend>
+                        <div class="az-chips">
+                            @foreach (var topic in Labels.ContactTopics)
+                            {
+                                <label class="az-chip-radio">
+                                    <input type="radio" name="topic" value="@topic" checked="@(topic == SelectedTopic)" />
+                                    <span><i class="@Labels.ContactIcon(topic)" aria-hidden="true"></i> @Labels.Contact(topic)</span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+
+                    <div class="az-form-row">
+                        <label class="az-field">
+                            <span class="az-label">Ad və soyad</span>
+                            <input class="az-input" name="name" value="@(Name ?? _userName)" autocomplete="name" minlength="2" maxlength="100" required />
+                        </label>
+                        <label class="az-field">
+                            <span class="az-label">E-poçt</span>
+                            <input class="az-input" type="email" name="email" value="@(Email ?? _userEmail)" autocomplete="email" maxlength="254" required aria-describedby="contactEmailHint" />
+                            <span class="az-hint" id="contactEmailHint">Cavab bu ünvana göndəriləcək.</span>
+                        </label>
+                    </div>
+
+                    <label class="az-field">
+                        <span class="az-label">Qısa mövzu</span>
+                        <input class="az-input" name="subject" value="@Subject" minlength="3" maxlength="150" required
+                               placeholder="Məs. «MM-26-1: cümə günü 3-cü para səhv göstərilir»" />
+                    </label>
+
+                    <label class="az-field">
+                        <span class="az-label">Mesaj</span>
+                        <textarea class="az-textarea" name="message" rows="6" minlength="10" maxlength="2000" required
+                                  placeholder="Nə baş verdi, hansı səhifədə, hansı qrup üçün? Mümkün qədər dəqiq yazın."></textarea>
+                    </label>
+
+                    <p class="az-hint">
+                        Göndərməklə məlumatlarınızın müraciətə cavab vermək üçün istifadəsinə razı olursunuz —
+                        <a href="/privacy">məxfilik siyasəti</a>. Qiymət, imtahan və sənəd məsələləri üçün fakültənizin dekanlığına müraciət edin.
+                    </p>
+
+                    <div class="az-create-actions">
+                        <button type="submit" class="az-btn"><i class="fa-regular fa-paper-plane" aria-hidden="true"></i> Göndər</button>
+                    </div>
+                </form>
+            }
+        </section>
+
+        <aside class="az-contact-side">
+            <section class="az-card">
+                <div class="az-card-h"><h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet</h2></div>
+                <div class="az-card-b">
+                    <ul class="az-contact-list">
+                        <li>
+                            <span class="az-contact-ic" aria-hidden="true"><i class="fa-solid fa-phone"></i></span>
+                            <span><small>Telefon</small><a href="@University.PhoneHref">@University.Phone</a></span>
+                        </li>
+                        <li>
+                            <span class="az-contact-ic" aria-hidden="true"><i class="fa-solid fa-envelope"></i></span>
+                            <span><small>E-poçt</small><a href="mailto:@University.Email">@University.Email</a></span>
+                        </li>
+                        <li>
+                            <span class="az-contact-ic" aria-hidden="true"><i class="fa-solid fa-location-dot"></i></span>
+                            <span><small>Ünvan</small><a href="@University.MapUrl" target="_blank" rel="noopener">@University.Address</a></span>
+                        </li>
+                        <li>
+                            <span class="az-contact-ic" aria-hidden="true"><i class="fa-solid fa-clock"></i></span>
+                            <span><small>İş vaxtı</small>@University.Hours</span>
+                        </li>
+                        <li>
+                            <span class="az-contact-ic" aria-hidden="true"><i class="fa-solid fa-globe"></i></span>
+                            <span><small>Rəsmi sayt</small><a href="@University.Website" target="_blank" rel="noopener">@University.WebsiteLabel</a></span>
+                        </li>
+                    </ul>
+                    <ul class="az-footer-social az-contact-social" aria-label="Universitet sosial şəbəkələrdə">
+                        @foreach (var (name, icon, url) in University.Social)
+                        {
+                            <li><a href="@url" target="_blank" rel="noopener" aria-label="@name"><i class="@icon" aria-hidden="true"></i></a></li>
+                        }
+                    </ul>
+                </div>
+            </section>
+
+            <section class="az-card">
+                <div class="az-card-h"><h2><i class="fa-regular fa-circle-question" aria-hidden="true"></i> Əvvəlcə baxın</h2></div>
+                <ul class="az-card-b az-contact-links">
+                    <li><a href="/faq#teqvim">Cədvəli telefonun təqviminə əlavə etmək</a></li>
+                    <li><a href="/faq#tesdiq">Hesab niyə təsdiq gözləyir</a></li>
+                    <li><a href="/faq#qrup">Qrupu dəyişmək</a></li>
+                    <li><a href="/forgot-password">Şifrəni bərpa etmək</a></li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</main>
+
+<SiteFooter />
+
+@code {
+    [SupplyParameterFromQuery(Name = "sent")] public int? Sent { get; set; }
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "name")] public string? Name { get; set; }
+    [SupplyParameterFromQuery(Name = "email")] public string? Email { get; set; }
+    [SupplyParameterFromQuery(Name = "subject")] public string? Subject { get; set; }
+    [SupplyParameterFromQuery(Name = "topic")] public string? Topic { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthStateTask { get; set; }
+
+    private string? _userName;
+    private string? _userEmail;
+
+    private ContactTopic SelectedTopic =>
+        Enum.TryParse<ContactTopic>(Topic, ignoreCase: true, out var topic) && Enum.IsDefined(topic) ? topic : ContactTopic.Portal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Daxil olmuş istifadəçinin adı və e-poçtu hazır yazılır — dəyişə bilər.
+        if (AuthStateTask is null)
+            return;
+
+        var user = (await AuthStateTask).User;
+        if (user.Identity?.IsAuthenticated == true)
+        {
+            _userName = user.Identity.Name;
+            _userEmail = user.FindFirst(ClaimTypes.Email)?.Value;
+        }
+    }
+}
