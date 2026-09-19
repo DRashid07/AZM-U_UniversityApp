@@ -1,0 +1,39 @@
+@* Rəylər (V7 kimi). Əvvəlcədən doldurulmur — admin real rəy əlavə edənə qədər bölmə görünmür. *@
+
+@if (Items.Count > 0)
+{
+    <section class="az-quotes" aria-labelledby="azQuotesTitle">
+        <div class="az-sec-head">
+            <span class="az-kicker">Rəylər</span>
+            <h2 id="azQuotesTitle">@Texts.TestimonialsTitle</h2>
+            @if (!string.IsNullOrWhiteSpace(Texts.TestimonialsSubtitle))
+            {
+                <p>@Texts.TestimonialsSubtitle</p>
+            }
+        </div>
+        <div class="az-quotes-list">
+            @foreach (var item in Items)
+            {
+                <figure class="az-quote">
+                    <i class="fa-solid fa-quote-left az-quote-mark" aria-hidden="true"></i>
+                    <blockquote>@item.Text</blockquote>
+                    <figcaption>
+                        <span class="az-av" aria-hidden="true">@Format.Initials(item.AuthorName)</span>
+                        <span>
+                            <b>@item.AuthorName</b>
+                            @if (!string.IsNullOrWhiteSpace(item.Role))
+                            {
+                                <small>@item.Role</small>
+                            }
+                        </span>
+                    </figcaption>
+                </figure>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public SiteTextsDto Texts { get; set; } = default!;
+    [Parameter] public IReadOnlyList<TestimonialDto> Items { get; set; } = Array.Empty<TestimonialDto>();
+}

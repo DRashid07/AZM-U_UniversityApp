@@ -28,6 +28,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<GroupChangeRequest> GroupChangeRequests => Set<GroupChangeRequest>();
 
+    // Ana səhifənin admin paneldən dəyişən məzmunu (mətnlər SiteSettings-dədir, «Home:» açarları ilə).
+    public DbSet<ServiceCard> ServiceCards => Set<ServiceCard>();
+    public DbSet<AboutBlock> AboutBlocks => Set<AboutBlock>();
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
+    public DbSet<FaqItem> FaqItems => Set<FaqItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

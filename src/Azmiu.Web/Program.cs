@@ -128,6 +128,7 @@ else
 
 builder.Services.AddScoped<BffTokenProvider>();
 builder.Services.AddScoped<SeoUrlService>();
+builder.Services.AddScoped<SiteHeaderData>();
 
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
     ?? throw new InvalidOperationException("Konfiqurasiyada 'ApiBaseUrl' təyin olunmayıb.");
@@ -146,6 +147,7 @@ builder.Services.AddHttpClient<AnnouncementApiClient>(client => client.BaseAddre
 builder.Services.AddHttpClient<TwoFactorApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<AdminApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<ContactApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
+builder.Services.AddHttpClient<SiteContentApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 // Bulud faylları böyük ola bilər — yükləmə/endirmə üçün ayrıca, daha uzun timeout.
 builder.Services.AddHttpClient<CloudApiClient>(client =>
 {

@@ -1,0 +1,297 @@
+/* ==================== XİDMƏTLƏR — UniAz-ın «Xidmətlərimiz» bölməsi ====================
+ * Tətbiqin theme/site/pages.css fayllarının ÜSTÜNDƏN yüklənir və yalnız yeni olanı verir.
+ * Rənglər mövcud tokenlərdəndir — açıq/tünd tema öz-özünə işləyir.
+ * Tətbiq ediləndə «→ pages.css» bölməsi pages.css-ə köçürülür; "yalnız prototip" bölməsi köçürülmür.
+ * ====================================================================================== */
+
+
+/* ============ → pages.css: bölmənin başlığı ============ */
+
+.az-svc { margin: 56px 0 24px; }
+
+.az-svc-head { text-align: center; max-width: 760px; margin: 0 auto 40px; }
+
+.az-svc-kicker {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .4em;
+    text-transform: uppercase;
+    color: var(--kd-primary-ink);
+}
+
+.az-svc-bar { display: block; width: 56px; height: 6px; margin: 16px auto 0; border-radius: 999px; background: var(--az-orange); opacity: .7; }
+
+.az-svc-head h2 {
+    margin: 22px 0 0;
+    font-family: var(--kd-display);
+    font-size: clamp(28px, 4.2vw, 48px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -.02em;
+    color: var(--kd-ink);
+}
+
+.az-svc-head p { margin: 14px auto 0; max-width: 560px; font-size: 16px; line-height: 1.6; color: var(--kd-body); }
+
+
+/* ============ → pages.css: kart yığını ============
+ * Masaüstündə kartlar yapışqandır (UniAz kimi): hər biri başlığın altında 16 px aşağıda dayanır, növbəti kart
+ * onun üstünə çıxır. Aralarındakı boşluq (--gap) sürüşdürmə məsafəsidir. Örtülən kart bir az kiçilir və
+ * qaralır — --cover (0…1) dəyərini xidmetler.js sürüşdürməyə görə yazır; JS olmasa kartlar sadəcə yığılır. */
+
+.az-svc-stack {
+    --gap: 200px;
+    --top: 108px;
+    display: grid;
+    gap: var(--gap);
+    padding-bottom: 96px;
+}
+
+.az-svc-card {
+    --svc: var(--kd-primary);
+    --svc-btn: var(--kd-primary);
+    --svc-btn-text: #fff;
+    position: sticky;
+    top: calc(var(--top) + var(--i, 0) * 16px);
+    z-index: calc(1 + var(--i, 0));
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    align-items: center;
+    gap: 48px;
+    min-height: 460px;
+    height: min(74vh, 620px);
+    padding: 56px 56px 56px 64px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--svc) 22%, var(--kd-line));
+    border-radius: 36px;
+    background:
+        radial-gradient(420px 420px at 100% 0%, color-mix(in srgb, var(--svc) 16%, transparent), transparent 70%),
+        radial-gradient(360px 360px at 0% 100%, color-mix(in srgb, var(--az-surface) 55%, transparent), transparent 70%),
+        linear-gradient(135deg, color-mix(in srgb, var(--svc) 5%, var(--az-surface)), color-mix(in srgb, var(--svc) 14%, var(--az-surface)));
+    box-shadow: 0 30px 70px rgba(14, 42, 87, .16);
+    transform: scale(calc(1 - var(--cover, 0) * .04));
+    transform-origin: 50% 0;
+    will-change: transform;
+}
+
+/* Örtülən kartın üstündə tünd qat — mətn fonda qalır, növbəti kart önə çıxır */
+.az-svc-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    background: rgba(8, 18, 36, .5);
+    /* Kvadratik: yarıya qədər örtülən kart hələ aydın görünür, tam örtüləndə qaralır */
+    opacity: calc(var(--cover, 0) * var(--cover, 0) * .4);
+    pointer-events: none;
+}
+
+.az-svc-card.tone-acc { --svc: var(--az-orange); --svc-btn: var(--az-orange); --svc-btn-text: var(--kd-deep); }
+.az-svc-card.tone-ok { --svc: var(--az-ok); --svc-btn: var(--az-ok-ink); }
+.az-svc-card.tone-blue { --svc: var(--az-logo-blue); --svc-btn: var(--az-logo-blue); }
+
+/* Tünd temada yaşıl mürəkkəb açıqdır — düymə açıq yaşıl, yazı tünd göy (ağ yazı oxunmur) */
+:root[data-theme="dark"] .az-svc-card.tone-ok { --svc-btn: var(--az-ok); --svc-btn-text: var(--kd-deep); }
+
+.az-svc-text { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+
+.az-svc-num {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px 6px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--az-surface) 80%, transparent);
+    border: 1px solid color-mix(in srgb, var(--svc) 20%, var(--kd-line));
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--kd-ink);
+}
+
+.az-svc-num i {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--svc-btn);
+    color: var(--svc-btn-text);
+    font-size: 13px;
+}
+
+.az-svc-text h3 {
+    margin: 0;
+    font-family: var(--kd-display);
+    font-size: clamp(30px, 3.6vw, 52px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -.02em;
+    color: var(--kd-ink);
+}
+
+.az-svc-text p { margin: 0; max-width: 520px; font-size: 17px; line-height: 1.65; color: var(--kd-body); }
+
+.az-svc-points { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.az-svc-points li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--az-surface) 70%, transparent);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--kd-body);
+}
+
+.az-svc-points i { color: var(--svc-btn); font-size: 12px; }
+:root[data-theme="dark"] .az-svc-points i { color: var(--svc); }
+
+/* UniAz-dakı kimi dairəvi rəngli düymə, oxla */
+.az-svc-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+    padding: 15px 26px 15px 30px;
+    border-radius: 999px;
+    background: var(--svc-btn);
+    color: var(--svc-btn-text);
+    font-size: 15.5px;
+    font-weight: 800;
+    box-shadow: 0 14px 30px color-mix(in srgb, var(--svc-btn) 30%, transparent);
+    transition: transform var(--motion-base), box-shadow var(--motion-base);
+}
+
+.az-svc-go:hover { color: var(--svc-btn-text); transform: translateY(-2px); box-shadow: 0 18px 36px color-mix(in srgb, var(--svc-btn) 38%, transparent); }
+.az-svc-go i { font-size: 13px; transition: transform var(--motion-base); }
+.az-svc-go:hover i { transform: translateX(3px); }
+.az-svc-go:focus-visible { outline: 3px solid color-mix(in srgb, var(--svc-btn) 45%, transparent); outline-offset: 3px; }
+
+/* Sağ tərəf: tətbiqin öz komponentlərindən «ekran» — dekorasiyadır, ekran oxuyucusu üçün gizlidir */
+.az-svc-visual {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid var(--kd-line);
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--az-surface) 92%, transparent);
+    box-shadow: 0 24px 50px rgba(14, 42, 87, .14);
+    rotate: 1.5deg;
+    pointer-events: none;
+}
+
+.az-svc-card:nth-child(even) .az-svc-visual { rotate: -1.5deg; }
+
+.az-svc-visual .az-week { box-shadow: none; }
+
+/* Təqvim vizualı: telefonun təqvimindəki gün görünüşü */
+.az-svc-cal-head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 4px 6px; }
+.az-svc-cal-head b { font-family: var(--kd-display); font-size: 20px; color: var(--kd-ink); }
+.az-svc-cal-head span { font-size: 12.5px; font-weight: 700; color: var(--kd-muted); }
+
+.az-svc-cal-ev {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.az-svc-cal-ev time { padding-top: 10px; font-size: 12.5px; font-weight: 800; color: var(--kd-muted); text-align: right; }
+
+.az-svc-cal-ev div {
+    padding: 10px 14px;
+    border-left: 4px solid var(--svc);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--svc) 12%, var(--az-surface));
+}
+
+.az-svc-cal-ev.is-alt div { --svc: var(--kd-primary); }
+.az-svc-cal-ev b { display: block; font-size: 14px; color: var(--kd-ink); }
+.az-svc-cal-ev small { font-size: 12px; color: var(--kd-muted); }
+
+.az-svc-tools { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+
+/* Bulud vizualı */
+.az-svc-visual .az-file-list { margin: 0; }
+.az-svc-grade { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--az-surface-soft); }
+.az-svc-grade b { font-size: 14px; color: var(--kd-ink); }
+.az-svc-grade small { display: block; font-size: 12px; color: var(--kd-muted); }
+
+/* Planşet və telefon: yapışqan yığın yoxdur (UniAz kimi) — kartlar alt-alta, vizual mətnin altında */
+@media (max-width: 960px) {
+    .az-svc-stack { gap: 18px; padding-bottom: 24px; }
+    .az-svc-card {
+        position: relative;
+        top: auto;
+        grid-template-columns: 1fr;
+        gap: 0;
+        height: auto;
+        min-height: 0;
+        padding: 32px 26px;
+        border-radius: 28px;
+        transform: none;
+    }
+    .az-svc-card::after { display: none; }
+    /* Vizual yalnız yapışqan masaüstü görünüşündədir — planşet və telefonda UniAz kimi yalnız mətn,
+       yoxsa dörd kart ekranı çox uzun sürüşdürtür */
+    .az-svc-visual { display: none; }
+}
+
+@media (max-width: 720px) {
+    .az-svc { margin-top: 40px; }
+    .az-svc-head { margin-bottom: 28px; }
+    .az-svc-card { padding: 26px 18px 20px; gap: 22px; }
+    .az-svc-text p { font-size: 15.5px; }
+    .az-svc-go { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .az-svc-card { transform: none; }
+    .az-svc-card::after { display: none; }
+    .az-svc-go, .az-svc-go i { transition: none; }
+}
+
+
+/* ============ yalnız prototip — tətbiqə köçürülmür ============ */
+
+:root[data-auth="out"] [data-when="in"],
+:root[data-auth="in"] [data-when="out"] { display: none !important; }
+
+.proto-contents { display: contents; }
+
+.proto-bar {
+    position: fixed;
+    left: 16px;
+    bottom: 16px;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: #1A1A2E;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.proto-bar-label { padding: 0 10px 0 8px; color: rgba(255, 255, 255, .55); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+
+.proto-bar button {
+    min-height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, .8);
+}
+
+.proto-bar button[aria-pressed="true"] { background: #fff; color: #1A1A2E; }
+
+.az-mnav-open .proto-bar { display: none; }

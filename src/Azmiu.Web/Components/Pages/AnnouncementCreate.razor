@@ -3,6 +3,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize]
 @inject AnnouncementApiClient AnnouncementApi
+@inject SiteHeaderData HeaderData
 @inject AcademicApiClient AcademicApi
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
@@ -515,6 +516,10 @@
             : await AnnouncementApi.CreateAsync(_model);
         if (result.Succeeded && result.Value is not null)
         {
+            // Başlıq menyusundakı «Mənim elanlarım» sayı növbəti səhifədə yenisini göstərsin.
+            if (!IsEdit)
+                HeaderData.Forget((await AuthState.GetAuthenticationStateAsync()).User);
+
             var imageError = await SyncImageAsync(result.Value.Id, _editing?.ImageUrl is not null);
             if (imageError is not null)
             {

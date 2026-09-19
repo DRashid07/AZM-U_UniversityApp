@@ -17,6 +17,7 @@ using Azmiu.Api.Outbox;
 using Azmiu.Api.Profile;
 using Azmiu.Api.Reports;
 using Azmiu.Api.Schedule;
+using Azmiu.Api.SiteContent;
 using Azmiu.Api.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -164,6 +165,7 @@ builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IScheduleTransferService, ScheduleTransferService>();
 builder.Services.AddScoped<IContactService, ContactService>();
+builder.Services.AddScoped<ISiteContentService, SiteContentService>();
 if (runMode == HostRunMode.Normal)
 {
     builder.Services.AddHostedService<DeadlineReminderService>();

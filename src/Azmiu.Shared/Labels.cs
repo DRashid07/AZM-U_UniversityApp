@@ -186,6 +186,8 @@ public static class Labels
         AuditActions.AssignmentCreated => "Sərbəst iş tapşırığı yaradıldı",
         AuditActions.AssignmentDeleted => "Sərbəst iş tapşırığı silindi",
         AuditActions.SubmissionReviewed => "Sərbəst iş yoxlanıldı",
+        AuditActions.SiteContentUpdated => "Sayt məzmunu dəyişdirildi",
+        AuditActions.SiteContentDeleted => "Sayt məzmunundan silindi",
         _ => action
     };
 
@@ -197,7 +199,7 @@ public static class Labels
             or AuditActions.CourseDeleted or AuditActions.MaterialDeleted or AuditActions.AssignmentDeleted
             or AuditActions.TeacherDeleted or AuditActions.HolidayDeleted
             or AuditActions.AccountDeleted or AuditActions.UserRejected or AuditActions.UserBlocked
-            or AuditActions.AdminRevoked or AuditActions.ReportResolved => "bad",
+            or AuditActions.AdminRevoked or AuditActions.ReportResolved or AuditActions.SiteContentDeleted => "bad",
         AuditActions.TwoFactorEnabled or AuditActions.RecoveryCodesRegenerated or AuditActions.PasswordReset
             or AuditActions.TeacherCreated or AuditActions.TeacherInvited
             or AuditActions.PasswordChanged or AuditActions.EmailChanged or AuditActions.AdminGranted
@@ -207,6 +209,26 @@ public static class Labels
             or AuditActions.HolidayCreated or AuditActions.UserApproved or AuditActions.UserUnblocked
             or AuditActions.GroupRequestApproved => "ok",
         _ => "neu"
+    };
+
+    /// <summary>Ana səhifədəki xidmət kartının rəngi (admin paneldəki seçim).</summary>
+    public static string Tone(SiteTone tone) => tone switch
+    {
+        SiteTone.Orange => "Narıncı",
+        SiteTone.Green => "Yaşıl",
+        SiteTone.Sky => "Açıq göy",
+        _ => "Tünd göy"
+    };
+
+    /// <summary>Xidmət kartının sağındakı «ekran».</summary>
+    public static string Visual(ServiceVisual visual) => visual switch
+    {
+        ServiceVisual.Week => "Həftə kartı və dərslər",
+        ServiceVisual.Calendar => "Təqvimdə bir gün",
+        ServiceVisual.Announcements => "Elan kartları",
+        ServiceVisual.Cloud => "Bulud faylları və bal",
+        ServiceVisual.Notifications => "Bildirişlər",
+        _ => "Yoxdur (yalnız mətn)"
     };
 
     public static readonly ReportReason[] ReportReasons =

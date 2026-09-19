@@ -1,0 +1,399 @@
+@* Admin «Sayt məzmunu» (V7 SiteContentTab kimi): ana səhifənin mətnləri, xidmət kartları, «Haqqımızda» blokları, rəylər və FAQ.
+   Saxlanan dəyişiklik qonağa dərhal görünür — API ana səhifənin keşini silir. *@
+@inject SiteContentApiClient Api
+
+<header class="az-admin-head">
+    <div>
+        <h1>Sayt məzmunu</h1>
+        <p>Ana səhifənin mətnləri və bölmələri. «Xidmətlər»i yalnız daxil olmamış ziyarətçilər görür, qalan bölmələri hamı.</p>
+    </div>
+    <div class="az-admin-head-tools">
+        <a class="az-btn az-btn-ghost" href="/" target="_blank" rel="noopener">
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Ana səhifəyə bax
+        </a>
+    </div>
+</header>
+
+<div class="az-tabs az-site-tabs" role="group" aria-label="Sayt məzmununun bölmələri">
+    @foreach (var (key, label, icon) in SubTabs)
+    {
+        var value = key;
+        <button type="button" class="az-tab @(_sub == value ? "is-on" : null)" aria-pressed="@(_sub == value ? "true" : "false")" @onclick="() => _sub = value">
+            <i class="@icon" aria-hidden="true"></i> @label
+            @if (Count(value) is int count)
+            {
+                <em class="az-site-count">@count</em>
+            }
+        </button>
+    }
+</div>
+
+@if (_data is null)
+{
+    @if (_loadFailed)
+    {
+        <div class="az-alert" role="alert">
+            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+            <span>Məzmunu yükləmək alınmadı.</span>
+            <button type="button" class="az-link" @onclick="LoadAsync">Yenidən cəhd et</button>
+        </div>
+    }
+    else
+    {
+        <div class="az-skel az-skel-ann" aria-hidden="true"></div>
+    }
+}
+else
+{
+    switch (_sub)
+    {
+        case "texts":
+            <Notice Text="@_notice" Error="@_error" />
+            <EditForm Model="_texts" OnValidSubmit="SaveTextsAsync" class="az-card az-site-texts">
+                <fieldset class="az-fieldset" disabled="@(!_ready || _busy)">
+                    <DataAnnotationsValidator />
+                    <div class="az-card-b">
+                        <section class="az-site-group">
+                            <h2><i class="fa-solid fa-house" aria-hidden="true"></i> Hero (ana səhifənin başı)</h2>
+                            <div class="az-form-grid">
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Üst yazı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.HeroEyebrow" />
+                                    <ValidationMessage For="() => _texts.HeroEyebrow" />
+                                </label>
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Başlıq</span>
+                                    <InputText class="az-input" @bind-Value="_texts.HeroTitle" />
+                                    <ValidationMessage For="() => _texts.HeroTitle" />
+                                </label>
+                                <label class="az-field">
+                                    <span class="az-label">Vurğulanan söz</span>
+                                    <InputText class="az-input" @bind-Value="_texts.HeroHighlight" />
+                                    <span class="az-hint">Başlıqdakı bir söz — narıncı yazılır.</span>
+                                    <ValidationMessage For="() => _texts.HeroHighlight" />
+                                </label>
+                                <label class="az-field az-span-3">
+                                    <span class="az-label">Mətn</span>
+                                    <InputTextArea class="az-input" rows="3" @bind-Value="_texts.HeroDescription" />
+                                    <ValidationMessage For="() => _texts.HeroDescription" />
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="az-site-group">
+                            <h2><i class="fa-solid fa-layer-group" aria-hidden="true"></i> «Xidmətlər» bölməsi</h2>
+                            <div class="az-form-grid">
+                                <label class="az-field">
+                                    <span class="az-label">Üst yazı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.ServicesKicker" />
+                                    <ValidationMessage For="() => _texts.ServicesKicker" />
+                                </label>
+                                <label class="az-field az-span-3">
+                                    <span class="az-label">Başlıq</span>
+                                    <InputText class="az-input" @bind-Value="_texts.ServicesTitle" />
+                                    <ValidationMessage For="() => _texts.ServicesTitle" />
+                                </label>
+                                <label class="az-field az-span-4">
+                                    <span class="az-label">Alt yazı</span>
+                                    <InputTextArea class="az-input" rows="2" @bind-Value="_texts.ServicesSubtitle" />
+                                    <ValidationMessage For="() => _texts.ServicesSubtitle" />
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="az-site-group">
+                            <h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> «Haqqımızda»</h2>
+                            <div class="az-form-grid">
+                                <label class="az-field">
+                                    <span class="az-label">Üst yazı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.AboutKicker" />
+                                    <ValidationMessage For="() => _texts.AboutKicker" />
+                                </label>
+                                <label class="az-field">
+                                    <span class="az-label">Vurğulanan söz</span>
+                                    <InputText class="az-input" @bind-Value="_texts.AboutHighlight" />
+                                    <ValidationMessage For="() => _texts.AboutHighlight" />
+                                </label>
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Başlıq</span>
+                                    <InputText class="az-input" @bind-Value="_texts.AboutTitle" />
+                                    <ValidationMessage For="() => _texts.AboutTitle" />
+                                </label>
+                                <label class="az-field az-span-4">
+                                    <span class="az-label">Mətn</span>
+                                    <InputTextArea class="az-input" rows="4" @bind-Value="_texts.AboutText" />
+                                    <ValidationMessage For="() => _texts.AboutText" />
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="az-site-group">
+                            <h2><i class="fa-regular fa-comment-dots" aria-hidden="true"></i> Rəylər və FAQ</h2>
+                            <div class="az-form-grid">
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Rəylərin başlığı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.TestimonialsTitle" />
+                                    <ValidationMessage For="() => _texts.TestimonialsTitle" />
+                                </label>
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Rəylərin alt yazısı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.TestimonialsSubtitle" />
+                                    <ValidationMessage For="() => _texts.TestimonialsSubtitle" />
+                                </label>
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">FAQ başlığı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.FaqTitle" />
+                                    <ValidationMessage For="() => _texts.FaqTitle" />
+                                </label>
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">FAQ alt yazısı</span>
+                                    <InputText class="az-input" @bind-Value="_texts.FaqSubtitle" />
+                                    <ValidationMessage For="() => _texts.FaqSubtitle" />
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="az-site-group">
+                            <h2><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Aşağı çağırış («Elan yarat» zolağı)</h2>
+                            <div class="az-form-grid">
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Başlıq</span>
+                                    <InputText class="az-input" @bind-Value="_texts.CtaTitle" />
+                                    <ValidationMessage For="() => _texts.CtaTitle" />
+                                </label>
+                                <label class="az-field az-span-2">
+                                    <span class="az-label">Mətn</span>
+                                    <InputText class="az-input" @bind-Value="_texts.CtaText" />
+                                    <ValidationMessage For="() => _texts.CtaText" />
+                                </label>
+                            </div>
+                        </section>
+                    </div>
+                    <div class="az-card-f">
+                        <button type="button" class="az-btn az-btn-ghost" @onclick="ResetTexts">Standart mətnləri qaytar</button>
+                        <button type="submit" class="az-btn"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Mətnləri yadda saxla</button>
+                    </div>
+                </fieldset>
+            </EditForm>
+            break;
+
+        case "services":
+            <SiteItemsEditor TItem="ServiceCardDto" Items="_data.Services" Collection="@SiteContentApiClient.Services" Ready="_ready" Changed="LoadAsync"
+                             NewLabel="Yeni xidmət kartı" EmptyTitle="Xidmət kartı yoxdur" EmptyText="Bölmə ana səhifədə görünmür."
+                             Hint="Ana səhifədə hero-dan sonra böyük kartlar — sıra ilə, masaüstündə bir-birinin üstünə çıxır."
+                             TitleOf="card => card.Title" MetaOf="ServiceMeta">
+                <Fields Context="card">
+                    <label class="az-field">
+                        <span class="az-label">Qısa ad</span>
+                        <InputText class="az-input" @bind-Value="card.Label" placeholder="Cədvəl" />
+                        <ValidationMessage For="() => card.Label" />
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">İkon</span>
+                        <span class="az-site-icon-input">
+                            <span class="az-site-icon" aria-hidden="true"><i class="@card.Icon"></i></span>
+                            <InputText class="az-input" @bind-Value="card.Icon" placeholder="fa-solid fa-bullhorn" />
+                        </span>
+                        <span class="az-hint">Font Awesome 6 ikonunun adı (fontawesome.com/icons).</span>
+                        <ValidationMessage For="() => card.Icon" />
+                    </label>
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Başlıq</span>
+                        <InputText class="az-input" @bind-Value="card.Title" />
+                        <ValidationMessage For="() => card.Title" />
+                    </label>
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Mətn</span>
+                        <InputTextArea class="az-input" rows="3" @bind-Value="card.Text" />
+                        <ValidationMessage For="() => card.Text" />
+                    </label>
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Nişanlar</span>
+                        <InputTextArea class="az-input" rows="3" @bind-Value="card.Points" placeholder="Hər sətir bir nişan" />
+                        <span class="az-hint">Hər sətir bir nişan, ən çox @SiteContentRules.MaxPoints.</span>
+                        <ValidationMessage For="() => card.Points" />
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">Düymənin yazısı</span>
+                        <InputText class="az-input" @bind-Value="card.ButtonLabel" placeholder="Cədvələ bax" />
+                        <ValidationMessage For="() => card.ButtonLabel" />
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">Link</span>
+                        <InputText class="az-input" @bind-Value="card.LinkUrl" placeholder="/schedule" />
+                        <ValidationMessage For="() => card.LinkUrl" />
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">Rəng</span>
+                        <InputSelect class="az-select" @bind-Value="card.Tone">
+                            @foreach (var tone in Enum.GetValues<SiteTone>())
+                            {
+                                <option value="@tone">@Labels.Tone(tone)</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">Sağdakı ekran</span>
+                        <InputSelect class="az-select" @bind-Value="card.Visual">
+                            @foreach (var visual in Enum.GetValues<ServiceVisual>())
+                            {
+                                <option value="@visual">@Labels.Visual(visual)</option>
+                            }
+                        </InputSelect>
+                        <span class="az-hint">Yalnız masaüstündə görünür.</span>
+                    </label>
+                </Fields>
+            </SiteItemsEditor>
+            break;
+
+        case "about":
+            <SiteItemsEditor TItem="AboutBlockDto" Items="_data.About" Collection="@SiteContentApiClient.About" Ready="_ready" Changed="LoadAsync"
+                             NewLabel="Yeni blok" EmptyTitle="Blok yoxdur" EmptyText="«Haqqımızda»da yalnız başlıq və mətn qalır."
+                             Hint="«Haqqımızda» bölməsinin sağındakı kiçik bloklar (ikisi yan-yana)."
+                             TitleOf="block => block.Title" MetaOf="block => block.Text">
+                <Fields Context="block">
+                    <label class="az-field">
+                        <span class="az-label">Başlıq</span>
+                        <InputText class="az-input" @bind-Value="block.Title" />
+                        <ValidationMessage For="() => block.Title" />
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">İkon</span>
+                        <span class="az-site-icon-input">
+                            <span class="az-site-icon" aria-hidden="true"><i class="@block.Icon"></i></span>
+                            <InputText class="az-input" @bind-Value="block.Icon" placeholder="fa-solid fa-circle-info" />
+                        </span>
+                        <ValidationMessage For="() => block.Icon" />
+                    </label>
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Mətn</span>
+                        <InputTextArea class="az-input" rows="3" @bind-Value="block.Text" />
+                        <ValidationMessage For="() => block.Text" />
+                    </label>
+                </Fields>
+            </SiteItemsEditor>
+            break;
+
+        case "testimonials":
+            <SiteItemsEditor TItem="TestimonialDto" Items="_data.Testimonials" Collection="@SiteContentApiClient.Testimonials" Ready="_ready" Changed="LoadAsync"
+                             NewLabel="Yeni rəy" EmptyTitle="Hələ rəy yoxdur"
+                             EmptyText="Bölmə ana səhifədə görünmür. Yalnız razılığı alınmış real rəyləri əlavə edin."
+                             Hint="Tələbə və ya müəllimin öz sözləri, adı və qrupu ilə — yazmazdan əvvəl razılığını alın."
+                             TitleOf="item => item.AuthorName" MetaOf="item => item.Role">
+                <Fields Context="item">
+                    <label class="az-field">
+                        <span class="az-label">Ad, soyad</span>
+                        <InputText class="az-input" @bind-Value="item.AuthorName" />
+                        <ValidationMessage For="() => item.AuthorName" />
+                    </label>
+                    <label class="az-field">
+                        <span class="az-label">Kimdir</span>
+                        <InputText class="az-input" @bind-Value="item.Role" placeholder="İT-26-1 qrupunun tələbəsi" />
+                        <ValidationMessage For="() => item.Role" />
+                    </label>
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Rəy</span>
+                        <InputTextArea class="az-input" rows="4" @bind-Value="item.Text" />
+                        <ValidationMessage For="() => item.Text" />
+                    </label>
+                </Fields>
+            </SiteItemsEditor>
+            break;
+
+        case "faq":
+            <SiteItemsEditor TItem="FaqItemDto" Items="_data.Faq" Collection="@SiteContentApiClient.Faq" Ready="_ready" Changed="LoadAsync"
+                             NewLabel="Yeni sual" EmptyTitle="Sual yoxdur" EmptyText="Ana səhifədə FAQ bölməsi görünmür (/faq səhifəsi qalır)."
+                             Hint="Ana səhifədəki qısa suallar. Ətraflı, linkli cavablar /faq səhifəsindədir."
+                             TitleOf="item => item.Question" MetaOf="item => item.Answer">
+                <Fields Context="item">
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Sual</span>
+                        <InputText class="az-input" @bind-Value="item.Question" />
+                        <ValidationMessage For="() => item.Question" />
+                    </label>
+                    <label class="az-field az-span-2">
+                        <span class="az-label">Cavab</span>
+                        <InputTextArea class="az-input" rows="4" @bind-Value="item.Answer" />
+                        <ValidationMessage For="() => item.Answer" />
+                    </label>
+                </Fields>
+            </SiteItemsEditor>
+            break;
+    }
+}
+
+@code {
+    private static readonly (string Key, string Label, string Icon)[] SubTabs =
+    {
+        ("texts", "Mətnlər", "fa-solid fa-heading"),
+        ("services", "Xidmətlər", "fa-solid fa-layer-group"),
+        ("about", "Haqqımızda", "fa-solid fa-building-columns"),
+        ("testimonials", "Rəylər", "fa-regular fa-comment-dots"),
+        ("faq", "FAQ", "fa-regular fa-circle-question")
+    };
+
+    private SiteContentAdminDto? _data;
+    private SiteTextsDto _texts = SiteTextsDefaults.Create();
+    private string _sub = "texts";
+    private bool _loadFailed;
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    // Prerenderdə düymələr sönülüdür: circuit qoşulmamış edilən klik itir.
+    private bool _ready;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loadFailed = false;
+        var data = await Api.GetAdminAsync();
+        if (data is null)
+        {
+            _loadFailed = _data is null;
+            return;
+        }
+
+        _data = data;
+        _texts = data.Texts;
+    }
+
+    private int? Count(string key) => _data is null ? null : key switch
+    {
+        "services" => _data.Services.Count,
+        "about" => _data.About.Count,
+        "testimonials" => _data.Testimonials.Count,
+        "faq" => _data.Faq.Count,
+        _ => null
+    };
+
+    private static string ServiceMeta(ServiceCardDto card) => $"{card.Label} · {Labels.Tone(card.Tone)} · {card.LinkUrl}";
+
+    private void ResetTexts()
+    {
+        _texts = SiteTextsDefaults.Create();
+        (_notice, _error) = ("Standart mətnlər formaya qoyuldu — saxlamaq üçün «Mətnləri yadda saxla» basın.", null);
+    }
+
+    private async Task SaveTextsAsync()
+    {
+        _busy = true;
+        var result = await Api.SaveTextsAsync(_texts);
+        _busy = false;
+
+        _notice = result.Succeeded ? "Mətnlər yadda saxlanıldı — ana səhifədə görünür." : null;
+        _error = result.Succeeded ? null : result.Error;
+        if (result.Succeeded)
+            await LoadAsync();
+    }
+}

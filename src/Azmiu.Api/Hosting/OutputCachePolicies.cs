@@ -12,6 +12,7 @@ public static class OutputCachePolicies
     public const string Academic = "academic";
     public const string Schedule = "schedule";
     public const string Announcements = "announcements";
+    public const string SiteContent = "site-content";
 
     public static IServiceCollection AddAzmiuOutputCache(this IServiceCollection services, IConfiguration configuration)
     {
@@ -34,6 +35,12 @@ public static class OutputCachePolicies
                 .Expire(TimeSpan.FromSeconds(section.GetValue<int?>("AnnouncementsSeconds") ?? 30))
                 .SetVaryByQuery("*")
                 .Tag(Announcements));
+
+            // Ana səhifənin məzmunu: admin dəyişəndə teq silinir; rəqəmlər (qrup, elan sayı) bir neçə dəqiqə köhnə qala bilər.
+            options.AddPolicy(SiteContent, policy => policy
+                .With(IsAnonymous)
+                .Expire(TimeSpan.FromSeconds(section.GetValue<int?>("SiteContentSeconds") ?? 300))
+                .Tag(SiteContent));
         });
         return services;
     }

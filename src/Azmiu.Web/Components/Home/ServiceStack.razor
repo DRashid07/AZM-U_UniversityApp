@@ -1,0 +1,63 @@
+@* «Xidmətlər» — UniAz «Xidmətlərimiz» kimi böyük kartlar (design/xidmetler). Masaüstündə kartlar yapışqandır: sürüşdürdükcə
+   növbəti kart əvvəlkinin üstünə çıxır, örtülən kart kiçilir və qaralır (app.js: initServiceStacks). Telefon və planşetdə
+   kartlar alt-alta, yalnız mətn. Məzmunu admin «Sayt məzmunu» bölməsində dəyişir. *@
+
+@if (Items.Count > 0)
+{
+    <section class="az-svc" aria-labelledby="azSvcTitle">
+        <div class="az-svc-head">
+            <span class="az-svc-kicker">@Texts.ServicesKicker</span>
+            <span class="az-svc-bar" aria-hidden="true"></span>
+            <h2 id="azSvcTitle">@Texts.ServicesTitle</h2>
+            @if (!string.IsNullOrWhiteSpace(Texts.ServicesSubtitle))
+            {
+                <p>@Texts.ServicesSubtitle</p>
+            }
+        </div>
+
+        <div class="az-svc-stack">
+            @for (var i = 0; i < Items.Count; i++)
+            {
+                var card = Items[i];
+                var points = SiteContentRules.Points(card.Points);
+                <article class="az-svc-card @ToneClass(card.Tone)" style="--i: @i" aria-labelledby="@($"azSvc{card.Id}")">
+                    <div class="az-svc-text">
+                        <span class="az-svc-num"><i class="@card.Icon" aria-hidden="true"></i> @((i + 1).ToString("00")) · @card.Label</span>
+                        <h3 id="@($"azSvc{card.Id}")">@card.Title</h3>
+                        <p>@card.Text</p>
+                        @if (points.Count > 0)
+                        {
+                            <ul class="az-svc-points">
+                                @foreach (var point in points)
+                                {
+                                    <li><i class="fa-solid fa-check" aria-hidden="true"></i> @point</li>
+                                }
+                            </ul>
+                        }
+                        <a class="az-svc-go" href="@card.LinkUrl">@card.ButtonLabel <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                    @if (card.Visual != ServiceVisual.None)
+                    {
+                        <ServiceVisualView Kind="card.Visual" Week="Week" />
+                    }
+                </article>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public SiteTextsDto Texts { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<ServiceCardDto> Items { get; set; } = Array.Empty<ServiceCardDto>();
+
+    /// <summary>Həftə vizualı real bu həftəni göstərir (varsa).</summary>
+    [Parameter] public WeekInfoDto? Week { get; set; }
+
+    private static string? ToneClass(SiteTone tone) => tone switch
+    {
+        SiteTone.Orange => "tone-acc",
+        SiteTone.Green => "tone-ok",
+        SiteTone.Sky => "tone-blue",
+        _ => null
+    };
+}

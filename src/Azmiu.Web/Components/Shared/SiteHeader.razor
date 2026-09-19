@@ -1,5 +1,7 @@
-@* Bütün səhifələrdə eyni üst zolaq — V7 SiteHeader quruluşu: loqo, mərkəzdə naviqasiya, sağda hesab.
-   "is-pill": UniAz üslubunda üzən tünd göy pill (design/ana-sehife). Loqo: AZMİU nişanı ağ lövhədə (AzmiuMark). *@
+@* Bütün səhifələrdə eyni üst zolaq — V7 SiteHeader quruluşu: loqo, naviqasiya, sağda hesab.
+   "is-pill": UniAz üslubunda üzən tünd göy pill (design/ana-sehife). Loqo: AZMİU nişanı ağ lövhədə (AzmiuMark).
+   Menyular da UniAz-dakı kimidir (design/menyu): masaüstündə «Elanlar» və «Kömək» açılan menyuları,
+   telefonda pill-in altından açılan kart. Açıb-bağlamaq app.js-dədir (data-dropdown, data-mnav-open). *@
 
 <header class="az-header is-pill">
     <div class="az-header-inner">
@@ -14,13 +16,71 @@
         <nav class="az-nav" aria-label="Əsas naviqasiya">
             <a href="/" aria-current="@Current("home")">Ana səhifə</a>
             <a href="/schedule" aria-current="@Current("schedule")">Cədvəl</a>
-            <a href="/announcements" aria-current="@Current("announcements")">Elanlar</a>
+
+            <div class="az-nav-item">
+                <button type="button" class="az-nav-trigger @(IsSection("announcements") ? "is-current" : null)"
+                        data-dropdown="#azNavAnn" aria-expanded="false" aria-controls="azNavAnn">
+                    Elanlar <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div class="az-dropdown az-nav-menu" id="azNavAnn">
+                    <a class="az-nav-menu-item" href="/announcements">
+                        <span class="ic"><i class="fa-solid fa-building-columns" aria-hidden="true"></i></span>
+                        <span class="tx"><b>Universitet elanları</b><small>Rəsmi və müəllim elanları</small></span>
+                        @if (_counts is not null)
+                        {
+                            <span class="n">@_counts.University</span>
+                        }
+                    </a>
+                    <a class="az-nav-menu-item" href="/announcements?tab=student">
+                        <span class="ic acc"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span>
+                        <span class="tx"><b>Tələbə elanları</b><small>Əşya, kitab, yaşayış, dərnək</small></span>
+                        @if (_counts is not null)
+                        {
+                            <span class="n">@_counts.Student</span>
+                        }
+                    </a>
+                    <AuthorizeView>
+                        <a class="az-nav-menu-item" href="/announcements?tab=mine">
+                            <span class="ic"><i class="fa-regular fa-note-sticky" aria-hidden="true"></i></span>
+                            <span class="tx"><b>Mənim elanlarım</b><small>Müddəti və vəziyyəti</small></span>
+                            @if (_counts is not null)
+                            {
+                                <span class="n">@_counts.Mine</span>
+                            }
+                        </a>
+                        <a class="az-nav-menu-cta" href="/announcements/new">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat
+                        </a>
+                    </AuthorizeView>
+                </div>
+            </div>
+
             <AuthorizeView Roles="Teacher,Student">
                 <a href="/cloud" aria-current="@Current("cloud")">Bulud</a>
             </AuthorizeView>
             <AuthorizeView Roles="Admin">
                 <a href="/admin" aria-current="@Current("admin")">Admin paneli</a>
             </AuthorizeView>
+
+            <div class="az-nav-item">
+                <button type="button" class="az-nav-trigger @(IsHelp ? "is-current" : null)"
+                        data-dropdown="#azNavHelp" aria-expanded="false" aria-controls="azNavHelp">
+                    Kömək <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div class="az-dropdown az-nav-menu" id="azNavHelp">
+                    <a class="az-nav-menu-item" href="/faq">
+                        <span class="ic"><i class="fa-regular fa-circle-question" aria-hidden="true"></i></span>
+                        <span class="tx"><b>Tez-tez verilən suallar</b><small>Cədvəl, hesab, elanlar</small></span>
+                    </a>
+                    <a class="az-nav-menu-item" href="/contact">
+                        <span class="ic"><i class="fa-regular fa-envelope" aria-hidden="true"></i></span>
+                        <span class="tx"><b>Əlaqə</b><small>Telefon, e-poçt və müraciət</small></span>
+                    </a>
+                    <div class="az-nav-menu-sep" role="separator"></div>
+                    <a class="az-nav-menu-link" href="/privacy">Məxfilik siyasəti</a>
+                    <a class="az-nav-menu-link" href="/terms">İstifadə qaydaları</a>
+                </div>
+            </div>
         </nav>
 
         <div class="az-header-right">
@@ -84,7 +144,8 @@
                 </NotAuthorized>
             </AuthorizeView>
 
-            <button type="button" class="az-burger" data-mnav-open aria-label="Menyunu aç" aria-controls="azMobileNav">
+            @* Açıq olanda X-ə çevrilir (CSS). Etiket sabitdir, vəziyyəti aria-expanded deyir. *@
+            <button type="button" class="az-burger" data-mnav-open aria-label="Menyu" aria-expanded="false" aria-controls="azMobileNav">
                 <span></span><span></span><span></span>
             </button>
         </div>
@@ -93,85 +154,124 @@
 
 <div class="az-mnav-scrim" data-mnav-close aria-hidden="true"></div>
 
-<aside class="az-mnav" id="azMobileNav" aria-label="Mobil menyu">
-    <div class="az-mnav-head">
-        <a class="az-logo" href="/">
-            <span class="az-logo-mark" aria-hidden="true"><AzmiuMark /></span>
-            <span class="az-logo-text"><b>AZMİU</b><small>Tələbə portalı</small></span>
-        </a>
-        <button type="button" class="az-icon-btn" data-mnav-close aria-label="Menyunu bağla">
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-        </button>
+@* Telefon və planşet: pill-in altından açılan kart. Qruplar <details name> ilə — eyni anda biri açıq qalır. *@
+<nav class="az-mnav" id="azMobileNav" aria-label="Mobil menyu">
+    <div class="az-mnav-top">
+        <span class="az-mnav-kicker">Menyu</span>
+        @if (_week is { Phase: SemesterPhase.Teaching } week)
+        {
+            <span class="az-pill @(week.WeekType == WeekType.Lower ? "lower" : "upper") az-mnav-week">
+                <i class="fa-solid @(week.WeekType == WeekType.Lower ? "fa-arrow-down" : "fa-arrow-up")" aria-hidden="true"></i>
+                @Labels.Week(week.WeekType)
+            </span>
+        }
     </div>
 
-    <div class="az-mnav-scroll">
-        <AuthorizeView>
-            <Authorized>
-                <div class="az-mnav-me">
+    <AuthorizeView>
+        <Authorized>
+            <details class="az-mnav-group az-mnav-account" name="az-mnav" open="@IsAccount">
+                <summary class="az-mnav-row">
                     <span class="az-av">@Format.Initials(context.User.Identity?.Name)</span>
-                    <span>
+                    <span class="tx">
                         <b>@context.User.Identity?.Name</b>
-                        <small>@(context.User.IsInRole("Student") ? context.User.FindFirst(BffClaims.GroupCode)?.Value ?? "Qrup seçilməyib" : RoleLabel(context.User))</small>
+                        <small>@AccountLine(context.User)</small>
                     </span>
-                </div>
-            </Authorized>
-            <NotAuthorized>
-                <div class="az-mnav-auth">
-                    <a class="az-btn" href="/login">Daxil ol</a>
-                    <a class="az-btn az-btn-ghost" href="/register">Qeydiyyatdan keç</a>
-                </div>
-            </NotAuthorized>
-        </AuthorizeView>
-
-        <div class="az-mnav-sec">Portal</div>
-        <a class="az-mnav-row @Active("home")" href="/"><span class="ic"><i class="fa-solid fa-house"></i></span>Ana səhifə</a>
-        <a class="az-mnav-row @Active("schedule")" href="/schedule"><span class="ic"><i class="fa-regular fa-calendar"></i></span>Dərs cədvəli</a>
-        <a class="az-mnav-row @Active("announcements")" href="/announcements"><span class="ic acc"><i class="fa-solid fa-bullhorn"></i></span>Elanlar</a>
-
-        <AuthorizeView>
-            <Authorized>
-                <div class="az-mnav-sec">Hesabım</div>
-                <a class="az-mnav-row @Active("profile")" href="/profile"><span class="ic"><i class="fa-regular fa-id-card"></i></span>Profil</a>
-                <a class="az-mnav-row @Active("notifications")" href="/notifications">
-                    <span class="ic acc"><i class="fa-regular fa-bell"></i></span>Bildirişlər
                     @if (_unread > 0)
                     {
-                        <span class="az-pill warn az-mnav-badge">@_unread</span>
+                        <span class="az-pill warn az-mnav-badge" aria-label="@($"{_unread} oxunmamış bildiriş")">@(_unread > 99 ? "99+" : _unread.ToString())</span>
                     }
-                </a>
-                @if (context.User.IsInRole("Teacher") || context.User.IsInRole("Student"))
-                {
-                    <a class="az-mnav-row @Active("cloud")" href="/cloud"><span class="ic pri"><i class="fa-solid fa-cloud"></i></span>Bulud</a>
-                }
-                @if (context.User.IsInRole("Teacher"))
-                {
-                    <a class="az-mnav-row" href="/schedule?view=mine"><span class="ic"><i class="fa-solid fa-chalkboard-user"></i></span>Mənim cədvəlim</a>
-                }
-                <a class="az-mnav-row" href="/announcements/new"><span class="ic ok"><i class="fa-solid fa-plus"></i></span>Elan yarat</a>
-                <a class="az-mnav-row" href="/announcements?tab=mine"><span class="ic"><i class="fa-regular fa-note-sticky"></i></span>Mənim elanlarım</a>
-                <a class="az-mnav-row @Active("security")" href="/security"><span class="ic"><i class="fa-solid fa-key"></i></span>Hesab təhlükəsizliyi</a>
-                @if (context.User.IsInRole("Admin"))
-                {
-                    <a class="az-mnav-row @Active("admin")" href="/admin"><span class="ic"><i class="fa-solid fa-shield-halved"></i></span>Admin paneli</a>
-                }
-                <form method="post" action="/account/logout">
-                    <AntiforgeryToken />
-                    <button type="submit" class="az-mnav-row"><span class="ic"><i class="fa-solid fa-right-from-bracket"></i></span>Çıxış et</button>
-                </form>
-            </Authorized>
-        </AuthorizeView>
+                    <i class="fa-solid fa-chevron-down go" aria-hidden="true"></i>
+                </summary>
+                <div class="az-mnav-sub">
+                    <a href="/profile" aria-current="@Current("profile")"><b>Profil</b><small>Ad, telefon, qrup</small></a>
+                    <a href="/notifications" aria-current="@Current("notifications")">
+                        <b>Bildirişlər</b><small>@(_unread > 0 ? $"{_unread} oxunmamış" : "Yeni bildiriş yoxdur")</small>
+                    </a>
+                    @if (context.User.IsInRole("Teacher"))
+                    {
+                        <a href="/schedule?view=mine"><b>Mənim cədvəlim</b><small>Bütün qruplardakı dərslərim</small></a>
+                    }
+                    <a href="/security" aria-current="@Current("security")"><b>Hesab təhlükəsizliyi</b><small>Şifrə və iki mərhələli giriş</small></a>
+                    <form method="post" action="/account/logout">
+                        <AntiforgeryToken />
+                        <button type="submit" class="is-danger"><b>Çıxış et</b></button>
+                    </form>
+                </div>
+            </details>
+        </Authorized>
+    </AuthorizeView>
 
-        <div class="az-mnav-sec">Kömək</div>
-        <a class="az-mnav-row @Active("faq")" href="/faq"><span class="ic"><i class="fa-regular fa-circle-question"></i></span>Tez-tez verilən suallar</a>
-        <a class="az-mnav-row @Active("contact")" href="/contact"><span class="ic"><i class="fa-regular fa-envelope"></i></span>Əlaqə</a>
-    </div>
+    <a class="az-mnav-row @Active("home")" href="/" aria-current="@Current("home")">
+        <span class="ic"><i class="fa-solid fa-house" aria-hidden="true"></i></span>
+        <span class="tx"><b>Ana səhifə</b><small>Bu həftə və bugünkü dərslər</small></span>
+        <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+    </a>
 
-    <div class="az-mnav-foot">
-        <button type="button" class="az-btn az-btn-ghost" data-theme-toggle>
-            <i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i> Tema dəyiş
-        </button>
-    </div>
-</aside>
+    <a class="az-mnav-row @Active("schedule")" href="/schedule" aria-current="@Current("schedule")">
+        <span class="ic"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
+        <span class="tx"><b>Dərs cədvəli</b><small>Qrup cədvəli, təqvim və PDF</small></span>
+        <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+    </a>
+
+    <details class="az-mnav-group" name="az-mnav" open="@IsSection("announcements")">
+        <summary class="az-mnav-row @Active("announcements")">
+            <span class="ic"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span>
+            <span class="tx"><b>Elanlar</b><small>Universitet və tələbə elanları</small></span>
+            <i class="fa-solid fa-chevron-down go" aria-hidden="true"></i>
+        </summary>
+        <div class="az-mnav-sub">
+            <a href="/announcements"><b>Universitet elanları</b><small>@CountLine(_counts?.University)</small></a>
+            <a href="/announcements?tab=student"><b>Tələbə elanları</b><small>@CountLine(_counts?.Student)</small></a>
+            <AuthorizeView>
+                <a href="/announcements?tab=mine"><b>Mənim elanlarım</b><small>@MineLine(_counts?.Mine)</small></a>
+            </AuthorizeView>
+        </div>
+    </details>
+
+    <AuthorizeView Roles="Teacher,Student">
+        <a class="az-mnav-row @Active("cloud")" href="/cloud" aria-current="@Current("cloud")">
+            <span class="ic"><i class="fa-solid fa-cloud" aria-hidden="true"></i></span>
+            <span class="tx"><b>Bulud</b><small>Dərs materialları və sərbəst işlər</small></span>
+            <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+        </a>
+    </AuthorizeView>
+
+    <AuthorizeView Roles="Admin">
+        <a class="az-mnav-row @Active("admin")" href="/admin" aria-current="@Current("admin")">
+            <span class="ic"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+            <span class="tx"><b>Admin paneli</b><small>Cədvəl, istifadəçilər, elanlar</small></span>
+            <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+        </a>
+    </AuthorizeView>
+
+    <details class="az-mnav-group" name="az-mnav" open="@IsHelp">
+        <summary class="az-mnav-row @(IsHelp ? "is-on" : null)">
+            <span class="ic"><i class="fa-regular fa-circle-question" aria-hidden="true"></i></span>
+            <span class="tx"><b>Kömək</b><small>Suallar, əlaqə və qaydalar</small></span>
+            <i class="fa-solid fa-chevron-down go" aria-hidden="true"></i>
+        </summary>
+        <div class="az-mnav-sub">
+            <a href="/faq" aria-current="@Current("faq")"><b>Tez-tez verilən suallar</b></a>
+            <a href="/contact" aria-current="@Current("contact")"><b>Əlaqə</b><small>@University.Phone</small></a>
+            <a href="/privacy"><b>Məxfilik siyasəti</b></a>
+            <a href="/terms"><b>İstifadə qaydaları</b></a>
+        </div>
+    </details>
+
+    <AuthorizeView>
+        <Authorized>
+            <div class="az-mnav-actions">
+                <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+            </div>
+        </Authorized>
+        <NotAuthorized>
+            <div class="az-mnav-actions">
+                <a class="az-btn az-btn-lg" href="/login">Daxil ol</a>
+                <a class="az-btn az-btn-ghost az-btn-lg" href="/register">Qeydiyyatdan keç</a>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+</nav>
 
 @code {
     [Parameter] public string? Section { get; set; }
@@ -180,14 +280,24 @@
     [Parameter] public int? Unread { get; set; }
 
     [Inject] private NotificationApiClient NotificationApi { get; set; } = default!;
+    [Inject] private SiteHeaderData HeaderData { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
 
     private int _unread;
+    private WeekInfoDto? _week;
+    private AnnouncementOverviewDto? _counts;
 
     protected override async Task OnInitializedAsync()
     {
         var state = await AuthState.GetAuthenticationStateAsync();
-        _unread = await NotificationApi.UnreadCountAsync(state.User);
+        var unread = NotificationApi.UnreadCountAsync(state.User);
+        var week = HeaderData.WeekAsync();
+        var counts = HeaderData.CountsAsync(state.User);
+        await Task.WhenAll(unread, week, counts);
+
+        _unread = unread.Result;
+        _week = week.Result;
+        _counts = counts.Result;
     }
 
     protected override void OnParametersSet()
@@ -196,10 +306,33 @@
             _unread = unread;
     }
 
-    private string? Current(string key) =>
-        string.Equals(Section, key, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    private bool IsSection(string key) => string.Equals(Section, key, StringComparison.OrdinalIgnoreCase);
 
-    private string? Active(string key) => Current(key) is null ? null : "is-on";
+    private bool IsHelp => IsSection("faq") || IsSection("contact");
+
+    private bool IsAccount => IsSection("profile") || IsSection("notifications") || IsSection("security");
+
+    private string? Current(string key) => IsSection(key) ? "page" : null;
+
+    private string? Active(string key) => IsSection(key) ? "is-on" : null;
+
+    private static string CountLine(int? count) => count switch
+    {
+        null => "Bütün elanlar",
+        0 => "Hələ elan yoxdur",
+        _ => $"{count} aktiv elan"
+    };
+
+    private static string MineLine(int? count) => count switch
+    {
+        null or 0 => "Müddəti və vəziyyəti",
+        _ => $"{count} elan"
+    };
+
+    private static string AccountLine(ClaimsPrincipal user) =>
+        user.IsInRole("Student")
+            ? $"{user.FindFirst(BffClaims.GroupCode)?.Value ?? "Qrup seçilməyib"} · Tələbə"
+            : RoleLabel(user);
 
     private static string ShortName(string? name)
     {

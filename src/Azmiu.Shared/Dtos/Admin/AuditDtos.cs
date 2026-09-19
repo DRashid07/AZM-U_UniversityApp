@@ -71,6 +71,8 @@ public static class AuditActions
     public const string TwoFactorEnabled = "TwoFactorEnabled";
     public const string TwoFactorDisabled = "TwoFactorDisabled";
     public const string RecoveryCodesRegenerated = "RecoveryCodesRegenerated";
+    public const string SiteContentUpdated = "SiteContentUpdated";
+    public const string SiteContentDeleted = "SiteContentDeleted";
 
     /// <summary>Admin panelindəki filtr siyahısı.</summary>
     public static readonly string[] All =
@@ -85,7 +87,8 @@ public static class AuditActions
         TwoFactorEnabled, TwoFactorDisabled, RecoveryCodesRegenerated,
         TeacherCreated, TeacherInvited, TeacherDeleted,
         CourseCreated, CourseUpdated, CourseDeleted, MaterialUploaded, MaterialDeleted,
-        AssignmentCreated, AssignmentUpdated, AssignmentDeleted, SubmissionReviewed
+        AssignmentCreated, AssignmentUpdated, AssignmentDeleted, SubmissionReviewed,
+        SiteContentUpdated, SiteContentDeleted
     };
 }
 

@@ -2,6 +2,7 @@
 @inject ScheduleApiClient ScheduleApi
 @inject AnnouncementApiClient AnnouncementApi
 @inject AccountApiClient AccountApi
+@inject SiteContentApiClient SiteContentApi
 @inject AuthenticationStateProvider AuthState
 
 <PageTitle>AZMİU Tələbə Portalı</PageTitle>
@@ -21,14 +22,12 @@
             <div class="az-slide is-active" role="group" aria-roledescription="slayd" aria-label="1 / @SlideCount">
                 <div class="az-hero">
                     <div class="az-hero-text">
+                        @* Mətnləri admin «Sayt məzmunu» bölməsində dəyişir; API cavab verməsə standart mətn qalır. *@
                         <span class="az-eyebrow">
-                            <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Azərbaycan Memarlıq və İnşaat Universiteti
+                            <i class="fa-solid fa-building-columns" aria-hidden="true"></i> @_texts.HeroEyebrow
                         </span>
-                        <h1>Cədvəlin, həftən və <em>elanların</em> bir yerdə</h1>
-                        <p>
-                            Bu həftənin üst və ya alt həftə olduğunu bir baxışda gör, qrupunun dərslərini izlə,
-                            universitetin rəsmi elanlarını oxu və öz elanını yerləşdir.
-                        </p>
+                        <h1><Highlighted Text="@_texts.HeroTitle" Word="@_texts.HeroHighlight" /></h1>
+                        <p>@_texts.HeroDescription</p>
                         <div class="az-hero-actions">
                             <a class="az-btn az-btn-lg" href="/schedule"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax</a>
                             <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
@@ -129,6 +128,16 @@
         </section>
     }
 
+    @* Xidmətlər (UniAz «Xidmətlərimiz») yalnız qonağa: daxil olmuş tələbə bu imkanlardan onsuz da istifadə edir. *@
+    @if (_content is not null)
+    {
+        <AuthorizeView>
+            <NotAuthorized>
+                <ServiceStack Texts="_texts" Items="_content.Services" Week="_week" />
+            </NotAuthorized>
+        </AuthorizeView>
+    }
+
     <div class="az-home-grid">
         <section class="az-card">
             <div class="az-card-h">
@@ -166,10 +175,21 @@
         </section>
     </div>
 
+    @* V7 ana səhifəsi kimi: «Haqqımızda» (rəqəmlərlə), rəylər və FAQ — hamısı admin paneldən dəyişir. *@
+    @if (_content is not null)
+    {
+        <HomeAbout Texts="_texts" Blocks="_content.About" Stats="_content.Stats" />
+        <HomeTestimonials Texts="_texts" Items="_content.Testimonials" />
+        <HomeFaq Texts="_texts" Items="_content.Faq" />
+    }
+
     <section class="az-cta">
         <div>
-            <h2>İtirdiyin əşya, satdığın kitab, yeni dərnək?</h2>
-            <p>Tələbə elanı yerləşdir — bütün universitet görsün.</p>
+            <h2>@_texts.CtaTitle</h2>
+            @if (!string.IsNullOrWhiteSpace(_texts.CtaText))
+            {
+                <p>@_texts.CtaText</p>
+            }
         </div>
         <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
     </section>
@@ -182,6 +202,8 @@
 
     private WeekInfoDto? _week;
     private StudentGroup? _group;
+    private HomeContentDto? _content;
+    private SiteTextsDto _texts = SiteTextsDefaults.Create();
     private bool _isTeacher;
 
     // «Bu günün dərsləri»: tələbədə qrupun kodu, müəllimdə öz cədvəli (dərslərin yanında qruplar yazılır).
@@ -197,6 +219,7 @@
     protected override async Task OnInitializedAsync()
     {
         var weekTask = ScheduleApi.GetWeekAsync();
+        var contentTask = SiteContentApi.GetHomeAsync();
         var universityTask = AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = AnnouncementSource.University, PageSize = 4 });
         var studentTask = AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = AnnouncementSource.Student, PageSize = 4 });
 
@@ -211,6 +234,9 @@
             (lessons, _todayLabel) = (mine.Lessons, "Müəllim");
 
         _week = await weekTask;
+        _content = await contentTask;
+        if (_content is not null)
+            _texts = _content.Texts;
         _university = (await universityTask)?.Items ?? Array.Empty<AnnouncementDto>();
         _student = (await studentTask)?.Items ?? Array.Empty<AnnouncementDto>();
 

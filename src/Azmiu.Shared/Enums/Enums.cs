@@ -104,6 +104,26 @@ public enum ContactStatus
     Handled = 1
 }
 
+/// <summary>Ana səhifədəki xidmət kartının rəngi — hamısı AZMİU palitrasındandır.</summary>
+public enum SiteTone
+{
+    Navy = 0,
+    Orange = 1,
+    Green = 2,
+    Sky = 3
+}
+
+/// <summary>Xidmət kartının sağındakı dekorativ «ekran» (masaüstündə görünür).</summary>
+public enum ServiceVisual
+{
+    None = 0,
+    Week = 1,
+    Calendar = 2,
+    Announcements = 3,
+    Cloud = 4,
+    Notifications = 5
+}
+
 /// <summary>Cədvəl idxalı: mövcud dərslərə əlavə et və ya fayldakı qrupların cədvəlini tamamilə əvəz et.</summary>
 public enum ImportMode
 {

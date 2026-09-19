@@ -1,0 +1,64 @@
+@* «Haqqımızda»: solda başlıq və mətn, sağda məlumat blokları, altda bazadan sayılan rəqəmlər (sıfır olan göstərilmir). *@
+
+<section class="az-about" aria-labelledby="azAboutTitle">
+    <div class="az-about-main">
+        <div class="az-about-text">
+            <span class="az-kicker">@Texts.AboutKicker</span>
+            <h2 id="azAboutTitle"><Highlighted Text="@Texts.AboutTitle" Word="@Texts.AboutHighlight" /></h2>
+            <p>@Texts.AboutText</p>
+            <div class="az-about-links">
+                <a class="az-btn az-btn-ghost" href="/contact"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Bizə yazın</a>
+                <a class="az-link" href="/privacy">Məxfilik siyasəti</a>
+            </div>
+        </div>
+
+        @if (Blocks.Count > 0)
+        {
+            <div class="az-about-grid">
+                @foreach (var block in Blocks)
+                {
+                    <div class="az-about-block">
+                        <span class="az-about-ic"><i class="@block.Icon" aria-hidden="true"></i></span>
+                        <h3>@block.Title</h3>
+                        <p>@block.Text</p>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_stats.Count >= 2)
+    {
+        <dl class="az-stats" aria-label="Portal rəqəmlərlə">
+            @foreach (var (label, value) in _stats)
+            {
+                <div class="az-stat">
+                    <dt>@label</dt>
+                    <dd>@value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' ')</dd>
+                </div>
+            }
+        </dl>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SiteTextsDto Texts { get; set; } = default!;
+    [Parameter] public IReadOnlyList<AboutBlockDto> Blocks { get; set; } = Array.Empty<AboutBlockDto>();
+    [Parameter] public HomeStatsDto? Stats { get; set; }
+
+    // Uydurma rəqəm yoxdur: bazadan sayılır, sıfır olan (məs. produksiyada qruplar hələ yüklənməyib) göstərilmir.
+    private List<(string Label, int Value)> _stats = new();
+
+    protected override void OnParametersSet() =>
+        _stats = Stats is null
+            ? new()
+            : new List<(string, int)>
+                {
+                    ("fakültə", Stats.Faculties),
+                    ("qrup", Stats.Groups),
+                    ("qeydiyyatlı tələbə", Stats.Students),
+                    ("aktiv elan", Stats.Announcements)
+                }
+                .Where(s => s.Item2 > 0)
+                .ToList();
+}

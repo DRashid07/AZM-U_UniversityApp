@@ -1,5 +1,6 @@
 using Azmiu.Api.Auth;
 using Azmiu.Api.Entities;
+using Azmiu.Api.SiteContent;
 using Azmiu.Shared.Academic;
 using Azmiu.Shared.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -40,7 +41,11 @@ public static class DbInitializer
             await SeedRolesAsync(sp);
 
         if (run.SeedCore || run.SeedDemo)
+        {
             await SeedFacultiesAsync(db);
+            // Ana səhifənin ilkin məzmunu (xidmətlər, «Haqqımızda», FAQ) — bir dəfə, sonra admin dəyişir.
+            await SiteContentDefaults.SeedAsync(db);
+        }
 
         if (run.SeedAdmin)
             await SeedAdminAsync(sp);

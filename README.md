@@ -7,7 +7,8 @@ Azərbaycan Memarlıq və İnşaat Universitetinin tələbələri üçün portal
 - **Elanlar** — universitet lenti (rəsmi və müəllim elanları) və tələbələrin öz yerləşdirdiyi elanlar (itirilmiş əşya, kitab, yaşayış, dərnək və s.). Elanın göstərilmə müddəti və bir şəkli olur; link WhatsApp/Telegram-da önizləmə ilə açılır.
 - **Tələbə buludu** — müəllim qrupu üçün fənn açır, PDF dərs materiallarını yükləyir və sərbəst iş tapşırığı verir; tələbə materialları endirir və işini son tarixə qədər göndərir.
 - **Profil və bildirişlər** — ad, telefon, e-poçt və şifrə dəyişmək, qrup dəyişmə sorğusu, hesabı silmək; buluddakı yeniliklər, qiymət, son tarix xatırlatması və rəsmi elanlar saytda (başlıqdakı zəng) və e-poçtla.
-- **Admin paneli** — cədvəli (Excel/CSV idxal-ixrac, başqa qruplara köçürmə), qrupları, müəllimləri, istifadəçiləri (təsdiq, blok, qrup, admin hüququ), elanları, şikayətləri, əlaqə formasının müraciətlərini və semestr ayarlarını idarə etmək.
+- **Admin paneli** — cədvəli (Excel/CSV idxal-ixrac, başqa qruplara köçürmə), qrupları, müəllimləri, istifadəçiləri (təsdiq, blok, qrup, admin hüququ), elanları, şikayətləri, əlaqə formasının müraciətlərini, ana səhifənin məzmununu və semestr ayarlarını idarə etmək.
+- **Ana səhifə** — UniAz üslubunda hero, qonaq üçün «Xidmətlər» kart yığını, V7 kimi «Haqqımızda» (bazadan sayılan rəqəmlərlə), rəylər və FAQ; mətnlərin və siyahıların hamısını admin «Sayt məzmunu» bölməsində dəyişir.
 - **Kömək və qaydalar** — `/faq`, `/contact` (universitetin telefonu, e-poçtu, ünvanı və müraciət forması), `/privacy`, `/terms`. Telefonda ana ekrana tətbiq kimi əlavə olunur (PWA).
 
 Dizayn və quruluş **Project V7 (Kursolog)** əsasındadır: eyni tokenlər (`--kd-*`), açıq/tünd tema, Api + Blazor Web (BFF) + Shared qatları.
@@ -272,6 +273,31 @@ eyni gün, üst-üstə düşən saat və həftədə (üst ≠ alt, «hər həft�
   portal kiməsə məktub göndərmir, ona görə forma spam kanalına çevrilmir.
 - `/faq` — cədvəl, təqvim, hesab təsdiqi, qrup dəyişmə, elanlar və bulud haqqında suallar. `/privacy` — nə saxlanılır, kim görür,
   nə vaxt silinir. `/terms` yalnız qaydalardır; qeydiyyat forması hər ikisinə keçid verir.
+
+## Ana səhifənin məzmunu (admin «Sayt məzmunu»)
+
+Project V7-nin SiteContent quruluşu kimi: ana səhifənin mətnləri və bölmələri koddan yox, bazadan gəlir və
+`/admin?tab=sitecontent` bölməsində dəyişir. Dizaynın mənbəyi — `design/menyu`, `design/xidmetler` (UniAz).
+
+| Bölmə | Kim görür | Nə dəyişir |
+|---|---|---|
+| Hero | hamı | üst yazı, başlıq, vurğulanan (narıncı) söz, mətn |
+| «Xidmətlər» — yapışqan kart yığını | yalnız qonaq | kartlar: qısa ad, başlıq, mətn, ≤ 3 nişan, düymə, link, ikon, rəng, sağdakı «ekran» |
+| «Haqqımızda» + rəqəmlər | hamı | başlıq, mətn, bloklar; rəqəmlər (fakültə, qrup, tələbə, aktiv elan) bazadan sayılır, sıfır olan göstərilmir |
+| Rəylər | hamı | əvvəlcədən boşdur — uydurma rəy yazılmır, admin real rəy əlavə edəndə bölmə görünür |
+| FAQ | hamı | qısa suallar; ətraflı, linkli cavablar `/faq` səhifəsində qalır |
+| Aşağı çağırış | hamı | başlıq və mətn |
+
+- **Saxlanma:** mətnlər `SiteSettings`-də «Home:» açarları ilə (semestr ayarları ilə eyni cədvəl), siyahılar `ServiceCards`,
+  `AboutBlocks`, `Testimonials`, `FaqItems` cədvəllərində (`AddSiteContent` miqrasiyası).
+- **İlkin məzmun** (5 xidmət kartı, 4 blok, 5 sual) bir dəfə yazılır — produksiyada da, migrate işi ilə. Admin silsə geri
+  gəlmir (`Home:__seeded` işarəsi).
+- **API:** `GET /api/site-content/home` public və keşlənir (`site-content` teqi, 300 s); admin əməliyyatları (`GET /api/site-content`,
+  `PUT …/texts`, `POST/PUT/DELETE …/{services|about|testimonials|faq}`) teqi silir — qonaq yeni mətni dərhal görür.
+  Web ana səhifəni tokensiz soruşur ki, daxil olmuş istifadəçi üçün də keş işləsin.
+- **Təhlükəsizlik:** link yalnız portalın öz səhifəsi (`/schedule`) və ya `https://` ola bilər (`javascript:` və `//host` keçmir),
+  ikon yalnız `fa-solid fa-…` formatında — CSS sinfinə başqa şey yazılmır. Hər dəyişiklik audit jurnalına düşür
+  («Sayt məzmunu dəyişdirildi / silindi»).
 
 ## Telefonda tətbiq kimi (PWA)
 

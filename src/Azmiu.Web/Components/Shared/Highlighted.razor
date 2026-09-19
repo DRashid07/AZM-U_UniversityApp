@@ -1,0 +1,25 @@
+@* Başlığın bir sözü rəngli (<em>) yazılır — admin paneldə «vurğulanan söz» sahəsi. Söz başlıqda yoxdursa, başlıq olduğu kimi qalır. *@
+
+@if (_index < 0)
+{
+    @Text
+}
+else
+{
+    @Text[.._index]<em>@Text.Substring(_index, _length)</em>@Text[(_index + _length)..]
+}
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    [Parameter] public string? Word { get; set; }
+
+    private int _index = -1;
+    private int _length;
+
+    protected override void OnParametersSet()
+    {
+        var word = Word?.Trim();
+        _length = word?.Length ?? 0;
+        _index = string.IsNullOrEmpty(word) ? -1 : Text.IndexOf(word, StringComparison.CurrentCultureIgnoreCase);
+    }
+}

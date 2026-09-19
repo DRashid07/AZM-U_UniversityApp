@@ -686,6 +686,10 @@
                 <ContactPanel OnChanged="RefreshOverviewAsync" />
                 break;
 
+            case AdminTab.SiteContent:
+                <SiteContentPanel />
+                break;
+
             case AdminTab.Audit:
                 <header class="az-admin-head">
                     <div>
@@ -753,7 +757,7 @@
 <SiteFooter />
 
 @code {
-    private enum AdminTab { Schedule, Groups, Users, Teachers, Announcements, Reports, Contact, Semester, Audit }
+    private enum AdminTab { Schedule, Groups, Users, Teachers, Announcements, Reports, Contact, SiteContent, Semester, Audit }
 
     private static readonly (AdminTab Tab, string Label, string Icon)[] Tabs =
     {
@@ -764,6 +768,7 @@
         (AdminTab.Announcements, "Elanlar", "fa-solid fa-bullhorn"),
         (AdminTab.Reports, "Şikayətlər", "fa-regular fa-flag"),
         (AdminTab.Contact, "Müraciətlər", "fa-regular fa-envelope"),
+        (AdminTab.SiteContent, "Sayt məzmunu", "fa-solid fa-pen-ruler"),
         (AdminTab.Semester, "Semestr", "fa-solid fa-sliders"),
         (AdminTab.Audit, "Audit jurnalı", "fa-solid fa-clipboard-list")
     };
@@ -963,6 +968,7 @@
             "users" => AdminTab.Users,
             "reports" => AdminTab.Reports,
             "contact" => AdminTab.Contact,
+            "sitecontent" => AdminTab.SiteContent,
             _ => AdminTab.Schedule
         };
 

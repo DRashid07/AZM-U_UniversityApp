@@ -1,0 +1,160 @@
+@* Admin «Sayt məzmunu»: bir siyahının (xidmət kartları, «Haqqımızda» blokları, rəylər, FAQ) redaktoru — V7 SiteContentTab kimi
+   siyahı + forma. Sahələri valideyn verir (Fields); sıra, görünmə, saxlama və silmə buradadır. *@
+@typeparam TItem where TItem : class, ISiteItemDto, new()
+@using System.Text.Json
+@inject SiteContentApiClient Api
+@inject IJSRuntime JS
+
+<div class="az-site-list">
+    <div class="az-site-list-h">
+        <p class="az-hint">@Hint</p>
+        <button type="button" class="az-btn az-btn-sm" disabled="@(!Ready || _editing is not null)" @onclick="StartNew">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> @NewLabel
+        </button>
+    </div>
+
+    <Notice Text="@_notice" Error="@_error" />
+
+    @if (_editing is not null)
+    {
+        <EditForm Model="_editing" OnValidSubmit="SaveAsync" class="az-card az-site-form">
+            <fieldset class="az-fieldset" disabled="@(!Ready || _busy)">
+                <DataAnnotationsValidator />
+                <div class="az-card-h">
+                    <h2><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> @(_editing.Id > 0 ? $"Redaktə: {TitleOf(_editing)}" : NewLabel)</h2>
+                    <button type="button" class="az-icon-btn" aria-label="Bağla" @onclick="Cancel"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                </div>
+                <div class="az-card-b az-form-grid">
+                    @Fields(_editing)
+                    <label class="az-field">
+                        <span class="az-label">Sıra</span>
+                        <InputNumber class="az-input" @bind-Value="_editing.SortOrder" min="0" max="999" />
+                        <ValidationMessage For="() => _editing.SortOrder" />
+                    </label>
+                    <label class="az-check az-site-visible">
+                        <InputCheckbox @bind-Value="_editing.IsActive" />
+                        <span>
+                            <b>Ana səhifədə görünsün</b>
+                            <small>Söndürülsə element silinmir, sadəcə gizlənir.</small>
+                        </span>
+                    </label>
+                </div>
+                <div class="az-card-f">
+                    <button type="button" class="az-btn az-btn-ghost" @onclick="Cancel">Ləğv et</button>
+                    <button type="submit" class="az-btn"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
+                </div>
+            </fieldset>
+        </EditForm>
+    }
+
+    @if (Items.Count == 0)
+    {
+        <BrandedState Compact="true" Variant="neutral" Icon="fa-regular fa-folder-open" Title="@EmptyTitle" Description="@EmptyText" />
+    }
+    else
+    {
+        <ol class="az-site-rows">
+            @foreach (var item in Items)
+            {
+                var current = item;
+                <li class="az-site-row @(item.IsActive ? null : "is-off")">
+                    <span class="az-site-order" title="Sıra">@item.SortOrder</span>
+                    <span class="az-site-main">
+                        <b>@TitleOf(item)</b>
+                        @if (MetaOf?.Invoke(item) is { Length: > 0 } meta)
+                        {
+                            <small>@meta</small>
+                        }
+                    </span>
+                    @if (!item.IsActive)
+                    {
+                        <span class="az-pill"><i class="fa-regular fa-eye-slash" aria-hidden="true"></i> Gizli</span>
+                    }
+                    <span class="az-site-actions">
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled="@(!Ready || _busy)" @onclick="() => Edit(current)">
+                            <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i> Redaktə et
+                        </button>
+                        <button type="button" class="az-btn az-btn-danger az-btn-sm" disabled="@(!Ready || _busy)" @onclick="() => DeleteAsync(current)">
+                            <i class="fa-regular fa-trash-can" aria-hidden="true"></i> Sil
+                        </button>
+                    </span>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = Array.Empty<TItem>();
+    [Parameter, EditorRequired] public string Collection { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public Func<TItem, string> TitleOf { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> Fields { get; set; } = default!;
+    [Parameter] public Func<TItem, string?>? MetaOf { get; set; }
+    [Parameter] public string NewLabel { get; set; } = "Yeni";
+    [Parameter] public string Hint { get; set; } = string.Empty;
+    [Parameter] public string EmptyTitle { get; set; } = "Hələ heç nə yoxdur";
+    [Parameter] public string? EmptyText { get; set; }
+    [Parameter] public bool Ready { get; set; }
+
+    /// <summary>Saxlama və silmədən sonra — valideyn siyahını yenidən yükləyir.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private TItem? _editing;
+    private bool _busy;
+    private string? _notice;
+    private string? _error;
+
+    private void StartNew()
+    {
+        _editing = new TItem { SortOrder = Items.Count == 0 ? 1 : Items.Max(i => i.SortOrder) + 1, IsActive = true };
+        (_notice, _error) = (null, null);
+    }
+
+    // Siyahıdakı obyekt yox, onun surəti redaktə olunur — «Ləğv et» dəyişikliyi siyahıda saxlamasın.
+    private void Edit(TItem item)
+    {
+        _editing = JsonSerializer.Deserialize<TItem>(JsonSerializer.Serialize(item));
+        (_notice, _error) = (null, null);
+    }
+
+    private void Cancel() => _editing = null;
+
+    private async Task SaveAsync()
+    {
+        if (_editing is null)
+            return;
+
+        _busy = true;
+        var result = await Api.SaveAsync(Collection, _editing.Id, _editing);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            (_notice, _error) = (null, result.Error);
+            return;
+        }
+
+        (_notice, _error) = ("Yadda saxlanıldı — ana səhifədə görünür.", null);
+        _editing = null;
+        await Changed.InvokeAsync();
+    }
+
+    private async Task DeleteAsync(TItem item)
+    {
+        if (!await JS.InvokeAsync<bool>("azmiu.confirm", $"«{TitleOf(item)}» silinsin? Bu geri qaytarılmır. Yalnız gizlətmək üçün redaktə edib «Ana səhifədə görünsün» seçimini söndürün."))
+            return;
+
+        _busy = true;
+        var result = await Api.DeleteAsync(Collection, item.Id);
+        _busy = false;
+
+        _notice = result.Succeeded ? "Silindi." : null;
+        _error = result.Succeeded ? null : result.Error;
+        if (!result.Succeeded)
+            return;
+
+        if (_editing?.Id == item.Id)
+            _editing = null;
+        await Changed.InvokeAsync();
+    }
+}

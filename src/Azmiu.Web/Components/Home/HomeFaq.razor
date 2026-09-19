@@ -1,0 +1,45 @@
+@* Ana səhifənin FAQ bölməsi (V7 kimi): solda başlıq və «Cavabı tapmadın?» paneli, sağda suallar — birincisi açıqdır.
+   Ətraflı, linkli cavablar /faq səhifəsindədir. *@
+
+@if (Items.Count > 0)
+{
+    <section class="az-hfaq" aria-labelledby="azHomeFaqTitle">
+        <aside class="az-hfaq-rail">
+            <span class="az-kicker">Kömək</span>
+            <h2 id="azHomeFaqTitle">@Texts.FaqTitle</h2>
+            @if (!string.IsNullOrWhiteSpace(Texts.FaqSubtitle))
+            {
+                <p>@Texts.FaqSubtitle</p>
+            }
+            <div class="az-hfaq-help">
+                <div class="az-hfaq-help-top">
+                    <span class="az-hfaq-ic" aria-hidden="true"><i class="fa-regular fa-comments"></i></span>
+                    <span>
+                        <b>Cavabı tapmadın?</b>
+                        <small>Bütün suallar «Kömək» səhifəsindədir — ya da bizə yaz.</small>
+                    </span>
+                </div>
+                <div class="az-hfaq-actions">
+                    <a class="az-btn az-btn-sm" href="/faq">Bütün suallar</a>
+                    <a class="az-btn az-btn-ghost az-btn-sm" href="/contact">Bizə yaz</a>
+                </div>
+            </div>
+        </aside>
+
+        <div class="az-faq az-hfaq-list">
+            @for (var i = 0; i < Items.Count; i++)
+            {
+                var item = Items[i];
+                <details class="az-faq-item" open="@(i == 0)">
+                    <summary>@item.Question</summary>
+                    <div class="az-faq-answer"><p>@item.Answer</p></div>
+                </details>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public SiteTextsDto Texts { get; set; } = default!;
+    [Parameter] public IReadOnlyList<FaqItemDto> Items { get; set; } = Array.Empty<FaqItemDto>();
+}

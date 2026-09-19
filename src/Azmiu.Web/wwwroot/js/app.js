@@ -31,7 +31,8 @@
         });
         if (open) {
             mnavReturnFocus = document.activeElement;
-            const first = nav.querySelector('a, button');
+            // Sətir (link və ya qrupun <summary>-si): 'a, button' bağlı qrupun içindəki gizli linki tapırdı.
+            const first = nav.querySelector('.az-mnav-row');
             if (first) first.focus();
         } else if (mnavReturnFocus && typeof mnavReturnFocus.focus === 'function') {
             mnavReturnFocus.focus();
@@ -294,7 +295,8 @@
     });
 
     window.addEventListener('resize', function () {
-        if (window.innerWidth > 960 && root.classList.contains('az-mnav-open')) setMobileNav(false);
+        // site.css-də burger 1080 px-ə qədər görünür
+        if (window.innerWidth > 1080 && root.classList.contains('az-mnav-open')) setMobileNav(false);
     });
 
     /* ---------- ana səhifənin hero karuseli ----------
@@ -414,6 +416,57 @@
     document.addEventListener('visibilitychange', initCarousels);
     initCarousels();
 
+    /* ---------- ana səhifə: xidmət kartlarının yığını (UniAz «Xidmətlərimiz», design/xidmetler) ----------
+     * Növbəti kart əvvəlkinin üstünə nə qədər çıxıbsa (0…1), əvvəlki karta --cover yazılır: CSS onu bir az kiçildir və
+     * qaraldır. Yalnız kartlar yapışqan olanda (masaüstü) və "hərəkəti azalt" söndürülüb olanda. Enhanced navigation
+     * DOM-u əvəz etdiyi üçün kartlar onPageChange-də yenidən toplanır; dinləyicilər bir dəfə bağlanır. */
+    const svcDesktop = window.matchMedia('(min-width: 961px)');
+    const svcReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let svcCards = [];
+    let svcFrame = 0;
+
+    function updateServiceStacks() {
+        svcFrame = 0;
+        const active = svcDesktop.matches && !svcReducedMotion.matches;
+        for (let i = 0; i < svcCards.length; i++) {
+            const card = svcCards[i];
+            const next = svcCards[i + 1];
+            let cover = 0;
+            if (active && next) {
+                const a = card.getBoundingClientRect();
+                const b = next.getBoundingClientRect();
+                cover = Math.min(1, Math.max(0, (a.bottom - b.top) / a.height));
+            }
+            card.style.setProperty('--cover', cover.toFixed(3));
+        }
+    }
+
+    function scheduleServiceStacks() {
+        if (!svcFrame && svcCards.length) svcFrame = requestAnimationFrame(updateServiceStacks);
+    }
+
+    function initServiceStacks() {
+        svcCards = Array.from(document.querySelectorAll('.az-svc-stack .az-svc-card'));
+        updateServiceStacks();
+    }
+
+    // Klaviatura: Shift+Tab ilə örtülmüş kartın düyməsinə qayıdanda brauzer onu «görünür» sayır və sürüşdürmür —
+    // düymə növbəti kartın altında qalardı. Növbəti kart onu örtürsə, səhifə o qədər yuxarı sürüşdürülür.
+    document.addEventListener('focusin', function (e) {
+        const card = e.target.closest && e.target.closest('.az-svc-stack .az-svc-card');
+        if (!card) return;
+        const next = svcCards[svcCards.indexOf(card) + 1];
+        if (!next) return;
+        const overlap = e.target.getBoundingClientRect().bottom + 24 - next.getBoundingClientRect().top;
+        if (overlap > 0) window.scrollBy({ top: -overlap, behavior: svcReducedMotion.matches ? 'auto' : 'smooth' });
+    });
+
+    window.addEventListener('scroll', scheduleServiceStacks, { passive: true });
+    window.addEventListener('resize', scheduleServiceStacks);
+    svcDesktop.addEventListener('change', scheduleServiceStacks);
+    svcReducedMotion.addEventListener('change', scheduleServiceStacks);
+    initServiceStacks();
+
     /* ---------- FAQ: /faq#teqvim kimi link sualı açıq göstərsin ---------- */
     function openHashTarget() {
         if (!location.hash) return;
@@ -430,6 +483,7 @@
         root.classList.remove('az-mnav-open');
         closeDropdowns(null);
         initCarousels();
+        initServiceStacks();
         openHashTarget();
     }
 

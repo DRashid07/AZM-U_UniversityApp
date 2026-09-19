@@ -69,7 +69,7 @@
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
 }
 
-.az-nav a {
+.az-nav > a {
     padding: 8px 15px;
     border-radius: 12px;
     font-size: 14.5px;
@@ -79,8 +79,8 @@
     transition: color var(--motion-base), background var(--motion-base);
 }
 
-.az-nav a:hover { color: var(--kd-primary-ink); background: color-mix(in srgb, var(--kd-primary) 8%, transparent); }
-.az-nav a[aria-current="page"] { color: var(--kd-primary-ink); background: color-mix(in srgb, var(--kd-primary) 12%, transparent); }
+.az-nav > a:hover { color: var(--kd-primary-ink); background: color-mix(in srgb, var(--kd-primary) 8%, transparent); }
+.az-nav > a[aria-current="page"] { color: var(--kd-primary-ink); background: color-mix(in srgb, var(--kd-primary) 12%, transparent); }
 
 .az-header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 
@@ -224,10 +224,156 @@
 .az-header.is-pill .az-logo-text b { color: #fff; }
 .az-header.is-pill .az-logo-text small { color: rgba(255, 255, 255, .6); }
 
-.az-header.is-pill .az-nav { background: transparent; border: 0; box-shadow: none; padding: 0; }
-.az-header.is-pill .az-nav a { color: var(--az-pill-text); padding: 9px 16px; border-radius: 14px; }
-.az-header.is-pill .az-nav a:hover { color: #fff; background: rgba(255, 255, 255, .1); }
-.az-header.is-pill .az-nav a[aria-current="page"] { color: #fff; background: rgba(255, 255, 255, .16); }
+/* Pill-in naviqasiyası UniAz kimidir (design/menyu): linklərin fon lövhəsi yoxdur, aktiv bölmənin altında narıncı
+   xətt. Mütləq mərkəzdə deyil, loqo ilə sağ blokun ARASINDA ortalanır — tələbənin 5 linki sağdakı zəng, «Elan yarat»
+   və istifadəçi düyməsi ilə 1080 px-də də toqquşmur. Seçici `> a`-dır: açılan menyudakı linklər buna düşməsin. */
+.az-header.is-pill .az-nav {
+    position: static;
+    transform: none;
+    flex: 1;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.az-header.is-pill .az-nav > a,
+.az-nav-trigger {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 13px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--az-pill-text);
+    font-family: var(--kd-sans);
+    font-size: 14.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--motion-base);
+}
+
+.az-header.is-pill .az-nav > a:hover,
+.az-header.is-pill .az-nav > a[aria-current="page"],
+.az-nav-trigger:hover,
+.az-nav-trigger.is-current,
+.az-nav-trigger[aria-expanded="true"] { color: #fff; background: transparent; }
+
+/* Aktiv bölmə: narıncı xətt (rəng tək işarə deyil — mətn də tam ağdır, qalanları 78%) */
+.az-header.is-pill .az-nav > a[aria-current="page"]::after,
+.az-nav-trigger.is-current::after {
+    content: "";
+    position: absolute;
+    left: 13px;
+    right: 13px;
+    bottom: 3px;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--az-orange);
+}
+
+.az-header.is-pill .az-nav > a:focus-visible,
+.az-nav-trigger:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+.az-nav-trigger i { font-size: 10px; opacity: .75; transition: transform var(--motion-base); }
+.az-nav-trigger[aria-expanded="true"] i { transform: rotate(180deg); }
+
+.az-nav-item { position: relative; }
+
+/* Naviqasiyanın açılan menyusu — .az-dropdown-un özüdür (app.js açır, kənara klik və Esc bağlayır).
+   Mərkəzləmə `translate` ilədir: azFade animasiyası `transform`-u işlədir, ikisi toqquşmur. */
+.az-nav-menu {
+    top: calc(100% + 16px);
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+    width: 310px;
+    min-width: 0;
+    padding: 8px;
+    border-radius: 18px;
+    border-color: color-mix(in srgb, var(--kd-primary) 16%, var(--kd-line));
+    box-shadow: 0 22px 50px rgba(14, 42, 87, .2);
+}
+
+.az-nav-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 10px;
+    border-radius: 13px;
+    color: var(--kd-ink);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.az-nav-menu-item:hover { background: var(--kd-tint); color: var(--kd-ink); }
+
+.az-nav-menu-item .ic {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--kd-tint-strong);
+    color: var(--kd-primary-ink);
+    font-size: 14px;
+    transition: background var(--motion-base), color var(--motion-base);
+}
+
+.az-nav-menu-item .ic.acc { background: var(--kd-accent-tint); color: var(--kd-accent-ink); }
+.az-nav-menu-item:hover .ic { background: var(--kd-primary); color: #fff; }
+
+.az-nav-menu-item .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.az-nav-menu-item .tx small { font-size: 12px; font-weight: 500; color: var(--kd-muted); }
+
+.az-nav-menu-item .n {
+    flex: none;
+    min-width: 28px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--az-surface-soft);
+    color: var(--kd-muted);
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.az-nav-menu-sep { height: 1px; margin: 6px; background: var(--kd-line); }
+
+.az-nav-menu-link {
+    display: block;
+    padding: 8px 12px;
+    border-radius: 10px;
+    color: var(--kd-body);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.az-nav-menu-link:hover { background: var(--kd-tint); color: var(--kd-ink); }
+
+/* Menyunun sonunda əsas əməl — başlıqdakı «Elan yarat» kimi narıncı, yazı tünd göy (ağ narıncıda oxunmur) */
+.az-nav-menu-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--az-orange);
+    color: var(--kd-deep);
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.az-nav-menu-cta:hover { background: var(--az-orange-soft); color: var(--kd-deep); }
 
 /* Bildiriş zəngi: say narıncı nişanda (tünd göy yazı — ağ narıncıda oxunmur) */
 .az-bell {
@@ -291,11 +437,31 @@
 /* Açılan menyu pill-in içində olsa da öz (açıq/tünd) rənglərini saxlayır */
 .az-header.is-pill .az-dropdown { color: var(--kd-ink); }
 
-/* ===== mobil menyu ===== */
+/* ===== burger → X ===== */
+.az-header.is-pill .az-burger {
+    width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .08);
+}
+
+.az-burger span { transition: transform .22s var(--ease-standard), opacity .16s var(--ease-standard); }
+.az-mnav-open .az-burger span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.az-mnav-open .az-burger span:nth-child(2) { opacity: 0; }
+.az-mnav-open .az-burger span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+/* Menyu açıq olanda pill (və X düyməsi) qaranlıq fonun üstündə qalır */
+.az-mnav-open .az-header { z-index: 505; }
+.az-mnav-open .az-header.is-pill { background: transparent; }
+
+/* ===== mobil menyu — pill-in altından açılan kart (UniAz, design/menyu) =====
+ * app.js-in setMobileNav() funksiyası <html>-ə .az-mnav-open qoyur: fokus birinci sətrə keçir, Esc, fona və
+ * linkə klik bağlayır, body sürüşmür. Qruplar <details name="az-mnav"> — eyni anda biri açıq qalır. */
 .az-mnav-scrim {
     position: fixed;
     inset: 0;
-    background: rgba(8, 18, 36, .45);
+    background: rgba(8, 18, 36, .42);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--motion-base);
@@ -304,95 +470,183 @@
 
 .az-mnav {
     position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(340px, 88vw);
-    background: var(--az-surface);
-    border-left: 1px solid var(--kd-line);
-    transform: translateX(100%);
-    transition: transform .24s var(--ease-standard);
+    top: 78px;
+    left: 18px;
+    right: 18px;
     z-index: 510;
-    display: flex;
-    flex-direction: column;
+    max-height: calc(100dvh - 94px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 12px 12px;
+    border: 1px solid color-mix(in srgb, var(--kd-primary) 14%, var(--kd-line));
+    border-radius: 26px;
+    background: var(--az-surface);
+    box-shadow: 0 24px 60px rgba(16, 24, 40, .28);
     visibility: hidden;
+    opacity: 0;
+    transform: translateY(-10px) scale(.98);
+    transform-origin: top right;
+    transition: opacity .18s var(--ease-standard), transform .22s var(--ease-standard), visibility 0s linear .22s;
 }
 
-.az-mnav-open .az-mnav { transform: none; visibility: visible; }
+.az-mnav-open .az-mnav {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition: opacity .18s var(--ease-standard), transform .22s var(--ease-standard);
+}
+
 .az-mnav-open .az-mnav-scrim { opacity: 1; pointer-events: auto; }
 .az-mnav-open body { overflow: hidden; }
 
-.az-mnav-head {
+.az-mnav form { margin: 0; }
+
+.az-mnav-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--kd-line);
+    gap: 10px;
+    padding: 2px 10px 12px;
 }
 
-.az-mnav-scroll { flex: 1; overflow-y: auto; padding: 12px; }
-
-.az-mnav-me {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px;
-    border-radius: 14px;
-    background: var(--kd-tint);
-    margin-bottom: 6px;
-}
-
-.az-mnav-me b { display: block; font-size: 14.5px; }
-.az-mnav-me small { font-size: 12.5px; color: var(--kd-muted); font-weight: 600; }
-
-.az-mnav-auth { display: grid; gap: 8px; margin-bottom: 6px; }
-
-.az-mnav-sec {
+.az-mnav-kicker {
     font-size: 11px;
     font-weight: 800;
-    letter-spacing: .06em;
+    letter-spacing: .24em;
     text-transform: uppercase;
     color: var(--kd-muted);
-    padding: 14px 10px 6px;
 }
 
-.az-mnav form { margin: 0; }
-
+/* Sətir: ikon lövhəsi + başlıq + alt yazı + ox */
 .az-mnav-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     width: 100%;
-    min-height: 46px;
-    padding: 6px 10px;
-    border: 0;
-    border-radius: 12px;
+    min-height: 62px;
+    margin-bottom: 4px;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 18px;
     background: transparent;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--kd-nav);
+    color: var(--kd-ink);
     text-align: left;
+    cursor: pointer;
+    transition: background var(--motion-base), border-color var(--motion-base);
 }
 
-.az-mnav-row:hover,
-.az-mnav-row.is-on { background: var(--kd-tint-strong); color: var(--az-on-tint); }
+.az-mnav-row:hover { background: var(--kd-tint); border-color: var(--kd-line); color: var(--kd-ink); }
+
+.az-mnav-row.is-on {
+    background: var(--kd-tint);
+    border-color: color-mix(in srgb, var(--kd-primary) 24%, transparent);
+    color: var(--kd-ink);
+}
 
 .az-mnav-row .ic {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border-radius: 13px;
     display: grid;
     place-items: center;
     background: var(--kd-tint-strong);
     color: var(--kd-primary-ink);
-    font-size: 13px;
+    font-size: 16px;
+    transition: background var(--motion-base), color var(--motion-base);
 }
 
-.az-mnav-row .ic.acc { background: var(--kd-accent-tint); color: var(--kd-accent-ink); }
-.az-mnav-row .ic.ok { background: var(--az-ok-tint); color: var(--az-ok-ink); }
+/* Aktiv bölmə və açıq qrup: lövhə tünd göy, ikon ağ */
+.az-mnav-row.is-on .ic,
+.az-mnav-group[open] > summary .ic { background: var(--kd-primary); color: #fff; }
 
-.az-mnav-foot { padding: 12px 16px 18px; border-top: 1px solid var(--kd-line); }
-.az-mnav-foot .az-btn { width: 100%; }
+.az-mnav-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.az-mnav-row .tx b { font-size: 15.5px; font-weight: 700; color: var(--kd-ink); }
+.az-mnav-row .tx small { font-size: 12.5px; font-weight: 500; color: var(--kd-muted); }
+.az-mnav-row .go { flex: none; font-size: 12px; color: var(--kd-muted); transition: transform var(--motion-base); }
+
+.az-mnav-group { margin-bottom: 4px; border: 1px solid transparent; border-radius: 18px; }
+.az-mnav-group > summary { list-style: none; margin-bottom: 0; }
+.az-mnav-group > summary::-webkit-details-marker { display: none; }
+.az-mnav-group[open] { border-color: var(--kd-line); }
+
+.az-mnav-group[open] > summary {
+    border-color: transparent;
+    border-bottom-color: var(--kd-line);
+    border-radius: 18px 18px 0 0;
+    background: transparent;
+}
+
+.az-mnav-group[open] > summary .go { transform: rotate(180deg); }
+
+.az-mnav-sub { padding: 6px 8px 8px; }
+
+.az-mnav-sub a,
+.az-mnav-sub button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    padding: 9px 12px 9px 36px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--kd-ink);
+    font: inherit;
+    text-align: left;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.az-mnav-sub a::before,
+.az-mnav-sub button::before {
+    content: "";
+    position: absolute;
+    left: 17px;
+    top: 17px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--kd-muted);
+    opacity: .6;
+}
+
+.az-mnav-sub a:hover,
+.az-mnav-sub button:hover { background: var(--kd-tint); }
+.az-mnav-sub a[aria-current="page"]::before { background: var(--az-orange); opacity: 1; }
+.az-mnav-sub b { font-size: 14.5px; font-weight: 700; }
+.az-mnav-sub small { font-size: 12px; font-weight: 500; color: var(--kd-muted); }
+.az-mnav-sub .is-danger b { color: var(--az-bad); }
+.az-mnav-sub .is-danger::before { background: var(--az-bad); }
+
+/* Hesab qrupu: ikon lövhəsi yerinə eyni ölçüdə avatar */
+.az-mnav-account > summary .az-av { width: 42px; height: 42px; border-radius: 13px; font-size: 14px; }
+.az-mnav-account .az-mnav-badge { flex: none; }
+
+/* Altda tam enli düymələr */
+.az-mnav-actions {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 12px 2px 2px;
+    border-top: 1px solid var(--kd-line);
+}
+
+.az-mnav-actions .az-btn { width: 100%; border-radius: 999px; }
+
+/* Planşet: tam en əvəzinə burgerin altında sağda kart. Daxil ol / Qeydiyyat / Elan yarat başlıqda görünür —
+   kartda təkrarlanmır. */
+@media (min-width: 721px) {
+    .az-mnav { top: 90px; left: auto; right: 32px; width: 400px; max-height: calc(100dvh - 106px); }
+    .az-mnav-actions { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .az-mnav,
+    .az-mnav-open .az-mnav,
+    .az-burger span { transition: none; }
+}
 
 /* ===== düymələr ===== */
 .az-btn {
@@ -768,6 +1022,13 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
 #blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: .9rem; top: .6rem; }
 
 /* ===== responsiv ===== */
+/* Admin hüququ tələbəyə və ya müəllimə əlavə verilir — naviqasiyada 6 link olur. Dar masaüstündə «Elan yarat»
+   yalnız ikondur; yazı ekran oxuyucusu üçün qalır. */
+@media (max-width: 1240px) {
+    .az-header-cta { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+    .az-header-cta span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 @media (max-width: 1080px) {
     .az-nav { display: none; }
     .az-burger { display: inline-flex; }

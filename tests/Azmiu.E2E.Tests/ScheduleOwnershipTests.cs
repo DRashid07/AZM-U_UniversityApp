@@ -63,7 +63,10 @@ public class ScheduleOwnershipTests : E2ETestBase
         await Expect(page.Locator(".az-sched-title h1")).ToHaveTextAsync("Mənim cədvəlim");
 
         // Demo: İT qruplarının «Ali riyaziyyat» dərsləri demo müəllimə bağlıdır — hər dərsdə qrup kodu yazılır.
-        await page.Locator(".az-week-tabs .az-tab", new() { HasText = "Hamısı" }).ClickAsync();
+        var all = page.Locator(".az-week-tabs .az-tab", new() { HasText = "Hamısı" });
+        await all.ClickAsync();
+        // Siyahı eyni render-də yenilənir — tab seçilməmiş sayılsa, köhnə (bu həftənin) dərsləri sayılırdı.
+        await Expect(all).ToHaveAttributeAsync("aria-pressed", "true");
         var lessons = page.Locator(".az-lesson", new() { HasText = "Ali riyaziyyat" });
         await Expect(lessons.First).ToBeVisibleAsync();
         await Expect(lessons.First.Locator(".az-lesson-groups")).ToContainTextAsync("İT-");
