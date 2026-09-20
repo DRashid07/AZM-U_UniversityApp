@@ -99,6 +99,10 @@ namespace Azmiu.Api.Data.Migrations
                     b.Property<bool>("IsPinned")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Slug")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<int>("Source")
                         .HasColumnType("integer");
 
@@ -117,6 +121,9 @@ namespace Azmiu.Api.Data.Migrations
                     b.HasIndex("ExpiresAt");
 
                     b.HasIndex("FacultyId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
 
                     b.HasIndex("Source", "CreatedAt");
 

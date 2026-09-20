@@ -1,4 +1,6 @@
 @page "/schedule"
+@* Kanonik ünvan: /schedule/it-26-1 (V7-dəki slug qaydası). Köhnə /schedule?group=2 açılır və kanonikə yönləndirilir. *@
+@page "/schedule/{GroupSlug}"
 @rendermode InteractiveServer
 @inject AcademicApiClient AcademicApi
 @inject ScheduleApiClient ScheduleApi
@@ -11,7 +13,7 @@
 <HeadContent>
     <SeoMeta Title="@($"{PageTitleText} | AZMİU Tələbə Portalı")"
              Description="@SeoDescription"
-             CanonicalPath="@(_schedule is null ? "/schedule" : $"/schedule?group={_schedule.Group.Id}")"
+             CanonicalPath="@(_schedule is null ? "/schedule" : SitePaths.Schedule(_schedule.Group.Code))"
              NoIndex="_teacherMode" />
 </HeadContent>
 
@@ -282,6 +284,9 @@
 <SiteFooter />
 
 @code {
+    [Parameter] public string? GroupSlug { get; set; }
+
+    /// <summary>Köhnə ünvan (<c>/schedule?group=2</c>) — açılır, sonra kanonik slug ünvanına yazılır.</summary>
     [SupplyParameterFromQuery(Name = "group")] public int? GroupQuery { get; set; }
     [SupplyParameterFromQuery(Name = "week")] public string? WeekQuery { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
@@ -376,11 +381,21 @@
         _teacherMode = _isTeacher && (string.Equals(ViewQuery, "mine", StringComparison.OrdinalIgnoreCase) || GroupQuery is null);
 
         var allGroups = _faculties.SelectMany(f => f.Groups).ToList();
-        _groupId = GroupQuery is int requested && allGroups.Any(g => g.Id == requested)
-            ? requested
-            : _teacherMode ? null
-            : _studentGroup?.Id is int my && allGroups.Any(g => g.Id == my) ? my
-            : allGroups.FirstOrDefault()?.Id;
+
+        // Ünvandakı slug (/schedule/it-26-1) qrupun kodundan düzəlir; tapılmasa köhnə ?group= id-si yoxlanılır.
+        var bySlug = Slugger.IsWellFormed(GroupSlug)
+            ? allGroups.FirstOrDefault(g => Slugger.From(g.Code, string.Empty) == GroupSlug)
+            : null;
+
+        if (bySlug is not null)
+            _teacherMode = false;
+
+        _groupId = bySlug?.Id
+            ?? (GroupQuery is int requested && allGroups.Any(g => g.Id == requested)
+                ? requested
+                : _teacherMode ? null
+                : _studentGroup?.Id is int my && allGroups.Any(g => g.Id == my) ? my
+                : allGroups.FirstOrDefault()?.Id);
 
         _selected = WeekQuery?.ToLowerInvariant() switch
         {
@@ -451,11 +466,27 @@
         await SyncUrlAsync();
     }
 
+    /// <summary>
+    /// Ünvan sətri kanonik formada saxlanılır (V7): qrup üçün <c>/schedule/it-26-1?week=ust</c>, müəllimin öz cədvəli
+    /// üçün <c>/schedule?view=mine</c>. Köhnə <c>?group=</c> ünvanı ilə gələn də bu formaya yazılır.
+    /// </summary>
     private async Task SyncUrlAsync()
     {
         var weekKey = _selected switch { WeekType.Upper => "ust", WeekType.Lower => "alt", _ => "hamisi" };
-        var scope = _teacherMode ? "view=mine" : $"group={_groupId}";
-        await JS.InvokeVoidAsync("azmiu.replaceUrl", $"/schedule?{scope}&week={weekKey}");
+        var url = _teacherMode
+            ? $"/schedule?view=mine&week={weekKey}"
+            : _schedule is not null
+                ? SitePaths.Schedule(_schedule.Group.Code, weekKey)
+                : $"/schedule?week={weekKey}";
+
+        await JS.InvokeVoidAsync("azmiu.replaceUrl", url);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Köhnə və ya natamam ünvanla gəlibsə (məs. /schedule?group=2), ünvan kanonik slug formasına yazılır.
+        if (firstRender && (_schedule is not null || _teacherMode))
+            await SyncUrlAsync();
     }
 
     private IEnumerable<MergedLesson> ItemsFor(int day) =>

@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Azmiu.Shared.Dtos;
 using Azmiu.Shared.Dtos.Announcements;
+using Azmiu.Shared.Seo;
 using Azmiu.Web.Auth;
 
 namespace Azmiu.Web.Services;
@@ -29,6 +30,12 @@ public class AnnouncementApiClient : ApiClientBase
 
     public Task<AnnouncementDto?> GetAsync(int id, CancellationToken ct = default) =>
         GetOrDefaultAsync<AnnouncementDto>($"api/announcements/{id}", ct);
+
+    /// <summary>Kanonik (slug-lı) ünvanla açılış — /announcements/payiz-semestrinin-cedveli.</summary>
+    public Task<AnnouncementDto?> GetBySlugAsync(string slug, CancellationToken ct = default) =>
+        Slugger.IsWellFormed(slug)
+            ? GetOrDefaultAsync<AnnouncementDto>($"api/announcements/slug/{Uri.EscapeDataString(slug)}", ct)
+            : Task.FromResult<AnnouncementDto?>(null);
 
     public Task<ApiResult<AnnouncementDto>> CreateAsync(CreateAnnouncementRequest request, CancellationToken ct = default) =>
         SendForResultAsync<AnnouncementDto>(HttpMethod.Post, "api/announcements", request, ct);

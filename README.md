@@ -274,6 +274,30 @@ eyni gün, üst-üstə düşən saat və həftədə (üst ≠ alt, «hər həft�
 - `/faq` — cədvəl, təqvim, hesab təsdiqi, qrup dəyişmə, elanlar və bulud haqqında suallar. `/privacy` — nə saxlanılır, kim görür,
   nə vaxt silinir. `/terms` yalnız qaydalardır; qeydiyyat forması hər ikisinə keçid verir.
 
+## Ünvan qaydaları və link təhlükəsizliyi
+
+Project V7-dəki qayda: ünvanlarda id yox, oxunaqlı slug görünür; köhnə linklər isə qırılmır.
+
+| Səhifə | Kanonik ünvan | Köhnə ünvan |
+|---|---|---|
+| Qrupun cədvəli | `/schedule/it-26-1?week=ust` | `/schedule?group=2` — açılır, ünvan kanonikə yazılır |
+| Müəllimin öz cədvəli | `/schedule?view=mine` | — |
+| Elan | `/announcements/payiz-semestrinin-ders-cedveli` | `/announcements/12` — açılır, kanonikə yönlənir |
+
+- **Slug** `Shared/Seo/Slugger.cs`-də düzəlir: «İT-26-1» → `it-26-1`, «Payız» → `payiz`. `ToLowerInvariant` «İ» və «Ə»
+  hərflərini itirdiyi üçün transliterasiya açıq şəkildə edilir; tam rəqəmli slug (məs. «2026») id-li ünvanla
+  qarışmasın deyə sonuna `-elan` alır.
+- **Elanın slug-ı bazadadır** (`Announcements.Slug`, unikal indeks, `AddAnnouncementSlug` miqrasiyası): elan
+  yaradılanda başlıqdan verilir, eyni başlıq varsa sonuna rəqəm düşür (`-2`), **başlıq redaktə olunanda dəyişmir** —
+  paylaşılmış link qırılmır. Slug sütunundan əvvəlki (və demo) elanlara start zamanı verilir.
+- **Qrupun slug-ı** kodundan hesablanır — qrup kodu unikaldır (`IX_Groups_Code`), ona görə ayrıca sütun lazım deyil.
+- API: `GET /api/announcements/slug/{slug}` (public, keşlənir) — köhnə `GET /api/announcements/{id}` da işləyir.
+  Sitemap və `link rel=canonical` slug-lı ünvanları verir.
+- **Təhlükəsizlik:** ünvandan gələn slug yalnız kiçik hərf, rəqəm və tiredən ibarət ola bilər (`Slugger.IsWellFormed`)
+  — başqa şey bazaya belə getmir, 404 qaytarılır. Girişdən sonrakı yönləndirmə yalnız daxili yola gedir
+  (`AccountEndpoints.SafeReturnUrl`: `//host`, `\`, idarəedici simvollar rədd olunur). Admin paneldən verilən linklər
+  isə `/…` və ya `https://` olmalıdır (`javascript:` və `data:` keçmir).
+
 ## Ana səhifənin məzmunu (admin «Sayt məzmunu»)
 
 Project V7-nin SiteContent quruluşu kimi: ana səhifənin mətnləri və bölmələri koddan yox, bazadan gəlir və

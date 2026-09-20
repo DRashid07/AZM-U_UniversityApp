@@ -39,6 +39,20 @@ public static partial class ApiDocCatalog
             }
         };
 
+        map["GET /api/announcements/slug/{slug}"] = new()
+        {
+            Id = "announcement_get_by_slug",
+            Tag = tag,
+            Summary = "Bir elan — kanonik ünvanla (public)",
+            Description = "Slug elan yaradılanda başlıqdan verilir və başlıq redaktə olunanda dəyişmir, ona görə paylaşılmış link qırılmır. "
+                          + "Köhnə `/api/announcements/{id}` ünvanı da işləyir.",
+            Responses = new Dictionary<int, string>
+            {
+                [200] = "Elan qaytarılır.",
+                [404] = "Bu slug ilə elan yoxdur və ya müddəti bitib."
+            }
+        };
+
         map["POST /api/announcements"] = new()
         {
             Id = "announcement_create",

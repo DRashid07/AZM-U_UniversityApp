@@ -7,6 +7,10 @@ public class Announcement
 {
     public int Id { get; set; }
 
+    /// <summary>Kanonik ünvanın oxunaqlı hissəsi (V7 kimi): bir dəfə verilir, başlıq redaktə olunanda dəyişmir.</summary>
+    [MaxLength(100)]
+    public string? Slug { get; set; }
+
     [Required]
     [MaxLength(150)]
     public string Title { get; set; } = string.Empty;

@@ -91,15 +91,20 @@ public partial class PortalFeatureTests : E2ETestBase
             await Expect(page.Locator(".az-preview .az-ann-thumb img")).ToBeVisibleAsync();
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Dərc et" }).ClickAsync();
-            await page.WaitForURLAsync(new Regex(@"/announcements/\d+\?created=1$"));
-            var id = int.Parse(Regex.Match(page.Url, @"/announcements/(\d+)").Groups[1].Value);
+            // Kanonik ünvan slug-lıdır (V7 qaydası): /announcements/e2e-acar-desti-tapilib.
+            await page.WaitForURLAsync(new Regex(@"/announcements/[a-z0-9-]+\?created=1$"));
+            var slug = Regex.Match(page.Url, @"/announcements/([a-z0-9-]+)").Groups[1].Value;
 
             await Expect(page.Locator(".az-article-figure img")).ToBeVisibleAsync();
             await Expect(page.Locator(".az-article")).ToContainTextAsync("tarixinədək");
 
+            // Şəkil ünvanı elanın id-si ilədir (slug yalnız səhifənin ünvanıdır).
+            var imageSrc = await page.Locator(".az-article-figure img").GetAttributeAsync("src") ?? string.Empty;
+            var id = int.Parse(Regex.Match(imageSrc, @"/media/announcements/(\d+)").Groups[1].Value);
+
             // WhatsApp/Telegram JavaScript işlətmir: önizləmə teqləri serverdən gələn HTML-də olmalıdır.
             var anonymous = await Fixture.Browser.NewContextAsync(new() { BaseURL = AppFixture.BaseUrl });
-            var html = await (await anonymous.APIRequest.GetAsync($"/announcements/{id}")).TextAsync();
+            var html = await (await anonymous.APIRequest.GetAsync($"/announcements/{slug}")).TextAsync();
             Assert.Contains($"<meta property=\"og:title\" content=\"{title}\"", html);
             Assert.Contains("<meta property=\"og:type\" content=\"article\"", html);
             var ogImage = Regex.Match(html, "<meta property=\"og:image\" content=\"([^\"]+)\"").Groups[1].Value;
@@ -267,6 +272,33 @@ public partial class PortalFeatureTests : E2ETestBase
         var token = (await login.Content.ReadFromJsonAsync<TokenItem>())!.AccessToken;
         api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return api;
+    }
+
+    /// <summary>Elanlar səhifəsi «Hamısı» ilə açılır: universitet və tələbə elanları bir lentdədir.</summary>
+    [Fact]
+    public async Task Announcements_AllTab_ShowsUniversityAndStudentTogether()
+    {
+        var page = await Fixture.NewPageAsync();
+        var errors = CollectErrors(page);
+        await page.GotoAsync("/announcements");
+
+        var tabs = page.Locator(".az-list-tools .az-tab");
+        await Expect(tabs.First).ToContainTextAsync("Hamısı");
+        await Expect(tabs.First).ToHaveAttributeAsync("aria-selected", "true");
+
+        await Expect(page.Locator(".az-feed .az-ann.is-official").First).ToBeVisibleAsync();
+        await Expect(page.Locator(".az-feed .az-ann.is-student").First).ToBeVisibleAsync();
+
+        // «Universitet» bölməsi yalnız rəsmi və müəllim elanlarını göstərir.
+        await tabs.Filter(new() { HasText = "Universitet" }).ClickAsync();
+        await Expect(page.Locator(".az-feed .az-ann.is-official").First).ToBeVisibleAsync();
+        await Expect(page.Locator(".az-feed .az-ann.is-student")).ToHaveCountAsync(0);
+
+        // Geri qayıdanda yenə hamısı görünür.
+        await tabs.First.ClickAsync();
+        await Expect(page.Locator(".az-feed .az-ann.is-student").First).ToBeVisibleAsync();
+
+        Assert.Empty(errors);
     }
 
     private static async Task<(int Id, string Code)> CreateGroupAsync(HttpClient api)

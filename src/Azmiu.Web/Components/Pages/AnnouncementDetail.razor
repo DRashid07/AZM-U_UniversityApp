@@ -1,4 +1,6 @@
 @page "/announcements/{Id:int}"
+@* Kanonik ünvan slug-lıdır (V7): /announcements/payiz-semestrinin-cedveli. Köhnə id-li link açılır və kanonikə yazılır. *@
+@page "/announcements/{Slug}"
 @rendermode InteractiveServer
 @inject AnnouncementApiClient AnnouncementApi
 @inject AuthenticationStateProvider AuthState
@@ -12,7 +14,7 @@
     <HeadContent>
         <SeoMeta Title="@_item.Title"
                  Description="@Format.Excerpt(_item.Body, 180)"
-                 CanonicalPath="@($"/announcements/{_item.Id}")"
+                 CanonicalPath="@SitePaths.Announcement(_item)"
                  Image="@(_item.ImageUrl ?? University.DefaultImage)"
                  ImageAlt="@(_item.ImageUrl is null ? null : _item.Title)"
                  OgType="article"
@@ -250,6 +252,9 @@
 
 @code {
     [Parameter] public int Id { get; set; }
+
+    /// <summary>Kanonik ünvanın oxunaqlı hissəsi; id ilə gəlinibsə boş olur.</summary>
+    [Parameter] public string? Slug { get; set; }
     [SupplyParameterFromQuery(Name = "created")] public int? Created { get; set; }
     [SupplyParameterFromQuery(Name = "updated")] public int? Updated { get; set; }
 
@@ -313,9 +318,19 @@
         _userId = Guid.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) ? userId : null;
 
         _loading = true;
-        _item = await AnnouncementApi.GetAsync(Id);
+        _item = Slug is { Length: > 0 } slug
+            ? await AnnouncementApi.GetBySlugAsync(slug)
+            : await AnnouncementApi.GetAsync(Id);
+
         if (_item is not null)
         {
+            // Köhnə (id-li) ünvanla gəlibsə, ünvan sətri kanonik formaya yazılır — eyni səhifə, təzə link.
+            if (Slug is null or { Length: 0 } && SitePaths.Announcement(_item) is var canonical && canonical != $"/announcements/{Id}")
+            {
+                Nav.NavigateTo(canonical, replace: true);
+                return;
+            }
+
             // Müəllim elanının «digər elanları» universitet lentidir (rəsmi + müəllim).
             var feed = _item.Source.IsStaff() ? AnnouncementSource.University : AnnouncementSource.Student;
             var related = await AnnouncementApi.ListAsync(new AnnouncementListRequest { Source = feed, PageSize = 5 });

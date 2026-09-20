@@ -1,5 +1,5 @@
 <a class="az-ann @(Item.IsPinned ? "is-pinned" : null) @(Item.Source.IsStaff() ? "is-official" : "is-student") @(Compact ? "is-compact" : null) @(Item.IsExpired ? "is-expired" : null)"
-   href="/announcements/@Item.Id">
+   href="@SitePaths.Announcement(Item)">
     <span class="az-ann-icon tone-@Labels.CategoryTone(Item.Category)" aria-hidden="true">
         <i class="@Labels.CategoryIcon(Item.Category)"></i>
     </span>

@@ -49,6 +49,15 @@ public class AnnouncementsController : ControllerBase
         return announcement is null ? NotFound() : Ok(announcement);
     }
 
+    /// <summary>Kanonik ünvan: /api/announcements/slug/payiz-semestrinin-cedveli.</summary>
+    [OutputCache(PolicyName = OutputCachePolicies.Announcements)]
+    [HttpGet("slug/{slug}")]
+    public async Task<ActionResult<AnnouncementDto>> GetBySlug(string slug, CancellationToken ct)
+    {
+        var announcement = await _announcements.GetBySlugAsync(slug, CurrentUserId, IsAdmin, ct);
+        return announcement is null ? NotFound() : Ok(announcement);
+    }
+
     [Authorize]
     [EnableRateLimiting("social")]
     [HttpPost]

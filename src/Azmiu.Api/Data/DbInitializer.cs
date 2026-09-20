@@ -1,5 +1,6 @@
 using Azmiu.Api.Auth;
 using Azmiu.Api.Entities;
+using Azmiu.Api.Seo;
 using Azmiu.Api.SiteContent;
 using Azmiu.Shared.Academic;
 using Azmiu.Shared.Enums;
@@ -24,6 +25,7 @@ public static class DbInitializer
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
         var db = sp.GetRequiredService<AppDbContext>();
+        var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
 
         if (run.Migrate)
         {
@@ -31,7 +33,6 @@ public static class DbInitializer
                 await db.Database.MigrateAsync();
             else if (!await db.Database.EnsureCreatedAsync())
             {
-                var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DbInitializer");
                 await CreateMissingSqliteTablesAsync(db, logger);
                 await AddMissingSqliteColumnsAsync(db, logger);
             }
@@ -58,6 +59,11 @@ public static class DbInitializer
             await SeedAnnouncementsAsync(sp, db);
             await SeedHolidaysAsync(db);
         }
+
+        // Ən sonda: slug sütunundan əvvəl yaradılmış (və demo) elanlara kanonik ünvan verilir —
+        // paylaşılmış id-li linklər də işləməyə davam edir.
+        if (run.SeedCore || run.SeedDemo)
+            await BackfillAnnouncementSlugsAsync(db, logger);
     }
 
     /// <summary>Demo: semestrə düşən bayram — cədvəldə və ana səhifədə «bayram günü» görünüşünü yoxlamaq üçün.</summary>
@@ -247,6 +253,29 @@ public static class DbInitializer
         "Mexanika və informasiya texnologiyaları fakültəsi",
         "Dizayn fakültəsi"
     };
+
+    /// <summary>
+    /// Slug sütunu əlavə olunmazdan əvvəl yaradılmış elanlara kanonik ünvan verir. Bir dəfə işləyir:
+    /// sonrakı açılışlarda slugsuz sətir qalmır.
+    /// </summary>
+    private static async Task BackfillAnnouncementSlugsAsync(AppDbContext db, ILogger logger)
+    {
+        var pending = await db.Announcements.Where(a => a.Slug == null).OrderBy(a => a.Id).ToListAsync();
+        if (pending.Count == 0)
+            return;
+
+        var taken = new HashSet<string>(await db.Announcements.Where(a => a.Slug != null).Select(a => a.Slug!).ToListAsync());
+        foreach (var announcement in pending)
+        {
+            var slug = await SlugAllocator.AllocateAsync(announcement.Title, "elan",
+                (candidate, _) => Task.FromResult(taken.Contains(candidate)));
+            taken.Add(slug);
+            announcement.Slug = slug;
+        }
+
+        await db.SaveChangesAsync();
+        logger.LogInformation("Kohne elanlara slug verildi: {Count}", pending.Count);
+    }
 
     private static async Task SeedFacultiesAsync(AppDbContext db)
     {

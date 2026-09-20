@@ -26,8 +26,9 @@ public class HeaderMenuTests : E2ETestBase
 
         var menu = page.Locator("#azNavAnn");
         await Expect(menu).ToBeVisibleAsync();
-        // Universitet, tələbə və «Mənim elanlarım» — saylar /api/announcements/overview-dan
-        await Expect(menu.Locator(".n")).ToHaveCountAsync(3);
+        // Hamısı, universitet, tələbə və «Mənim elanlarım» — saylar /api/announcements/overview-dan
+        await Expect(menu.Locator(".n")).ToHaveCountAsync(4);
+        await Expect(menu.Locator("a[href='/announcements']")).ToContainTextAsync("Bütün elanlar");
         await Expect(menu.Locator(".az-nav-menu-cta")).ToHaveAttributeAsync("href", "/announcements/new");
 
         await menu.Locator("a[href='/announcements?tab=student']").ClickAsync();

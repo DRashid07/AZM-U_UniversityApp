@@ -357,7 +357,7 @@
                                                 <td>@Format.Ordinal(group.Course) kurs</td>
                                                 <td>@group.LessonCount</td>
                                                 <td class="az-table-actions">
-                                                    <a class="az-btn az-btn-ghost az-btn-sm" href="/schedule?group=@group.Id">Cədvəl</a>
+                                                    <a class="az-btn az-btn-ghost az-btn-sm" href="@SitePaths.Schedule(group.Code)">Cədvəl</a>
                                                     <button type="button" class="az-icon-btn" aria-label="Qrupu redaktə et" title="Kod, kurs, fakültə" @onclick="() => EditGroup(current)"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
                                                     <button type="button" class="az-icon-btn is-danger" aria-label="Qrupu sil" @onclick="() => DeleteGroupAsync(current)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
                                                 </td>

@@ -85,7 +85,7 @@ public static class SeoEndpoints
             foreach (var item in items)
             {
                 urlSet.Add(new XElement(Ns + "url",
-                    new XElement(Ns + "loc", $"{baseUrl}/announcements/{item.Id}"),
+                    new XElement(Ns + "loc", baseUrl + Seo.SitePaths.Announcement(item)),
                     new XElement(Ns + "lastmod", item.CreatedAt.ToUniversalTime().ToString("yyyy-MM-dd")),
                     new XElement(Ns + "changefreq", "monthly"),
                     new XElement(Ns + "priority", item.IsPinned ? "0.7" : "0.5")));

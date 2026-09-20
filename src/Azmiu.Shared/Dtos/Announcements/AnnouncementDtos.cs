@@ -8,6 +8,10 @@ namespace Azmiu.Shared.Dtos.Announcements;
 public class AnnouncementDto
 {
     public int Id { get; set; }
+
+    /// <summary>Ünvanda görünən oxunaqlı hissə (/announcements/payiz-semestri…). Başlıq dəyişəndə sabit qalır.</summary>
+    public string? Slug { get; set; }
+
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
     public AnnouncementSource Source { get; set; }

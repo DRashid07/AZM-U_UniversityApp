@@ -90,6 +90,10 @@ public static class Labels
         AnnouncementCategory.Other
     };
 
+    /// <summary>«Hamısı» bölməsi üçün: hər iki lentin kateqoriyaları, təkrar olmadan (Tədbir hər ikisindədir).</summary>
+    public static readonly AnnouncementCategory[] AllCategories =
+        UniversityCategories.Concat(StudentCategories).Distinct().ToArray();
+
     public static string Category(AnnouncementCategory category) => category switch
     {
         AnnouncementCategory.Academic => "Tədris",

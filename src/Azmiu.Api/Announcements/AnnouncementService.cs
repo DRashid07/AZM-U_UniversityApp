@@ -5,6 +5,7 @@ using Azmiu.Api.Data;
 using Azmiu.Api.Email;
 using Azmiu.Api.Entities;
 using Azmiu.Api.Notifications;
+using Azmiu.Api.Seo;
 using Azmiu.Api.Storage;
 using Azmiu.Shared;
 using Azmiu.Shared.Academic;
@@ -13,6 +14,7 @@ using Azmiu.Shared.Dtos.Admin;
 using Azmiu.Shared.Dtos.Announcements;
 using Azmiu.Shared.Dtos.Notifications;
 using Azmiu.Shared.Enums;
+using Azmiu.Shared.Seo;
 using Microsoft.EntityFrameworkCore;
 
 namespace Azmiu.Api.Announcements;
@@ -22,6 +24,9 @@ public interface IAnnouncementService
     Task<PagedResult<AnnouncementDto>> ListAsync(AnnouncementListRequest request, Guid? userId, bool isAdmin, CancellationToken ct = default);
     Task<AnnouncementOverviewDto> GetOverviewAsync(Guid? userId, CancellationToken ct = default);
     Task<AnnouncementDto?> GetAsync(int id, Guid? userId, bool isAdmin, CancellationToken ct = default);
+
+    /// <summary>Kanonik (slug-lı) ünvanla açılış.</summary>
+    Task<AnnouncementDto?> GetBySlugAsync(string slug, Guid? userId, bool isAdmin, CancellationToken ct = default);
     Task<ServiceResult<AnnouncementDto>> CreateAsync(Guid userId, bool isAdmin, bool isTeacher, CreateAnnouncementRequest request, CancellationToken ct = default);
 
     /// <summary>Müəllif və admin redaktə edir; elanın növü (rəsmi / müəllim / tələbə) dəyişmir.</summary>
@@ -136,6 +141,20 @@ public class AnnouncementService : IAnnouncementService
         return item is { IsExpired: true, CanDelete: false } ? null : item;
     }
 
+    /// <summary>Kanonik ünvanla açılış: /announcements/payiz-semestrinin-cedveli.</summary>
+    public async Task<AnnouncementDto?> GetBySlugAsync(string slug, Guid? userId, bool isAdmin, CancellationToken ct = default)
+    {
+        if (!Slugger.IsWellFormed(slug))
+            return null;
+
+        var item = await Project(_db.Announcements.AsNoTracking().Where(a => a.Slug == slug), userId, isAdmin, DateTime.UtcNow).FirstOrDefaultAsync(ct);
+        return item is { IsExpired: true, CanDelete: false } ? null : item;
+    }
+
+    /// <summary>Unikal slug: eyni başlıqlı elan varsa sonuna rəqəm düşür.</summary>
+    private Task<string> AllocateSlugAsync(string title, CancellationToken ct) =>
+        SlugAllocator.AllocateAsync(title, "elan", (candidate, token) => _db.Announcements.AnyAsync(a => a.Slug == candidate, token), ct);
+
     public async Task<ServiceResult<AnnouncementDto>> CreateAsync(Guid userId, bool isAdmin, bool isTeacher, CreateAnnouncementRequest request, CancellationToken ct = default)
     {
         // Təsdiq gözləyən (universitet e-poçtu olmayan) hesab hələ elan yerləşdirə bilmir.
@@ -167,6 +186,7 @@ public class AnnouncementService : IAnnouncementService
 
         var announcement = new Announcement
         {
+            Slug = await AllocateSlugAsync(request.Title, ct),
             Title = request.Title.Trim(),
             Body = request.Body.Trim(),
             Category = request.Category,
@@ -203,6 +223,8 @@ public class AnnouncementService : IAnnouncementService
         if (expiry.Error is not null)
             return ServiceResult<AnnouncementDto>.Invalid(expiry.Error);
 
+        // Slug başlıq dəyişəndə sabit qalır — köhnə linklər qırılmasın; yalnız hələ slugsuz (köhnə) elana verilir.
+        announcement.Slug ??= await AllocateSlugAsync(request.Title, ct);
         announcement.ExpiresAt = expiry.ExpiresAt;
         announcement.Title = request.Title.Trim();
         announcement.Body = request.Body.Trim();
@@ -492,6 +514,7 @@ public class AnnouncementService : IAnnouncementService
             // Yekun proyeksiyada .NET-də hesablanır: faylın təsadüfi adı həm də şəklin versiyasıdır.
             ImageVersion = ImageVersionOf(a.ImagePath),
             Id = a.Id,
+            Slug = a.Slug,
             Title = a.Title,
             Body = a.Body,
             Source = a.Source,

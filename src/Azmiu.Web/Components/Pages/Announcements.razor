@@ -39,6 +39,10 @@
     <div class="az-list-tools">
         <div class="az-list-tools-row">
             <div class="az-tabs" role="tablist" aria-label="Elan növü">
+                <button type="button" role="tab" class="az-tab @(_tab == Tab.All ? "is-on" : null)" aria-selected="@(_tab == Tab.All ? "true" : "false")" @onclick="() => SetTabAsync(Tab.All)">
+                    <i class="fa-solid fa-layer-group" aria-hidden="true"></i> Hamısı
+                    @if (_overview is not null) { <em>@(_overview.University + _overview.Student)</em> }
+                </button>
                 <button type="button" role="tab" class="az-tab @(_tab == Tab.University ? "is-on" : null)" aria-selected="@(_tab == Tab.University ? "true" : "false")" @onclick="() => SetTabAsync(Tab.University)">
                     <i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet
                     @if (_overview is not null) { <em>@_overview.University</em> }
@@ -64,10 +68,16 @@
         @if (_tab != Tab.Mine)
         {
             <div class="az-chips" role="group" aria-label="Kateqoriya">
+                @* Yuxarıdakı «Hamısı» bölmədir, bu isə kateqoriya filtridir — adları fərqlidir ki, qarışmasın. *@
                 <button type="button" class="az-chip @(_category is null ? "is-on" : null)" aria-pressed="@(_category is null ? "true" : "false")" @onclick="() => SetCategoryAsync(null)">
-                    Hamısı
+                    Bütün kateqoriyalar
                 </button>
-                @foreach (var category in _tab == Tab.University ? Labels.UniversityCategories : Labels.StudentCategories)
+                @foreach (var category in _tab switch
+               {
+                   Tab.University => Labels.UniversityCategories,
+                   Tab.Student => Labels.StudentCategories,
+                   _ => Labels.AllCategories
+               })
                 {
                     var value = category;
                     <button type="button" class="az-chip @(_category == value ? "is-on" : null)" aria-pressed="@(_category == value ? "true" : "false")" @onclick="() => SetCategoryAsync(value)">
@@ -150,7 +160,8 @@
 <SiteFooter />
 
 @code {
-    private enum Tab { University, Student, Mine }
+    // «Hamısı» standart görünüşdür: universitet və tələbə elanları bir lentdə (API-də mənbə filtri boş qalır).
+    private enum Tab { All, University, Student, Mine }
 
     private const int PageSize = 10;
 
@@ -159,7 +170,7 @@
     [SupplyParameterFromQuery(Name = "q")] public string? SearchQuery { get; set; }
     [SupplyParameterFromQuery(Name = "page")] public int? PageQuery { get; set; }
 
-    private Tab _tab = Tab.University;
+    private Tab _tab = Tab.All;
     private AnnouncementCategory? _category;
     private string? _search;
     private string? _searchDraft;
@@ -176,9 +187,10 @@
 
         _tab = TabQuery?.ToLowerInvariant() switch
         {
+            "university" => Tab.University,
             "student" => Tab.Student,
             "mine" => Tab.Mine,
-            _ => Tab.University
+            _ => Tab.All
         };
         _category = CategoryQuery is int c && Enum.IsDefined(typeof(AnnouncementCategory), c) ? (AnnouncementCategory)c : null;
         _search = string.IsNullOrWhiteSpace(SearchQuery) ? null : SearchQuery.Trim();
@@ -201,11 +213,12 @@
         _loading = true;
         _result = await AnnouncementApi.ListAsync(new AnnouncementListRequest
         {
+            // Hamısı və «mənim elanlarım» üçün mənbə filtri yoxdur.
             Source = _tab switch
             {
                 Tab.University => AnnouncementSource.University,
                 Tab.Student => AnnouncementSource.Student,
-                _ => null
+                _ => (AnnouncementSource?)null
             },
             Category = _tab == Tab.Mine ? null : _category,
             Mine = _tab == Tab.Mine,

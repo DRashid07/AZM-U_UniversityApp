@@ -93,6 +93,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         modelBuilder.Entity<Announcement>(entity =>
         {
             entity.HasIndex(a => new { a.Source, a.CreatedAt });
+            // Kanonik ünvan: slug unikaldır (köhnə sətirlərdə boş ola bilər).
+            entity.HasIndex(a => a.Slug).IsUnique();
             entity.HasIndex(a => a.AuthorId);
             entity.HasIndex(a => a.ExpiresAt);
             entity.HasOne(a => a.Author)

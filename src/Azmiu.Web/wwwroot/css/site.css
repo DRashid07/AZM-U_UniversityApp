@@ -5,7 +5,7 @@
 
 .az-page {
     width: 100%;
-    max-width: 1240px;
+    max-width: 1344px;
     margin: 0 auto;
     padding: 28px 32px 64px;
     flex: 1;
@@ -210,7 +210,7 @@
 }
 
 .az-header.is-pill .az-header-inner {
-    max-width: 1176px;
+    max-width: 1376px;
     min-height: 64px;
     padding: 11px 12px 11px 16px;
     border-radius: 26px;
@@ -956,7 +956,7 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
 }
 
 .az-footer-grid {
-    max-width: 1240px;
+    max-width: 1280px;
     margin: 0 auto 34px;
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 0.9fr)) minmax(0, 1.3fr);
@@ -989,7 +989,7 @@ button.az-link:disabled { cursor: default; opacity: .6; text-decoration: none; }
 .az-footer-social a:focus-visible { outline: 2px solid var(--az-orange); outline-offset: 2px; }
 
 .az-footer-bottom {
-    max-width: 1240px;
+    max-width: 1280px;
     margin: 0 auto;
     padding-top: 20px;
     border-top: 1px solid rgba(255, 255, 255, .14);
