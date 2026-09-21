@@ -91,6 +91,16 @@
             </div>
         </nav>
 
+        @* Telefonda burgerin yeri boşdur (menyu alt zolaqdadır) — üst/alt həftə nişanı həmişə görünür.
+           Masaüstündə və planşetdə CSS onu gizlədir: orada həftə kartı səhifənin özündədir. *@
+        @if (_week is { Phase: SemesterPhase.Teaching } week)
+        {
+            <span class="az-pill az-header-week">
+                <i class="fa-solid @(week.WeekType == WeekType.Lower ? "fa-arrow-down" : "fa-arrow-up")" aria-hidden="true"></i>
+                @Labels.Week(week.WeekType)
+            </span>
+        }
+
         <div class="az-header-right">
             <button type="button" class="az-theme-toggle" data-theme-toggle aria-label="Tema dəyiş">
                 <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
@@ -160,54 +170,133 @@
     </div>
 </header>
 
-<div class="az-mnav-scrim" data-mnav-close aria-hidden="true"></div>
-
-@* Telefon və planşet: pill-in altından açılan kart. Qruplar <details name> ilə — eyni anda biri açıq qalır. *@
-<nav class="az-mnav" id="azMobileNav" aria-label="Mobil menyu">
-    <div class="az-mnav-top">
-        <span class="az-mnav-kicker">Menyu</span>
-        @if (_week is { Phase: SemesterPhase.Teaching } week)
-        {
-            <span class="az-pill @(week.WeekType == WeekType.Lower ? "lower" : "upper") az-mnav-week">
-                <i class="fa-solid @(week.WeekType == WeekType.Lower ? "fa-arrow-down" : "fa-arrow-up")" aria-hidden="true"></i>
-                @Labels.Week(week.WeekType)
-            </span>
-        }
-    </div>
-
+@* Telefon: alt naviqasiya zolağı (design/mobil) — beş bölmə həmişə bir toxunuş uzaqdadır.
+   Masaüstü və planşetdə CSS onu gizlədir; ora naviqasiya pill-in içindədir. *@
+<nav class="az-tabbar" aria-label="Alt naviqasiya">
+    <a class="az-tabbar-item @Active("home")" href="/" aria-current="@Current("home")">
+        <span class="ic"><i class="fa-solid fa-house" aria-hidden="true"></i></span>
+        Ana səhifə
+    </a>
+    <a class="az-tabbar-item @Active("schedule")" href="/schedule" aria-current="@Current("schedule")">
+        <span class="ic"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
+        Cədvəl
+    </a>
+    <a class="az-tabbar-item @Active("announcements")" href="/announcements" aria-current="@Current("announcements")">
+        <span class="ic"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span>
+        Elanlar
+    </a>
     <AuthorizeView>
         <Authorized>
-            <details class="az-mnav-group az-mnav-account" name="az-mnav" open="@IsAccount">
-                <summary class="az-mnav-row">
+            @* Admin hüququ tələbəyə/müəllimə əlavə verilir — zolaqda həmişə beş yer olsun deyə biri seçilir. *@
+            @if (context.User.IsInRole("Teacher") || context.User.IsInRole("Student"))
+            {
+                <a class="az-tabbar-item @Active("cloud")" href="/cloud" aria-current="@Current("cloud")">
+                    <span class="ic"><i class="fa-solid fa-cloud" aria-hidden="true"></i></span>
+                    Bulud
+                </a>
+            }
+            else
+            {
+                <a class="az-tabbar-item @Active("admin")" href="/admin" aria-current="@Current("admin")">
+                    <span class="ic"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span>
+                    Admin
+                </a>
+            }
+        </Authorized>
+        <NotAuthorized>
+            <a class="az-tabbar-item" href="/login">
+                <span class="ic"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i></span>
+                Giriş
+            </a>
+        </NotAuthorized>
+    </AuthorizeView>
+    <button type="button" class="az-tabbar-item" data-mnav-open aria-label="Menyu" aria-expanded="false" aria-controls="azMobileNav">
+        <span class="ic">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+            @if (_unread > 0)
+            {
+                <em class="az-tabbar-badge" aria-hidden="true">@(_unread > 9 ? "9+" : _unread.ToString())</em>
+            }
+        </span>
+        Menyu
+    </button>
+</nav>
+
+<div class="az-mnav-scrim" data-mnav-close aria-hidden="true"></div>
+
+@* Telefonda aşağıdan qalxan lövhə (tutacaqdan dartıb bağlamaq olar), planşetdə pill-in altındakı kart.
+   Sətirlər bir sətirlikdir: telefonda alt yazılar gizlənir, sayı isə sağdakı nişan göstərir (site.css). *@
+<nav class="az-mnav" id="azMobileNav" aria-label="Mobil menyu">
+    <span class="az-mnav-grab" data-mnav-grab aria-hidden="true"></span>
+
+    <div class="az-mnav-top">
+        <AuthorizeView>
+            <Authorized>
+                <a class="az-mnav-row az-mnav-account" href="/profile" aria-current="@Current("profile")">
                     <span class="az-av">@Format.Initials(context.User.Identity?.Name)</span>
                     <span class="tx">
                         <b>@context.User.Identity?.Name</b>
                         <small>@AccountLine(context.User)</small>
                     </span>
+                    <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+                </a>
+            </Authorized>
+            <NotAuthorized>
+                <span class="az-mnav-row az-mnav-account">
+                    <span class="ic"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+                    <span class="tx">
+                        <b>Qonaq</b>
+                        <small>Daxil ol — cədvəlin və bulud açılsın</small>
+                    </span>
+                </span>
+            </NotAuthorized>
+        </AuthorizeView>
+        <button type="button" class="az-mnav-close" data-mnav-close aria-label="Menyunu bağla">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    @* Tez əməllər: zolaqda olmayan, ən çox istifadə olunan dörd yer *@
+    <AuthorizeView>
+        <Authorized>
+            <div class="az-mnav-quick">
+                <a class="az-quick-tile is-primary" href="/announcements/new">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat
+                </a>
+                <a class="az-quick-tile" href="/notifications" aria-current="@Current("notifications")">
+                    <i class="fa-regular fa-bell" aria-hidden="true"></i> Bildirişlər
                     @if (_unread > 0)
                     {
-                        <span class="az-pill warn az-mnav-badge" aria-label="@($"{_unread} oxunmamış bildiriş")">@(_unread > 99 ? "99+" : _unread.ToString())</span>
+                        <span class="n" aria-label="@($"{_unread} oxunmamış")">@(_unread > 9 ? "9+" : _unread.ToString())</span>
                     }
-                    <i class="fa-solid fa-chevron-down go" aria-hidden="true"></i>
-                </summary>
-                <div class="az-mnav-sub">
-                    <a href="/profile" aria-current="@Current("profile")"><b>Profil</b><small>Ad, telefon, qrup</small></a>
-                    <a href="/notifications" aria-current="@Current("notifications")">
-                        <b>Bildirişlər</b><small>@(_unread > 0 ? $"{_unread} oxunmamış" : "Yeni bildiriş yoxdur")</small>
-                    </a>
-                    @if (context.User.IsInRole("Teacher"))
-                    {
-                        <a href="/schedule?view=mine"><b>Mənim cədvəlim</b><small>Bütün qruplardakı dərslərim</small></a>
-                    }
-                    <a href="/security" aria-current="@Current("security")"><b>Hesab təhlükəsizliyi</b><small>Şifrə və iki mərhələli giriş</small></a>
-                    <form method="post" action="/account/logout">
-                        <AntiforgeryToken />
-                        <button type="submit" class="is-danger"><b>Çıxış et</b></button>
-                    </form>
-                </div>
-            </details>
+                </a>
+                <a class="az-quick-tile" href="/profile" aria-current="@Current("profile")">
+                    <i class="fa-regular fa-id-card" aria-hidden="true"></i> Profil
+                </a>
+                <a class="az-quick-tile" href="/announcements?tab=mine">
+                    <i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Elanlarım
+                </a>
+            </div>
         </Authorized>
+        <NotAuthorized>
+            <div class="az-mnav-quick">
+                <a class="az-quick-tile is-primary" href="/login">
+                    <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Daxil ol
+                </a>
+                <a class="az-quick-tile" href="/register">
+                    <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Qeydiyyat
+                </a>
+                <a class="az-quick-tile" href="/schedule">
+                    <i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvəl
+                </a>
+                <a class="az-quick-tile" href="/contact">
+                    <i class="fa-regular fa-envelope" aria-hidden="true"></i> Əlaqə
+                </a>
+            </div>
+        </NotAuthorized>
     </AuthorizeView>
+
+    <div class="az-mnav-sec">Bölmələr</div>
 
     <a class="az-mnav-row @Active("home")" href="/" aria-current="@Current("home")">
         <span class="ic"><i class="fa-solid fa-house" aria-hidden="true"></i></span>
@@ -218,24 +307,24 @@
     <a class="az-mnav-row @Active("schedule")" href="/schedule" aria-current="@Current("schedule")">
         <span class="ic"><i class="fa-regular fa-calendar" aria-hidden="true"></i></span>
         <span class="tx"><b>Dərs cədvəli</b><small>Qrup cədvəli, təqvim və PDF</small></span>
+        <AuthorizeView>
+            @if (context.User.FindFirst(BffClaims.GroupCode)?.Value is { Length: > 0 } group)
+            {
+                <span class="n">@group</span>
+            }
+        </AuthorizeView>
         <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
     </a>
 
-    <details class="az-mnav-group" name="az-mnav" open="@IsSection("announcements")">
-        <summary class="az-mnav-row @Active("announcements")">
-            <span class="ic"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span>
-            <span class="tx"><b>Elanlar</b><small>Universitet və tələbə elanları</small></span>
-            <i class="fa-solid fa-chevron-down go" aria-hidden="true"></i>
-        </summary>
-        <div class="az-mnav-sub">
-            <a href="/announcements"><b>Bütün elanlar</b><small>@CountLine(_counts is null ? null : _counts.University + _counts.Student)</small></a>
-            <a href="/announcements?tab=university"><b>Universitet elanları</b><small>@CountLine(_counts?.University)</small></a>
-            <a href="/announcements?tab=student"><b>Tələbə elanları</b><small>@CountLine(_counts?.Student)</small></a>
-            <AuthorizeView>
-                <a href="/announcements?tab=mine"><b>Mənim elanlarım</b><small>@MineLine(_counts?.Mine)</small></a>
-            </AuthorizeView>
-        </div>
-    </details>
+    <a class="az-mnav-row @Active("announcements")" href="/announcements" aria-current="@Current("announcements")">
+        <span class="ic"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></span>
+        <span class="tx"><b>Elanlar</b><small>Universitet və tələbə elanları</small></span>
+        @if (_counts is not null)
+        {
+            <span class="n">@(_counts.University + _counts.Student)</span>
+        }
+        <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+    </a>
 
     <AuthorizeView Roles="Teacher,Student">
         <a class="az-mnav-row @Active("cloud")" href="/cloud" aria-current="@Current("cloud")">
@@ -253,33 +342,67 @@
         </a>
     </AuthorizeView>
 
-    <details class="az-mnav-group" name="az-mnav" open="@IsHelp">
-        <summary class="az-mnav-row @(IsHelp ? "is-on" : null)">
-            <span class="ic"><i class="fa-regular fa-circle-question" aria-hidden="true"></i></span>
-            <span class="tx"><b>Kömək</b><small>Suallar, əlaqə və qaydalar</small></span>
-            <i class="fa-solid fa-chevron-down go" aria-hidden="true"></i>
-        </summary>
-        <div class="az-mnav-sub">
-            <a href="/faq" aria-current="@Current("faq")"><b>Tez-tez verilən suallar</b></a>
-            <a href="/contact" aria-current="@Current("contact")"><b>Əlaqə</b><small>@University.Phone</small></a>
-            <a href="/privacy"><b>Məxfilik siyasəti</b></a>
-            <a href="/terms"><b>İstifadə qaydaları</b></a>
-        </div>
-    </details>
-
     <AuthorizeView>
         <Authorized>
-            <div class="az-mnav-actions">
-                <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
-            </div>
+            <div class="az-mnav-sec">Hesab</div>
+
+            @if (context.User.IsInRole("Teacher"))
+            {
+                <a class="az-mnav-row" href="/schedule?view=mine">
+                    <span class="ic"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i></span>
+                    <span class="tx"><b>Mənim cədvəlim</b><small>Bütün qruplardakı dərslərim</small></span>
+                    <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+                </a>
+            }
+
+            <a class="az-mnav-row @Active("security")" href="/security" aria-current="@Current("security")">
+                <span class="ic"><i class="fa-solid fa-key" aria-hidden="true"></i></span>
+                <span class="tx"><b>Hesab təhlükəsizliyi</b><small>Şifrə və iki mərhələli giriş</small></span>
+                <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+            </a>
         </Authorized>
-        <NotAuthorized>
-            <div class="az-mnav-actions">
-                <a class="az-btn az-btn-lg" href="/login">Daxil ol</a>
-                <a class="az-btn az-btn-ghost az-btn-lg" href="/register">Qeydiyyatdan keç</a>
-            </div>
-        </NotAuthorized>
     </AuthorizeView>
+
+    @* «Kömək» dörd sətir yox, bir sətir çipdir — lövhə telefonda sürüşmədən sığsın *@
+    <div class="az-mnav-sec">Kömək</div>
+    <div class="az-mnav-chips">
+        <a href="/faq" aria-current="@Current("faq")">Suallar</a>
+        <a href="/contact" aria-current="@Current("contact")">Əlaqə</a>
+        <a href="/privacy">Məxfilik</a>
+        <a href="/terms">Qaydalar</a>
+    </div>
+
+    <div class="az-mnav-actions">
+        <AuthorizeView>
+            <Authorized>
+                <div class="az-mnav-foot">
+                    <button type="button" class="az-mnav-theme" data-theme-toggle>
+                        <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                        <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                        <span class="az-when-light">Tünd tema</span>
+                        <span class="az-when-dark">Açıq tema</span>
+                    </button>
+                    <form method="post" action="/account/logout">
+                        <AntiforgeryToken />
+                        <button type="submit" class="az-btn az-btn-ghost">
+                            <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Çıxış
+                        </button>
+                    </form>
+                </div>
+            </Authorized>
+            <NotAuthorized>
+                <div class="az-mnav-foot">
+                    <button type="button" class="az-mnav-theme" data-theme-toggle>
+                        <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                        <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                        <span class="az-when-light">Tünd tema</span>
+                        <span class="az-when-dark">Açıq tema</span>
+                    </button>
+                    <a class="az-btn" href="/login">Daxil ol</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
 </nav>
 
 @code {

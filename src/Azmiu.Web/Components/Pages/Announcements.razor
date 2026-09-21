@@ -155,6 +155,15 @@
             </nav>
         }
     }
+
+    @* Telefon: üzən «Elan yarat» — siyahını sürüşdürəndə də əlçatandır, aşağı sürüşəndə ikona yığılır.
+       Başlıqdakı düymə telefonda gizlənir (pages.css), masaüstündə isə bu düymə görünmür. *@
+    @if (_isAuthenticated)
+    {
+        <a class="az-fab" href="/announcements/new">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Elan yarat</span>
+        </a>
+    }
 </main>
 
 <SiteFooter />

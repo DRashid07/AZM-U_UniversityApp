@@ -19,7 +19,9 @@
 
 <SiteHeader Section="schedule" />
 
-<main class="az-page">
+@* «az-sched»: telefonda bloklar CSS `order` ilə yerini dəyişir — günlər lenti və seçilmiş gün
+   alətlərdən və ixrac düymələrindən əvvələ keçir (design/mobil). *@
+<main class="az-page az-sched">
     @if (Welcome == 1)
     {
         <div class="az-alert ok az-mb" role="status">
@@ -220,6 +222,39 @@
             </div>
         }
 
+        @* Telefon: günlər lenti — altı kart yerinə seçilmiş günün kartı göstərilir (design/mobil).
+           Masaüstündə CSS lenti gizlədir və bütün günlər yan-yana qalır. *@
+        <div class="az-daystrip" role="group" aria-label="Gün seçimi">
+            @foreach (var day in Days)
+            {
+                var value = day;
+                var count = ItemsFor(day).Count();
+                var stripDate = DateFor(day);
+                var stripToday = stripDate is not null && stripDate == _week?.Date;
+                <button type="button"
+                        class="az-daystrip-day @(day == _day ? "is-on" : null) @(stripToday ? "is-today" : null) @(count == 0 ? "is-off" : null)"
+                        aria-pressed="@(day == _day ? "true" : "false")"
+                        aria-label="@DayLabel(day, stripDate, count)"
+                        @onclick="() => _day = value">
+                    @if (stripDate is { } sd)
+                    {
+                        @SemesterCalendar.DayShort(day)
+                        <b>@sd.Day</b>
+                    }
+                    else
+                    {
+                        <b>@SemesterCalendar.DayShort(day)</b>
+                    }
+                    <span class="dots" aria-hidden="true">
+                        @for (var i = 0; i < Math.Min(count, 4); i++)
+                        {
+                            <i></i>
+                        }
+                    </span>
+                </button>
+            }
+        </div>
+
         <div class="az-days @(_loading ? "is-loading" : null)">
             @foreach (var day in Days)
             {
@@ -227,7 +262,7 @@
                 var date = DateFor(day);
                 var isToday = date is not null && date == _week?.Date;
                 var off = DayOff(date);
-                <section class="az-day @(isToday ? "is-today" : null) @(items.Count == 0 ? "is-empty" : null) @(off is not null ? "is-off" : null)" aria-label="@SemesterCalendar.DayName(day)">
+                <section class="az-day @(isToday ? "is-today" : null) @(items.Count == 0 ? "is-empty" : null) @(off is not null ? "is-off" : null) @(day == _day ? "is-on" : null)" aria-label="@SemesterCalendar.DayName(day)">
                     <header class="az-day-h">
                         <div>
                             <b>@SemesterCalendar.DayName(day)</b>
@@ -248,6 +283,17 @@
                         {
                             <em>@items.Count para</em>
                         }
+                        @* Telefonda günü dəyişmək: oxlar və ya kartı sağa-sola sürüşdürmək (app.js) *@
+                        <div class="az-day-nav">
+                            <button type="button" class="az-icon-btn" data-day-prev aria-label="Əvvəlki gün"
+                                    disabled="@(day == FirstDay)" @onclick="() => MoveDay(-1)">
+                                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="az-icon-btn" data-day-next aria-label="Növbəti gün"
+                                    disabled="@(day == LastDay)" @onclick="() => MoveDay(1)">
+                                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
                     </header>
                     <div class="az-day-b">
                         @if (off is not null)
@@ -290,6 +336,8 @@
     [SupplyParameterFromQuery(Name = "group")] public int? GroupQuery { get; set; }
     [SupplyParameterFromQuery(Name = "week")] public string? WeekQuery { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
+    /// <summary>Telefonda açılacaq gün (ana səhifədəki günlər lentindən gəlir): <c>/schedule/it-26-1?day=3</c>.</summary>
+    [SupplyParameterFromQuery(Name = "day")] public int? DayQuery { get; set; }
     [SupplyParameterFromQuery(Name = "welcome")] public int? Welcome { get; set; }
     [SupplyParameterFromQuery(Name = "joined")] public int? Joined { get; set; }
 
@@ -311,6 +359,9 @@
     private bool _teacherMode;
     private WeekType _selected = WeekType.Upper;
     private bool _loading = true;
+
+    // Telefonda göstərilən gün (1 = bazar ertəsi). Masaüstündə bütün günlər onsuz da yan-yanadır.
+    private int _day = 1;
 
     private string CalendarUrl => _schedule is null ? string.Empty : $"{Nav.BaseUri}calendar/groups/{_schedule.Group.Id}.ics";
 
@@ -365,6 +416,40 @@
 
     private IEnumerable<int> Days =>
         Enumerable.Range(1, 5).Concat(_items.Any(i => i.Lesson.DayOfWeek == 6) ? new[] { 6 } : Array.Empty<int>());
+
+    private int FirstDay => Days.First();
+    private int LastDay => Days.Last();
+
+    /// <summary>Telefonda açılacaq gün: ünvandakı gün, yoxsa bu gün (seçilən həftə bu həftədirsə), yoxsa dərsi olan ilk gün.</summary>
+    private int PickDay()
+    {
+        var days = Days.ToList();
+        if (days.Count == 0)
+            return 1;
+
+        if (DayQuery is int wanted && days.Contains(wanted))
+            return wanted;
+
+        var today = _week is null ? 0 : SemesterCalendar.IsoDay(_week.Date);
+        if (_week is { Phase: SemesterPhase.Teaching } && _selected == _week.WeekType && days.Contains(today))
+            return today;
+
+        var withLessons = days.FirstOrDefault(d => ItemsFor(d).Any());
+        return withLessons == 0 ? days[0] : withLessons;
+    }
+
+    /// <summary>Oxlarla (və ya kartı sürüşdürməklə) günü dəyişmək — siyahının sonunda dayanır.</summary>
+    private void MoveDay(int delta)
+    {
+        var days = Days.ToList();
+        var index = days.IndexOf(_day) + delta;
+        if (index >= 0 && index < days.Count)
+            _day = days[index];
+    }
+
+    private static string DayLabel(int day, DateOnly? date, int count) =>
+        $"{SemesterCalendar.DayName(day)}{(date is { } d ? ", " + Format.Date(d) : string.Empty)}, " +
+        (count == 0 ? "dərs yoxdur" : $"{count} para");
 
     protected override async Task OnInitializedAsync()
     {
@@ -425,6 +510,7 @@
             _items = _schedule?.Lessons.Select(l => new MergedLesson(l, Array.Empty<string>())).ToList() ?? new();
             _week = _schedule?.Week ?? _week;
         }
+        _day = PickDay();
         _loading = false;
     }
 

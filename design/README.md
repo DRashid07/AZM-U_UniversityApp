@@ -159,3 +159,117 @@ Eyni hero müxtəlif başlıq şriftləri ilə: yuxarıdakı düymələr (və ya
 ilə kontrast yaradır və faylı serifdən 3 dəfə yüngüldür (67 KB / 223 KB). Digər variantlar (Onest, Plus
 Jakarta Sans, Schibsted Grotesk, Unbounded) səhifədə qalır — başqasına keçmək `theme.css`-dəki `--kd-display`
 sətrini və `fonts.css`-dəki iki `@font-face` blokunu dəyişməkdir.
+
+## mobil — telefon görünüşü
+
+<http://localhost:5390/design/mobil/> (`?auth=out` — qonaq görünüşü). **Telefon prototipidir:** brauzerdə cihaz
+rejimini açın (F12 → telefon ikonu, 390 × 844) və ya pəncərəni 720 px-dən dar edin.
+
+Səbəb: telefonda bütün naviqasiya yalnız yuxarıdakı burgerdən keçirdi — hər keçid üçün əl ekranın yuxarısına
+uzanır, açılan kart isə (6 sətir + alt yazılar + hesab qrupu) 390 px-lik ekrana sığmır və sürüşdürülməli olurdu.
+Səhifələrin özü isə masaüstü quruluşunu kiçildirdi: cədvəl altı kart, elanlar sətirlərə bölünmüş filtrlər.
+
+| Nə | Haradan |
+|---|---|
+| Alt naviqasiya zolağı: Ana səhifə · Cədvəl · Elanlar · Bulud (qonaqda Giriş) · Menyu | yeni (iOS/Android tətbiq üslubu) |
+| Menyu aşağıdan qalxan lövhədir: tutacaq, barmaqla dartıb bağlamaq, yapışqan baş və alt | yeni |
+| Menyunun içi: hesab sətri + 4 tez əməl lövhəsi + bir sətirlik bölmələr (say sağda nişanda) + «Kömək» çipləri | yeni (sətirlərin ikon lövhəsi və dili UniAz menyusundan qalır) |
+| Başlıq aşağı sürüşəndə gizlənir, yuxarı sürüşəndə qayıdır; burgerin yerində üst/alt həftə nişanı | yeni |
+| «İndi gedən dərs» kartı: qalan vaxt, zolaq, növbəti dərs — pill/footer ilə eyni göy qradiyent | yeni |
+| Həftə lenti (B.e … Ş, nöqtələr para sayıdır) | yeni |
+| Cədvəl telefonda bir gündür: lentdən seçilir, sağa-sola sürüşdürülür, «Bütün həftəyə bax» köhnə görünüşü açır | yeni |
+| Qrup seçimi, ixrac və elan filtrləri açılan menyu yox, alt lövhədir | yeni |
+| Elanlarda yapışqan axtarış, üfüqi çip lenti və üzən «Elan yarat» düyməsi | yeni |
+| Rənglər, tokenlər, kart/pill/nişan komponentləri, açıq-tünd tema, Archivo + Onest | bizim (dəyişməyib) |
+| Planşet (721–1080 px) və masaüstü | **dəyişmir** — bütün yeni qaydalar `@media (max-width: 720px)` içindədir |
+
+### Qərar verilməli olanlar
+
+1. **Alt zolağın 4-cü yeri:** indi «Bulud» (tələbə/müəllim), qonaqda «Giriş». Alternativ: «Bildirişlər».
+2. **Menyuda alt yazılar:** telefonda gizlənir (sətir 50 px), planşetdə qalır. Hamısını saxlamaq da olar — lövhə
+   o zaman sürüşür.
+3. **«Elanlar» və «Kömək» qrupları** telefonda açılmır: alt bölmələr elanlar səhifəsinin öz tablarındadır,
+   kömək isə çip sətridir. Köhnə `<details>` qruplarını saxlamaq variantı da var.
+4. **Başlığın gizlənməsi** (aşağı sürüşəndə) — istəmirsinizsə, bir CSS qaydası ilə söndürülür.
+5. Qonaq telefonda başlıqda «Daxil ol / Qeydiyyat» görmür (indiki `az-hide-sm` qaydası) — onların yeri alt
+   zolaqdakı «Giriş» və menyudakı lövhələrdir.
+
+### Nəyə baxmaq lazımdır
+
+- [ ] 390 px və 360 px: menyu lövhəsi sürüşmədən sığır, ekranın altındakı düymələr barmaqla rahat çatılır
+- [ ] Açıq və tünd tema, qonaq və tələbə
+- [ ] Aşağı sürüşəndə başlıq gizlənir, yapışqan filtr zolağı yuxarı qalxır, alt zolaq yerində qalır
+- [ ] Lövhəni tutacaqdan aşağı dartmaq bağlayır; pərdə və Esc də bağlayır
+- [ ] Cədvəldə gün lentini və sağa-sola sürüşdürməyi yoxlayın; şənbə (dərssiz gün) vəziyyəti
+- [ ] 820 px (planşet) və 1440 px: hər şey əvvəlki kimidir — alt zolaq, lövhə və «indi» kartı görünmür
+- [ ] Mətnlər: «İndi gedir / 42 dəqiqə qalıb», bölmə adları (BÖLMƏLƏR, HESAB, KÖMƏK), tez əməl lövhələrinin adları
+
+### Tətbiq ediləndə hara nə gedir
+
+1. **`App.razor`** — viewport meta-sına `viewport-fit=cover` (təhlükəsiz sahə hesablansın).
+2. **`site.css`** — `mobil.css`-in `→ site.css` bölmələri: ölçü dəyişənləri, başlığın telefon variantı,
+   `.az-tabbar`, `.az-mnav`-ın lövhə variantı, `.az-sheet`.
+3. **`pages.css`** — `→ pages.css` bölmələri: `.az-now`, `.az-daystrip`, `.az-subbar`, cədvəlin bir gün
+   görünüşü, elan kartı və `.az-fab`, formalar (16 px input, yapışqan əməl zolağı) və `.az-table.is-cards`.
+4. **`app.js`** — `mobil.js`-in ilk üç bölməsi: sürüşmə (başlığın gizlənməsi), lövhəni dartıb bağlamaq,
+   `data-sheet` lövhələri. Gün lenti/paneli `initDayPane()` kimi `onPageChange`-ə də bağlanmalıdır.
+5. **`SiteHeader.razor`** — alt zolaq (`.az-tabbar`, `Section`-a görə aktiv), başlıqdakı həftə nişanı,
+   menyuda: tutacaq, hesab sətri linkdir, tez əməllər, bölmə adları, say nişanları, «Kömək» çipləri,
+   altda tema + çıxış. Sayları `SiteHeaderData` onsuz da verir.
+6. **`Home.razor`** — `.az-now` kartı (bugünkü dərslərdən: indiki/növbəti para) və `.az-daystrip`.
+7. **`Schedule.razor`** — telefonda `.az-subbar` + gün paneli; qrup/həftə seçimi və ixrac lövhələrə keçir.
+8. **`Announcements.razor`** — yapışqan axtarış zolağı, filtr lövhəsi, `.az-fab`.
+9. **Testlər** — `HeaderMenuTests`-ə telefon ölçüsündə: alt zolaqdan keçid, lövhənin açılıb-bağlanması,
+   cədvəldə gün dəyişmə.
+
+### Tətbiq olundu — 21 sentyabr 2026
+
+Prototip tətbiqə köçürüldü; bu qovluq istinad üçün qalır. Hara nə getdi:
+
+1. **`App.razor`** — viewport meta-sına `viewport-fit=cover`.
+2. **`site.css`** — sonunda «TELEFON (≤ 720 px)» bölməsi: ölçü dəyişənləri (`--az-tabbar-h`, `--az-safe-b`,
+   `--az-sub-top`), başlığın telefon variantı və gizlənməsi, `.az-tabbar`, `.az-mnav`-ın lövhə variantı,
+   ixrac menyusunun lövhəyə çevrilməsi. Menyunun köhnə `<details>` qaydaları (`.az-mnav-group`, `.az-mnav-sub`,
+   `.az-mnav-kicker`) silindi; yerinə `.az-mnav-grab`, `.az-mnav-close`, `.az-mnav-sec`, `.az-mnav-quick`,
+   `.az-quick-tile`, `.az-mnav-chips`, `.az-mnav-foot`, `.az-mnav-row .n` gəldi.
+3. **`pages.css`** — sonunda eyni adlı bölmə: `.az-now`, `.az-daystrip`, cədvəlin bir gün görünüşü və `.az-day-nav`,
+   dərs sətrinin/elan kartının telefon ölçüləri, `.az-fab`, 16 px input. Ana səhifə və cədvəl telefonda
+   `display: flex` + `order` ilə yenidən sıralanır (`.az-home`, `.az-sched`).
+4. **`app.js`** — dörd yeni hissə: sürüşəndə başlığın gizlənməsi (`html[data-chrome]`), lövhəni barmaqla dartıb
+   bağlamaq, günü sağa-sola sürüşdürmək (seçilmiş kartdakı ‹ › düyməsinə klikləyir) və `initNowCard()` geri sayımı.
+   `setMobileNav()` fokusu indi ilk mənalı yerə verir (qonaqda «Daxil ol» lövhəsi).
+5. **`SiteHeader.razor`** — alt naviqasiya zolağı (beş yer: qonaqda «Giriş», yalnız-admin hesabda «Admin»),
+   başlıqdakı üst/alt həftə nişanı, menyu lövhəsi: tutacaq, hesab sətri (profilə link), dörd tez əməl,
+   «Bölmələr / Hesab / Kömək» bölmələri, say nişanları, çiplər, altda tema + çıxış.
+6. **`Home.razor`** — `.az-now` kartı (indi gedən dərs, yoxsa bu gün qalan ilk dərs; geri sayım serverin verdiyi
+   dəqiqədən sayılır, cihazın saatından asılı deyil) və günlər lenti (`?day=N` ilə cədvələ keçir).
+7. **`Schedule.razor`** — `?day=` parametri, `_day` (telefonda göstərilən gün), günlər lenti və hər gün kartında
+   ‹ › düymələri. Gün seçimi Blazor-un vəziyyətindədir — enhanced navigation onu sıfırlamır.
+8. **`Announcements.razor`** — üzən «Elan yarat» düyməsi (`.az-fab`).
+9. **`SemesterCalendar`** — `DayShortNames` / `DayShort(int)` (B.e, Ç.a, Ç, C.a, C, Ş).
+10. **Testlər** — `HeaderMenuTests`: telefonda alt zolaq + lövhə (qonaq: fokus, Esc, çiplə keçid; tələbə: hesab
+    sətri, tez əməllər, saylar, keçiddə bağlanma) və cədvəldə bir gün + ox/lent ilə gün dəyişmə.
+    Unit 206, E2E 32 — hamısı keçir.
+
+**Prototipdən fərqlər (qərar):**
+
+- **Qrup seçimi lövhə deyil** — fakültə/qrup telefonda da `<select>` olaraq qalır: iOS və Android onları öz
+  seçici pəncərəsi ilə açır, bu isə lövhədən rahatdır. Alət kartı yığcamlaşdırıldı (etiketlər gizli, iki sütun).
+- **Elanların filtr lövhəsi qoyulmadı** — kateqoriya çipləri artıq üfüqi lentdir, əlavə lövhə lazım olmadı.
+  Axtarış zolağı da yapışqan deyil (yapışqan başlıq + zolaq telefonda ekranın üçdə birini yeyirdi).
+- **Admin cədvəlləri** hələ də üfüqi sürüşür (`.az-table.is-cards` tətbiq olunmadı) — hər `<td>`-yə `data-label`
+  lazımdır, bu ayrıca işdir.
+- **«İndi gedən dərs» kartı** yalnız dərs günü və dərs saatlarında görünür; axşam və ya dərssiz gündə göstərilmir.
+
+**Yol boyu düzəldilən səhv:** `pages.css`-dəki ikinci `.az-stats` (ana səhifənin «Haqqımızda» rəqəmləri) birincisini
+üstələyirdi və **elanlar səhifəsindəki saylar göy qradiyent bloka çevrilirdi**. İndi o blok `.az-home-stats`-dır
+(`HomeAbout.razor` da yeniləndi).
+
+### Prototipdə tapılan səhv (21 sentyabrda düzəldildi)
+
+`pages.css`-də **`.az-stats` iki dəfə təyin olunmuşdu**: siyahı başlığındakı kiçik rəqəmlər və ana səhifənin
+«Haqqımızda» rəqəmləri (göy qradiyent kart). İkincisi sonra gəldiyi üçün elanlar səhifəsindəki saylar da
+qradiyent bloka çevrilirdi. İndi ana səhifənin bloku `.az-home-stats`-dır.
+
+`data-when`, `data-screen`, `proto-bar` və `mobil.js`-in "yalnız prototip" bölməsi tətbiqə köçürülmür —
+orada `AuthorizeView` və Blazor-un öz məlumatı olacaq.

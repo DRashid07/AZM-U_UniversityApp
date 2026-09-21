@@ -31,8 +31,11 @@
         });
         if (open) {
             mnavReturnFocus = document.activeElement;
-            // Sətir (link və ya qrupun <summary>-si): 'a, button' bağlı qrupun içindəki gizli linki tapırdı.
-            const first = nav.querySelector('.az-mnav-row');
+            // Fokus ilk MƏNALI yerə keçir: daxil olmuş istifadəçidə hesab sətri, qonaqda «Daxil ol» lövhəsi.
+            // Qonağın hesab sətri <span>-dır (fokuslanmır), ona görə sıra ilə yoxlanılır.
+            const first = nav.querySelector('.az-mnav-account[href]')
+                || nav.querySelector('.az-mnav-quick a, .az-mnav-row[href]')
+                || nav.querySelector('.az-mnav-close');
             if (first) first.focus();
         } else if (mnavReturnFocus && typeof mnavReturnFocus.focus === 'function') {
             mnavReturnFocus.focus();
@@ -467,6 +470,145 @@
     svcReducedMotion.addEventListener('change', scheduleServiceStacks);
     initServiceStacks();
 
+    /* ---------- telefon: sürüşəndə başlıq gizlənir (design/mobil) ----------
+     * Telefonda pill + yapışqan alət zolağı ekranın dörddə birini tutur. Aşağı sürüşəndə başlıq yığışır,
+     * yuxarı sürüşən kimi qayıdır; alt naviqasiya zolağı isə həmişə yerindədir. Menyu açıq olanda toxunulmur.
+     * CSS bunu html[data-chrome="hidden"] ilə oxuyur (--az-sub-top da orada dəyişir). */
+    const PHONE_MAX = 720;
+    let lastScrollY = 0;
+    let chromeTicking = false;
+
+    function syncChrome() {
+        chromeTicking = false;
+        if (window.innerWidth > PHONE_MAX) {
+            root.removeAttribute('data-chrome');
+            return;
+        }
+        if (root.classList.contains('az-mnav-open')) return;
+
+        const y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        if (Math.abs(y - lastScrollY) < 8) return;
+        root.setAttribute('data-chrome', y > lastScrollY && y > 140 ? 'hidden' : 'shown');
+        lastScrollY = y;
+    }
+
+    window.addEventListener('scroll', function () {
+        if (chromeTicking) return;
+        chromeTicking = true;
+        requestAnimationFrame(syncChrome);
+    }, { passive: true });
+
+    window.addEventListener('resize', function () {
+        if (window.innerWidth > PHONE_MAX) root.removeAttribute('data-chrome');
+    });
+
+    /* ---------- telefon: menyu lövhəsini barmaqla aşağı dartıb bağlamaq ----------
+     * Dinləyicilər document-dədir: enhanced navigation başlığı əvəz edəndə də işləyir.
+     * 90 px-dən çox dartılıbsa və ya qısa, sürətli hərəkətdirsə bağlanır, əks halda geri qayıdır. */
+    let dragSheet = null;
+    let dragStartY = 0;
+    let dragStartedAt = 0;
+    let dragMoved = 0;
+
+    document.addEventListener('pointerdown', function (e) {
+        const grab = e.target.closest('[data-mnav-grab]');
+        if (!grab || window.innerWidth > PHONE_MAX) return;
+        dragSheet = grab.closest('.az-mnav');
+        if (!dragSheet) return;
+        dragStartY = e.clientY;
+        dragStartedAt = Date.now();
+        dragMoved = 0;
+        dragSheet.classList.add('is-drag');
+        try { grab.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+
+    document.addEventListener('pointermove', function (e) {
+        if (!dragSheet) return;
+        dragMoved = Math.max(0, e.clientY - dragStartY);
+        dragSheet.style.transform = dragMoved ? 'translateY(' + dragMoved + 'px)' : '';
+    });
+
+    function endSheetDrag() {
+        if (!dragSheet) return;
+        const sheet = dragSheet;
+        dragSheet = null;
+        sheet.classList.remove('is-drag');
+        sheet.style.transform = '';
+        if (dragMoved > 90 || (dragMoved > 40 && Date.now() - dragStartedAt < 260)) setMobileNav(false);
+    }
+
+    document.addEventListener('pointerup', endSheetDrag);
+    document.addEventListener('pointercancel', endSheetDrag);
+
+    /* ---------- telefon: cədvəldə günü sağa-sola sürüşdürmək ----------
+     * Seçilmiş günün kartını sürüşdürmək həmin kartdakı ‹ › düyməsinə klikləyir — günü Blazor saxlayır. */
+    let dayStartX = null;
+    let dayStartY = 0;
+
+    document.addEventListener('pointerdown', function (e) {
+        if (window.innerWidth > PHONE_MAX) return;
+        const day = e.target.closest('.az-days > .az-day.is-on');
+        if (!day || e.target.closest('a, button, input, select')) return;
+        dayStartX = e.clientX;
+        dayStartY = e.clientY;
+    });
+
+    document.addEventListener('pointerup', function (e) {
+        if (dayStartX === null) return;
+        const dx = e.clientX - dayStartX;
+        const dy = e.clientY - dayStartY;
+        dayStartX = null;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const button = document.querySelector('.az-days > .az-day.is-on [data-day-' + (dx < 0 ? 'next' : 'prev') + ']');
+        if (button) button.click();
+    });
+
+    /* ---------- telefon: «indi gedən dərs» kartının geri sayımı ----------
+     * Serverin verdiyi dəqiqədən (data-left) geri sayılır — saat müqayisəsi YOXDUR, ona görə istifadəçinin
+     * cihazı başqa saat qurşağında olsa da düzgün işləyir. Zolaq dərsin nə qədərinin keçdiyini göstərir. */
+    let nowTimer = 0;
+
+    function leftText(minutes, suffix) {
+        const m = Math.max(0, Math.round(minutes));
+        const text = m >= 60
+            ? Math.floor(m / 60) + ' saat' + (m % 60 ? ' ' + (m % 60) + ' dəq' : '')
+            : m + ' dəqiqə';
+        return suffix ? text + ' ' + suffix : text;
+    }
+
+    function initNowCard() {
+        if (nowTimer) { clearInterval(nowTimer); nowTimer = 0; }
+
+        const card = document.querySelector('[data-now]');
+        if (!card) return;
+
+        const startLeft = Number(card.getAttribute('data-left'));
+        const total = Number(card.getAttribute('data-total'));
+        const suffix = card.getAttribute('data-suffix') || '';
+        const label = card.querySelector('.az-now-left');
+        const bar = card.querySelector('.az-now-bar i');
+        if (!isFinite(startLeft) || !label) return;
+
+        const from = Date.now();
+
+        const tick = function () {
+            const left = startLeft - (Date.now() - from) / 60000;
+            if (left <= 0) {
+                label.textContent = suffix === 'qalıb' ? 'Dərs bitdi' : 'Başladı';
+                if (bar) bar.style.width = '100%';
+                clearInterval(nowTimer);
+                nowTimer = 0;
+                return;
+            }
+            label.textContent = leftText(left, suffix);
+            if (bar && total > 0) bar.style.width = Math.min(100, Math.max(0, (total - left) / total * 100).toFixed(1)) + '%';
+        };
+
+        nowTimer = setInterval(tick, 30000);
+    }
+
+    initNowCard();
+
     /* ---------- FAQ: /faq#teqvim kimi link sualı açıq göstərsin ---------- */
     function openHashTarget() {
         if (!location.hash) return;
@@ -484,7 +626,10 @@
         closeDropdowns(null);
         initCarousels();
         initServiceStacks();
+        initNowCard();
         openHashTarget();
+        lastScrollY = 0;
+        root.setAttribute('data-chrome', 'shown');
     }
 
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {

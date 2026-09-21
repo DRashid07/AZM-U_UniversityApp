@@ -12,7 +12,9 @@
 
 <SiteHeader Section="home" />
 
-<main class="az-page">
+@* «az-home»: telefonda bloklar CSS `order` ilə yerini dəyişir — «indi gedən dərs», günlər lenti və
+   bugünkü dərslər hero karuselindən əvvələ keçir (design/mobil). *@
+<main class="az-page az-home">
     @* UniAz üslubunda hero kartı. 1-ci slayd əsas hero-dur; elan slaydları aşağıdakı siyahıların
        artıq yüklənmiş məlumatından qurulur, məlumat yoxdursa göstərilmir. *@
     <section class="az-hero-card" data-carousel aria-roledescription="karusel" aria-label="Portal xəbərləri">
@@ -92,6 +94,69 @@
     @if (_group is { IsMissing: true })
     {
         <GroupMissingAlert />
+    }
+
+    @* Telefonda ən vacib sual: indi hansı dərs gedir, növbəti nə vaxtdır (design/mobil).
+       Geri sayım app.js-də serverin verdiyi dəqiqədən sayılır — cihazın saat qurşağından asılı deyil. *@
+    @if (NowCard is { } now)
+    {
+        <section class="az-now @(now.Live ? null : "is-quiet")" aria-label="@(now.Live ? "İndiki dərs" : "Növbəti dərs")"
+                 data-now data-left="@now.Left" data-total="@now.Total" data-suffix="@now.Suffix">
+            <div class="az-now-top">
+                <span class="az-pill @(now.Live ? "ok" : "pri")">
+                    <i class="fa-solid @(now.Live ? "fa-circle" : "fa-hourglass-half")" aria-hidden="true"></i>
+                    @(now.Live ? "İndi gedir" : "Növbəti dərs")
+                </span>
+                <span class="az-now-left">@LeftText(now.Left, now.Suffix)</span>
+            </div>
+            <b class="az-now-subject">@now.Lesson.Subject</b>
+            <div class="az-now-meta">
+                <span><i class="fa-regular fa-clock" aria-hidden="true"></i> @Format.Time(now.Lesson.StartTime) – @Format.Time(now.Lesson.EndTime)</span>
+                @if (!string.IsNullOrWhiteSpace(now.Lesson.Room))
+                {
+                    <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> @now.Lesson.Room</span>
+                }
+                @* Müəllimin öz cədvəlində adını təkrarlamağın mənası yoxdur *@
+                @if (!_isTeacher && !string.IsNullOrWhiteSpace(now.Lesson.Teacher))
+                {
+                    <span><i class="fa-solid fa-user-tie" aria-hidden="true"></i> @now.Lesson.Teacher</span>
+                }
+            </div>
+            @if (now.Live && now.Total > 0)
+            {
+                <div class="az-now-bar" aria-hidden="true"><i style="width: @(((now.Total - now.Left) * 100 / now.Total))%"></i></div>
+            }
+            @if (now.Next is { } next)
+            {
+                <div class="az-now-next">
+                    <span>Növbəti</span>
+                    <b>@next.Subject</b>
+                    <em>@Format.Time(next.StartTime)</em>
+                </div>
+            }
+        </section>
+    }
+
+    @* Həftənin günləri: nöqtələr para sayıdır, bu gün nişanlıdır, hər gün cədvəlin həmin gününü açır *@
+    @if (WeekDays is { Count: > 0 } days)
+    {
+        <div class="az-daystrip" aria-label="Həftənin günləri">
+            @foreach (var day in days)
+            {
+                <a class="az-daystrip-day @(day.IsToday ? "is-today is-on" : null) @(day.Count == 0 ? "is-off" : null)"
+                   href="@DayHref(day.Day)"
+                   aria-label="@($"{SemesterCalendar.DayName(day.Day)}, {Format.Date(day.Date)}, {(day.Count == 0 ? "dərs yoxdur" : $"{day.Count} para")}")">
+                    @SemesterCalendar.DayShort(day.Day)
+                    <b>@day.Date.Day</b>
+                    <span class="dots" aria-hidden="true">
+                        @for (var i = 0; i < Math.Min(day.Count, 4); i++)
+                        {
+                            <i></i>
+                        }
+                    </span>
+                </a>
+            }
+        </div>
     }
 
     @if (_todayLabel is not null && _week is not null)
@@ -209,6 +274,10 @@
     // «Bu günün dərsləri»: tələbədə qrupun kodu, müəllimdə öz cədvəli (dərslərin yanında qruplar yazılır).
     private string? _todayLabel;
     private List<MergedLesson> _todayLessons = new();
+
+    // Telefondakı günlər lenti üçün: bu həftədə keçirilən bütün dərslər və cədvəlin ünvanı.
+    private IReadOnlyList<LessonDto> _weekLessons = Array.Empty<LessonDto>();
+    private string _schedulePath = "/schedule";
     private IReadOnlyList<AnnouncementDto> _university = Array.Empty<AnnouncementDto>();
     private IReadOnlyList<AnnouncementDto> _student = Array.Empty<AnnouncementDto>();
 
@@ -229,9 +298,15 @@
 
         IReadOnlyList<LessonDto>? lessons = null;
         if (_group?.Id is int groupId && await ScheduleApi.GetGroupScheduleAsync(groupId) is { } schedule)
+        {
             (lessons, _todayLabel) = (schedule.Lessons, schedule.Group.Code);
+            _schedulePath = SitePaths.Schedule(schedule.Group.Code);
+        }
         else if (_isTeacher && await ScheduleApi.GetMyScheduleAsync() is { Lessons.Count: > 0 } mine)
+        {
             (lessons, _todayLabel) = (mine.Lessons, "Müəllim");
+            _schedulePath = "/schedule?view=mine";
+        }
 
         _week = await weekTask;
         _content = await contentTask;
@@ -247,6 +322,9 @@
 
         if (lessons is not null && _week is not null)
         {
+            // Günlər lenti bu həftədə həqiqətən keçirilən dərsləri sayır (üst/alt həftə nəzərə alınır).
+            _weekLessons = lessons.Where(l => SemesterCalendar.OccursIn(l.WeekType, _week.WeekType)).ToList();
+
             var today = SemesterCalendar.IsoDay(_week.Date);
             var todays = lessons.Where(l => l.DayOfWeek == today && SemesterCalendar.OccursIn(l.WeekType, _week.WeekType));
             _todayLessons = _isTeacher
@@ -283,4 +361,68 @@
         var now = TimeOnly.FromDateTime(AzClock.Now);
         return now >= lesson.StartTime && now < lesson.EndTime;
     }
+
+    /* ===== telefon görünüşü (design/mobil): «indi gedən dərs» kartı və günlər lenti ===== */
+
+    private sealed record NowInfo(LessonDto Lesson, bool Live, int Left, int Total, string Suffix, LessonDto? Next);
+
+    private sealed record DayInfo(int Day, DateOnly Date, int Count, bool IsToday);
+
+    /// <summary>İndi gedən dərs, yoxsa bu gün qalan ilk dərs. Bu gün dərs yoxdursa (və ya qurtarıbsa) kart göstərilmir.</summary>
+    private NowInfo? NowCard
+    {
+        get
+        {
+            if (_week is null || DayOff is not null || _todayLessons.Count == 0)
+                return null;
+
+            var now = TimeOnly.FromDateTime(AzClock.Now);
+            var lessons = _todayLessons.Select(i => i.Lesson).OrderBy(l => l.StartTime).ToList();
+
+            if (lessons.FirstOrDefault(l => now >= l.StartTime && now < l.EndTime) is { } live)
+                return new NowInfo(
+                    live,
+                    Live: true,
+                    Left: (int)Math.Ceiling((live.EndTime - now).TotalMinutes),
+                    Total: (int)(live.EndTime - live.StartTime).TotalMinutes,
+                    Suffix: "qalıb",
+                    Next: lessons.FirstOrDefault(l => l.StartTime >= live.EndTime));
+
+            return lessons.FirstOrDefault(l => l.StartTime > now) is { } next
+                ? new NowInfo(next, Live: false, Left: (int)Math.Ceiling((next.StartTime - now).TotalMinutes), Total: 0,
+                    Suffix: "sonra başlayır", Next: null)
+                : null;
+        }
+    }
+
+    /// <summary>Həftənin günləri: şənbə yalnız dərs varsa. Tədris dövründən kənarda lent göstərilmir.</summary>
+    private List<DayInfo>? WeekDays
+    {
+        get
+        {
+            if (_week is not { Phase: SemesterPhase.Teaching } || _weekLessons.Count == 0)
+                return null;
+
+            var last = _weekLessons.Any(l => l.DayOfWeek == 6) ? 6 : 5;
+            return Enumerable.Range(1, last)
+                .Select(day =>
+                {
+                    var date = _week.WeekStart.AddDays(day - 1);
+                    return new DayInfo(day, date, _weekLessons.Count(l => l.DayOfWeek == day), date == _week.Date);
+                })
+                .ToList();
+        }
+    }
+
+    /// <summary>app.js geri sayımı eyni qaydada yazır — mətn dəyişəndə orada da dəyişməlidir.</summary>
+    private static string LeftText(int minutes, string suffix)
+    {
+        var m = Math.Max(0, minutes);
+        var text = m >= 60
+            ? $"{m / 60} saat" + (m % 60 > 0 ? $" {m % 60} dəq" : string.Empty)
+            : $"{m} dəqiqə";
+        return $"{text} {suffix}";
+    }
+
+    private string DayHref(int day) => _schedulePath + (_schedulePath.Contains('?') ? "&" : "?") + "day=" + day;
 }

@@ -72,8 +72,15 @@ public static class SemesterCalendar
     public static readonly string[] DayNames =
         { "Bazar ertəsi", "Çərşənbə axşamı", "Çərşənbə", "Cümə axşamı", "Cümə", "Şənbə", "Bazar" };
 
+    /// <summary>Telefonda günlər lentində yer azdır — cədvəllərdəki qısaltmalar (B.e, Ç.a …).</summary>
+    public static readonly string[] DayShortNames =
+        { "B.e", "Ç.a", "Ç", "C.a", "C", "Ş", "B" };
+
     /// <summary>1 = bazar ertəsi … 7 = bazar.</summary>
     public static string DayName(int day) => DayNames[Math.Clamp(day, 1, 7) - 1];
+
+    /// <summary>1 = B.e … 7 = B.</summary>
+    public static string DayShort(int day) => DayShortNames[Math.Clamp(day, 1, 7) - 1];
 
     public static int IsoDay(DateOnly date) => ((int)date.DayOfWeek + 6) % 7 + 1;
 }

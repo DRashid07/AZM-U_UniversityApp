@@ -323,6 +323,26 @@ Project V7-nin SiteContent quruluşu kimi: ana səhifənin mətnləri və bölm�
   ikon yalnız `fa-solid fa-…` formatında — CSS sinfinə başqa şey yazılmır. Hər dəyişiklik audit jurnalına düşür
   («Sayt məzmunu dəyişdirildi / silindi»).
 
+## Telefon görünüşü (≤ 720 px)
+
+Dizayn: `design/mobil/`. Bütün qaydalar `@media (max-width: 720px)` içindədir — planşet (721–1080 px) və masaüstü dəyişmir.
+
+- **Alt naviqasiya zolağı** — Ana səhifə · Cədvəl · Elanlar · Bulud (qonaqda «Giriş», yalnız-admin hesabda «Admin») · Menyu.
+  Başlıqda burger yoxdur; onun yerində üst/alt həftə nişanı həmişə görünür. Aşağı sürüşəndə başlıq yığışır, yuxarı
+  sürüşəndə qayıdır (`html[data-chrome]`).
+- **Menyu aşağıdan qalxan lövhədir** — tutacaqdan barmaqla dartıb bağlamaq olur (Esc və fona toxunuş da bağlayır).
+  İçində: hesab sətri (profilə aparır), dörd tez əməl (Elan yarat, Bildirişlər, Profil, Elanlarım), «Bölmələr» və «Hesab»
+  sətirləri (elan sayı sağdakı nişanda), «Kömək» çipləri, altda tema düyməsi və çıxış. Planşetdə eyni menyu pill-in
+  altındakı kartdır (orada alt yazılar da görünür).
+- **Ana səhifə** — «indi gedən dərs» kartı: qalan vaxt, zolaq və növbəti dərs. Geri sayım serverin verdiyi dəqiqədən
+  sayılır (cihazın saat qurşağından asılı deyil, 30 saniyədən bir yenilənir). Altında həftə lenti; bugünkü dərslər
+  hero karuselindən əvvəl gəlir.
+- **Cədvəl** — altı kart yerinə lentdən seçilən bir gün. Kartdakı ‹ › düymələri və ya sağa-sola sürüşdürmə günü dəyişir;
+  `/schedule/it-26-1?day=3` birbaşa həmin günü açır. «Təqvimə əlavə et» menyusu telefonda alt lövhə kimi açılır.
+- **Elanlar** — tablar və kateqoriya çipləri üfüqi lentdir, «Elan yarat» üzən düymədir (aşağı sürüşəndə ikona yığılır).
+- Formalarda input 16 px-dir (Safari səhifəni yaxınlaşdırmasın), `viewport-fit=cover` + `env(safe-area-inset-bottom)`
+  ilə iPhone-un alt zolağı nəzərə alınır.
+
 ## Telefonda tətbiq kimi (PWA)
 
 - `wwwroot/manifest.webmanifest` (ad, rənglər, 192/512 və maskable ikonlar, qısayollar) və `apple-touch-icon` — Android və iPhone-da
@@ -375,8 +395,8 @@ parol bərpası və dəyişməsi, e-poçt dəyişməsi, hesabın silinməsi və 
 ## Testlər
 
 ```powershell
-dotnet test tests/Azmiu.Tests          # 186 test: 2FA, hosting, keş, fakültələr, semestr təqvimi, bulud, müəllim cədvəli və elanları, qrup silmə, profil, təsdiq və blok, bildirişlər, şikayətlər, redaktə, cədvəl idxalı, cədvəlin ixracı (iCal, PDF), otaq və müəllim toqquşması, elanın müddəti və şəkli (EXIF), əlaqə forması, açıq səhifələr, audit, API sənədləri, SEO, ProductionGuard, CSP, rate limit açarı, BffTokenProvider
-dotnet test tests/Azmiu.E2E.Tests      # 23 Playwright testi (Chromium lazımdır; xarici sorğular bloklanır)
+dotnet test tests/Azmiu.Tests          # 206 test: 2FA, hosting, keş, fakültələr, semestr təqvimi, bulud, müəllim cədvəli və elanları, qrup silmə, profil, təsdiq və blok, bildirişlər, şikayətlər, redaktə, cədvəl idxalı, cədvəlin ixracı (iCal, PDF), otaq və müəllim toqquşması, elanın müddəti və şəkli (EXIF), əlaqə forması, açıq səhifələr, audit, API sənədləri, SEO, ProductionGuard, CSP, rate limit açarı, BffTokenProvider
+dotnet test tests/Azmiu.E2E.Tests      # 32 Playwright testi (Chromium lazımdır; xarici sorğular bloklanır)
 ```
 
 Chromium yoxdursa: `pwsh tests/Azmiu.E2E.Tests/bin/Debug/net10.0/playwright.ps1 install chromium`.
