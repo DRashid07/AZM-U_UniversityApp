@@ -325,23 +325,60 @@ Project V7-nin SiteContent quruluşu kimi: ana səhifənin mətnləri və bölm�
 
 ## Telefon görünüşü (≤ 720 px)
 
-Dizayn: `design/mobil/`. Bütün qaydalar `@media (max-width: 720px)` içindədir — planşet (721–1080 px) və masaüstü dəyişmir.
+Dizayn: `design/mobil-sayt/`. Telefonda portal **veb-sayt** kimi görünür (əvvəlki `design/mobil` tətbiq üslubunda idi —
+alt zolaq, aşağıdan qalxan lövhə, üzən düymə). Qaydalar `@media screen and (max-width: 720px)` içindədir — planşet
+(721–1080 px), masaüstü və çap dəyişmir.
 
-- **Alt naviqasiya zolağı** — Ana səhifə · Cədvəl · Elanlar · Bulud (qonaqda «Giriş», yalnız-admin hesabda «Admin») · Menyu.
-  Başlıqda burger yoxdur; onun yerində üst/alt həftə nişanı həmişə görünür. Aşağı sürüşəndə başlıq yığışır, yuxarı
-  sürüşəndə qayıdır (`html[data-chrome]`).
-- **Menyu aşağıdan qalxan lövhədir** — tutacaqdan barmaqla dartıb bağlamaq olur (Esc və fona toxunuş da bağlayır).
-  İçində: hesab sətri (profilə aparır), dörd tez əməl (Elan yarat, Bildirişlər, Profil, Elanlarım), «Bölmələr» və «Hesab»
-  sətirləri (elan sayı sağdakı nişanda), «Kömək» çipləri, altda tema düyməsi və çıxış. Planşetdə eyni menyu pill-in
-  altındakı kartdır (orada alt yazılar da görünür).
-- **Ana səhifə** — «indi gedən dərs» kartı: qalan vaxt, zolaq və növbəti dərs. Geri sayım serverin verdiyi dəqiqədən
-  sayılır (cihazın saat qurşağından asılı deyil, 30 saniyədən bir yenilənir). Altında həftə lenti; bugünkü dərslər
-  hero karuselindən əvvəl gəlir.
-- **Cədvəl** — altı kart yerinə lentdən seçilən bir gün. Kartdakı ‹ › düymələri və ya sağa-sola sürüşdürmə günü dəyişir;
-  `/schedule/it-26-1?day=3` birbaşa həmin günü açır. «Təqvimə əlavə et» menyusu telefonda alt lövhə kimi açılır.
-- **Elanlar** — tablar və kateqoriya çipləri üfüqi lentdir, «Elan yarat» üzən düymədir (aşağı sürüşəndə ikona yığılır).
-- Formalarda input 16 px-dir (Safari səhifəni yaxınlaşdırmasın), `viewport-fit=cover` + `env(safe-area-inset-bottom)`
-  ilə iPhone-un alt zolağı nəzərə alınır.
+- **Başlıq** — üstdə nazik məlumat zolağı (bu həftənin növü, tema düyməsi; səhifə ilə yuxarı gedir), altında tam enli göy
+  başlıq: loqo, qonaqda «Daxil ol», daxil olmuşda zəng və «☰ Menyu» düyməsi. Başlıq yapışqandır və gizlənmir.
+- **Menyu** başlığın altından ekranın sonuna qədər açılır: elan axtarışı (`GET /announcements?q=`), iri mətn linkləri,
+  «+» ilə açılan «Elanlar» (saylarla, «Elan yarat») və «Kömək» qrupları, hesab bloku (profil, bildirişlər, təhlükəsizlik,
+  çıxış) və ya qonaqda «Daxil ol / Qeydiyyat», altda universitetin telefonu, e-poçtu, ünvanı və sosial şəbəkələr.
+  Esc bağlayır, fokus «Menyu» düyməsinə qayıdır. Planşetdə eyni menyu burgerin altındakı kartdır.
+- **Çörək qırıntısı** — daxili səhifələrin başında «Ana səhifə / Elanlar / …» (`Shared/Breadcrumbs.razor`); onda «← geri»
+  linki telefonda gizlənir. Footer-də «Səhifənin əvvəlinə qayıt», bütün ölçülərdə klaviatura üçün «Məzmuna keç».
+- **Ana səhifə** — «indi gedən dərs» başlığın altında nazik canlı zolaqdır (geri sayım serverin verdiyi dəqiqədən,
+  cihazın saat qurşağından asılı deyil). Hero tam enli zolaqdır, karusel telefonda dayanır. «Bu günün dərsləri» cədvəl
+  sətirləri + «Bütün həftənin cədvəli» (`/schedule/it-26-1#gun-2`); daxil olmuşa «Tez keçidlər» (PDF, təqvim, bulud,
+  bildirişlər), qonağa «Qrupunun cədvəlini tap» forması (`GET /schedule?group=ID`). Elan lentləri xəbər siyahısıdır.
+- **Cədvəl** — bütün həftə alt-alta, yuxarıda yapışqan «Günə keç» linkləri (`#gun-1` … `#gun-6`, oxunan gün işarələnir).
+  Köhnə `?day=3` linki həmin günə sürüşür. «Təqvimə əlavə et» menyusu düymənin altında açılır.
+- **Elanlar** — alt xətli tablar, kateqoriya çipləri üfüqi lentdir, elanlar tam enli ağ zolaqda sətirlərdir (şəkil başlığın
+  üstündə), «Elan yarat» başlıqda adi düymədir.
+- Formalarda input 16 px-dir (Safari səhifəni yaxınlaşdırmasın).
+- `<base href="/">` səbəbindən səhifə daxili `href="#..."` linkləri ana səhifəyə aparardı — «Məzmuna keç», «yuxarı qayıt»
+  və «Günə keç» kliklərini `app.js` capture fazasında tutur (Blazor `defaultPrevented` klikə toxunmur).
+
+## Səhifələr arası keçid (design/kecidler, C «Axıcı»)
+
+Məqsəd: klikdən sonra «gözləmə» hissi olmasın.
+
+- **Klikə dərhal cavab** — yuxarıda narıncı irəliləmə xətti (klik anında yanır, yavaşlayaraq 85 %-ə qədər dolur, yeni səhifə
+  gələndə sönür) və basılan düymə/kart/tabın yüngülcə sıxılması.
+- **Brauzerin öz keçidi (View Transitions)** — `@view-transition { navigation: auto; }`: köhnə səhifə yenisi gələnə qədər
+  qalır, sonra başlıq və üst zolaq yerində qalaraq məzmun irəli keçiddə sağdan, geri keçiddə soldan sürüşür; elan kartının
+  başlığı elan səhifəsinin başlığına «uçur»; tema düymənin yerindən dairə ilə açılır. Chrome/Edge 126+, Safari 18.2+;
+  Firefox-da köhnə səhifə gözləyərkən solğunlaşır, yenisinin bölmələri yumşaq çıxır. «Hərəkəti azalt»da animasiya yoxdur.
+- **Linklər adi səhifə keçididir** (`<body data-enhance-nav="false">`) — Blazor-un enhanced navigation-ında DOM dəyişməzdən
+  əvvəl hadisə yoxdur, brauzerin keçidi isə yalnız adi keçiddə işləyir. `Nav.NavigateTo` hələ enhanced-dir (xətt işləyir,
+  animasiya yoxdur).
+- **Ön yükləmə** (`<script type="speculationrules">`, yalnız Chromium) — linkin üstünə gələndə / barmaq toxunanda səhifə
+  əvvəlcədən yüklənir, klikdən sonra demək olar ki, gözləmə qalmır. Fayllar, `/account/*`, `/cloud/*` və s. yüklənmir.
+- İstiqamət və elan başlığını `App.razor`-dakı `pagereveal` skripti seçir (`sessionStorage` `az_vt_from` — haradan gəlindi).
+  `<link rel="expect" href="#az-footer" blocking="render">` — ilk kadr footer-ə qədər hazırdır.
+- Səhifə tərk ediləndən sonra (`pagehide`) konsola xəta yazılmır: yarımçıq qalan SignalR qoşulması və kəsilən keçid səs-küydür.
+- E2E: `TransitionTests` — xətt klik anında yanır, keçid irəli/geri istiqamətdədir, elan başlığı paylaşılan addır,
+  «hərəkəti azalt»da keçid yoxdur.
+
+## Düymələr (design/duymeler, D «Toxunuş» + C-nin parıltısı)
+
+- **Basılan yerdən dalğa** — düymələr, tablar, çiplər, kartlar, siyahı və menyu sətirləri (`app.js`, `.az-ripple-host` qatı
+  animasiyadan sonra silinir). Element sıxılmır — cavab dalğanın özüdür; telefonda da işləyir (orada hover yoxdur).
+- **Siçanla** — yüngül çalar; dolu düymələrin üstündən bir dəfə işıq keçir (parıltı). Fokus: qalın yumşaq halqa.
+- **Yüklənir** — düymənin mətni və eni dəyişmir, ortada fırlanan dairə (`is-busy`, `aria-busy`). Blazor formalarında Razor-a
+  toxunulmur: son basılan düymə 1,5 s içində deaktiv olursa (`_busy`) dairə onda görünür. Adi formalarda (giriş, qrup seçimi,
+  çıxış, axtarış) basılan düymədə. **Uğur** — düymə yenidən aktiv olanda həmin formada yeni yaşıl bildiriş (`Notice`) varsa,
+  1,4 s yaşıl «✓». «Linki kopyala» → ikon ✓. Hamısı yalnız CSS ilə çəkilir — Blazor-un idarə etdiyi mətnə toxunulmur.
 
 ## Telefonda tətbiq kimi (PWA)
 

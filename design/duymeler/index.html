@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<!--
+    Düymələr — dizayn prototipi: düymələrin hərəkət versiyaları (A Sakit, B Qalxan, C Parıltı, D Toxunuş).
+    Siçan üstündə, basılanda, klaviatura fokusunda (Tab), yüklənəndə və uğurda nə baş verir.
+    Sağ aşağıdakı paneldə versiya və «hərəkəti azalt» dəyişir. Telefonda hover yoxdur — orada basın.
+    Tətbiqin öz CSS, şrift və app.js faylları /wwwroot/-dan yüklənir; yeni olan hər şey duymeler.css və duymeler.js-dədir.
+    "demo-" və "proto-" ilə başlayan hissələr yalnız baxış üçündür — tətbiqə köçürülmür.
+-->
+<html lang="az" data-btn="B">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Düymələr — dizayn prototipi | AZMİU</title>
+    <script>(function(){try{var t=localStorage.getItem("az_theme");var d=t==="dark"||(!t||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");var v=new URLSearchParams(location.search).get("v")||sessionStorage.getItem("az_proto_btn");if(/^[ABCD]$/.test(v||""))document.documentElement.setAttribute("data-btn",v);}catch(e){}})();</script>
+    <link rel="stylesheet" href="/wwwroot/lib/fontawesome/css/all.min.css" />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/onest-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/onest-latin-ext.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/archivo-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/archivo-latin-ext.woff2" crossorigin />
+    <link rel="stylesheet" href="/wwwroot/css/fonts.css" />
+    <link rel="stylesheet" href="/wwwroot/css/theme.css" />
+    <link rel="stylesheet" href="/wwwroot/css/site.css" />
+    <link rel="stylesheet" href="/wwwroot/css/pages.css" />
+    <link rel="stylesheet" href="duymeler.css" />
+    <link rel="icon" type="image/svg+xml" href="/wwwroot/favicon.svg" />
+    <meta name="theme-color" content="#1C4385" />
+</head>
+
+<body>
+    <div class="az-progress" aria-hidden="true"><i></i></div>
+
+    <div class="az-topbar">
+        <div class="az-topbar-inner">
+            <p class="az-topbar-week">
+                <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+                <span class="tx"><b>Üst həftə</b> · semestrin 5-ci həftəsi</span>
+            </p>
+            <button type="button" class="az-topbar-btn" data-theme-toggle>
+                <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                <span class="az-when-light">Tünd tema</span>
+                <span class="az-when-dark">Açıq tema</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- SiteHeader.razor: zəng, «Elan yarat», tema, «Menyu» — başlığın düymələri -->
+    <header class="az-header is-pill">
+        <div class="az-header-inner">
+            <a class="az-logo" href="#" aria-label="AZMİU Tələbə Portalı — ana səhifə">
+                <span class="az-logo-mark" aria-hidden="true"><svg viewBox="-1.7 0 199.4 170" aria-hidden="true" focusable="false"><path fill="currentColor" d="M98 0 163.8 70H126.7L98 39.5 69.3 70H32.2ZM52.25 38.6 106.2 96H69.1L52.25 78.1 35.4 96H-1.7ZM143.75 38.6 197.7 96H160.6L143.75 78.1 126.9 96H89.8ZM86 66h24v75H86ZM41 99h22v54h70V99h22v70H41Z" /></svg></span>
+                <span class="az-logo-text"><b>AZMİU</b><small>Tələbə portalı</small></span>
+            </a>
+            <nav class="az-nav" aria-label="Əsas naviqasiya">
+                <a href="#" aria-current="page">Ana səhifə</a>
+                <a href="#">Cədvəl</a>
+                <a href="#">Elanlar</a>
+                <a href="#">Bulud</a>
+            </nav>
+            <div class="az-header-right">
+                <button type="button" class="az-theme-toggle" data-theme-toggle aria-label="Tema dəyiş">
+                    <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                    <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                </button>
+                <a class="az-bell" href="#" aria-label="Bildirişlər: 3 oxunmamış">
+                    <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                    <span class="az-bell-count" aria-hidden="true">3</span>
+                </a>
+                <a class="az-btn az-btn-sm az-header-cta" href="#"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Elan yarat</span></a>
+                <button type="button" class="az-burger" aria-label="Menyu" data-demo-noop>
+                    <span></span><span></span><span></span>
+                    <b class="az-burger-label" aria-hidden="true">Menyu</b>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="az-page" id="main">
+        <!-- Hero (Home.razor): əsas və ikinci dərəcəli iri düymə -->
+        <section class="demo-hero az-mb" aria-label="Əsas əməllər">
+            <span class="az-eyebrow"><i class="fa-solid fa-hand-pointer" aria-hidden="true"></i> Düymələr</span>
+            <h1>Siçanı gətirin, basın, Tab ilə gəzin</h1>
+            <p class="demo-where">Telefonda hover yoxdur — orada basanda nə baş verdiyinə baxın. Paneldən versiyanı dəyişin.</p>
+            <div class="az-hero-actions">
+                <a class="az-btn az-btn-lg" href="#"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+                <a class="az-btn az-btn-ghost az-btn-lg" href="#"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
+            </div>
+        </section>
+
+        <div class="demo-grid">
+            <section class="az-card demo-sec">
+                <div class="az-card-h"><h2><i class="fa-solid fa-file-export" aria-hidden="true"></i> Kiçik düymələr</h2></div>
+                <div class="az-card-b">
+                    <p class="demo-where"><b>Harada:</b> cədvəlin ixracı, admin cədvəlləri, formaların altı.</p>
+                    <div class="demo-row">
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm"><i class="fa-regular fa-calendar-plus" aria-hidden="true"></i> Təqvimə əlavə et <i class="fa-solid fa-chevron-down az-export-caret" aria-hidden="true"></i></button>
+                        <a class="az-btn az-btn-ghost az-btn-sm" href="#"><i class="fa-regular fa-file-pdf" aria-hidden="true"></i> PDF yüklə</a>
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm"><i class="fa-solid fa-print" aria-hidden="true"></i> Çap et</button>
+                    </div>
+                    <div class="demo-row">
+                        <button type="button" class="az-btn az-btn-sm"><i class="fa-solid fa-check" aria-hidden="true"></i> Təsdiqlə</button>
+                        <button type="button" class="az-btn az-btn-danger az-btn-sm"><i class="fa-regular fa-trash-can" aria-hidden="true"></i> Sil</button>
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Əvvəlki</button>
+                        <button type="button" class="az-btn az-btn-ghost az-btn-sm">Növbəti <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="az-card demo-sec">
+                <div class="az-card-h"><h2><i class="fa-solid fa-circle-dot" aria-hidden="true"></i> İkon düymələri</h2></div>
+                <div class="az-card-b">
+                    <p class="demo-where"><b>Harada:</b> başlıq (tema, zəng, menyu), admin sətirləri (redaktə, sil), cədvəlin oxları.</p>
+                    <div class="demo-row">
+                        <button type="button" class="az-icon-btn" aria-label="Redaktə et"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                        <button type="button" class="az-icon-btn is-danger" aria-label="Sil"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></button>
+                        <button type="button" class="az-icon-btn" aria-label="Əvvəlki gün"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                        <button type="button" class="az-icon-btn" aria-label="Növbəti gün"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                        <button type="button" class="az-mnav-theme" data-theme-toggle>
+                            <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                            <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                            <span class="az-when-light">Tünd tema</span>
+                            <span class="az-when-dark">Açıq tema</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="az-card demo-sec">
+                <div class="az-card-h"><h2><i class="fa-solid fa-sliders" aria-hidden="true"></i> Tablar və çiplər</h2></div>
+                <div class="az-card-b">
+                    <p class="demo-where"><b>Harada:</b> həftə seçimi, elanların növü, kateqoriyalar.</p>
+                    <div class="az-tabs az-week-tabs" role="group" aria-label="Həftə seçimi" data-demo-tabs>
+                        <button type="button" class="az-tab is-on" aria-pressed="true">Üst həftə <em>bu həftə</em></button>
+                        <button type="button" class="az-tab" aria-pressed="false">Alt həftə</button>
+                        <button type="button" class="az-tab" aria-pressed="false">Hamısı</button>
+                    </div>
+                    <div class="az-chips" role="group" aria-label="Kateqoriya" data-demo-tabs>
+                        <button type="button" class="az-chip is-on" aria-pressed="true">Bütün kateqoriyalar</button>
+                        <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Tədris</button>
+                        <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-book" aria-hidden="true"></i> Kitab</button>
+                        <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-house" aria-hidden="true"></i> Yaşayış</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="az-card demo-sec">
+                <div class="az-card-h"><h2><i class="fa-solid fa-spinner" aria-hidden="true"></i> Vəziyyətlər</h2></div>
+                <div class="az-card-b">
+                    <p class="demo-where"><b>Harada:</b> giriş/qeydiyyat, elan yaratmaq, profil — göndərmə və nəticə.</p>
+                    <form class="demo-form" data-demo-form onsubmit="return false">
+                        <label class="az-field">
+                            <span class="az-label">Ad, soyad</span>
+                            <input class="az-input" value="Rəşid Məmmədov" />
+                        </label>
+                        <div class="demo-row">
+                            <button type="submit" class="az-btn"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i> Yadda saxla</button>
+                            <button type="button" class="az-btn az-btn-ghost" data-demo-copy><i class="fa-regular fa-copy" aria-hidden="true"></i> <span>Linki kopyala</span></button>
+                        </div>
+                        <p class="demo-status" role="status" data-demo-status></p>
+                    </form>
+                </div>
+            </section>
+
+            <section class="az-card demo-sec">
+                <div class="az-card-h"><h2><i class="fa-solid fa-list" aria-hidden="true"></i> Siyahı sətirləri</h2></div>
+                <div class="az-card-b">
+                    <p class="demo-where"><b>Harada:</b> ana səhifənin «Tez keçidlər»i (telefon), menyu.</p>
+                    <ul class="az-linklist">
+                        <li>
+                            <a href="#">
+                                <i class="fa-regular fa-file-pdf ic" aria-hidden="true"></i>
+                                <span class="tx"><b>Cədvəli PDF kimi yüklə</b><small>844A5 · A4, çap üçün</small></span>
+                                <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#">
+                                <i class="fa-solid fa-cloud ic" aria-hidden="true"></i>
+                                <span class="tx"><b>Bulud</b><small>Dərs materialları və sərbəst işlər</small></span>
+                                <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="az-card demo-sec">
+                <div class="az-card-h"><h2><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Kartlar</h2></div>
+                <div class="az-card-b az-feed">
+                    <a class="az-ann is-official is-pinned" href="#">
+                        <span class="az-ann-icon tone-pri" aria-hidden="true"><i class="fa-solid fa-building-columns"></i></span>
+                        <span class="az-ann-main">
+                            <span class="az-ann-tags"><span class="az-pill pri"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Sancaqlanıb</span><span class="az-pill ok">Rəsmi</span></span>
+                            <b class="az-ann-title">Payız semestri üzrə imtahan cədvəli açıqlandı</b>
+                            <span class="az-ann-meta"><span class="az-av az-av-xs" aria-hidden="true">TŞ</span><span>Tədris şöbəsi</span><span class="az-dot" aria-hidden="true"></span><time>2 saat əvvəl</time></span>
+                        </span>
+                        <span class="az-ann-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                    </a>
+                    <a class="az-ann is-student" href="#">
+                        <span class="az-ann-icon tone-acc" aria-hidden="true"><i class="fa-solid fa-book"></i></span>
+                        <span class="az-ann-main">
+                            <span class="az-ann-tags"><span class="az-pill acc">Kitab</span></span>
+                            <b class="az-ann-title">«Nəzəri mexanika» dərsliyi satılır — 15 ₼</b>
+                            <span class="az-ann-meta"><span class="az-av az-av-xs" aria-hidden="true">LH</span><span>Leyla H.</span><span class="az-dot" aria-hidden="true"></span><span>640A2</span></span>
+                        </span>
+                        <span class="az-ann-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <!-- Narıncı düymə göy fonda (Home.razor CTA) -->
+        <section class="az-cta demo-cta">
+            <div>
+                <h2>Satmaq, tapmaq və ya elan etmək istəyirsən?</h2>
+                <p>Narıncı düymə göy fonda — başlıqdakı «Elan yarat» ilə eyni.</p>
+            </div>
+            <a class="az-btn az-btn-lg" href="#"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+        </section>
+    </main>
+
+    <footer class="az-footer">
+        <div class="az-footer-bottom">
+            <p>&copy; 2026 AZMİU Tələbə Portalı</p>
+            <p><a href="#">Məxfilik</a> · <a href="#">Qaydalar</a> · <a href="#">Əlaqə</a></p>
+        </div>
+    </footer>
+
+    <!-- ===== yalnız prototip: idarə paneli ===== -->
+    <details class="proto-panel" open>
+        <summary><span class="k">Düymələr</span><span class="v" data-proto-summary></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+        <div class="proto-body">
+            <div class="proto-seg" role="group" aria-label="Versiya">
+                <button type="button" data-proto-btn="A">A<small>Sakit</small></button>
+                <button type="button" data-proto-btn="B">B<small>Qalxan</small></button>
+                <button type="button" data-proto-btn="C">C<small>Parıltı</small></button>
+                <button type="button" data-proto-btn="D">D<small>Toxunuş</small></button>
+            </div>
+            <p class="proto-desc" data-proto-desc></p>
+            <div class="proto-foot">
+                <label><input type="checkbox" data-proto-reduce /> Hərəkəti azalt</label>
+            </div>
+            <p class="proto-note">Sınayın: siçanı gətirin, basıb saxlayın, Tab ilə gəzin, «Yadda saxla» və «Linki kopyala».</p>
+        </div>
+    </details>
+
+    <script src="/wwwroot/js/app.js"></script>
+    <script src="duymeler.js"></script>
+</body>
+
+</html>

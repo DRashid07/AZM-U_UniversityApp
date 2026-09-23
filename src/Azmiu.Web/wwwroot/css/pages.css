@@ -1181,7 +1181,8 @@
     }
 
     body { background: #fff !important; }
-    .az-header, .az-footer, .az-mnav, .az-mnav-scrim, .az-sched-tools, .az-sched-export, .az-alert,
+    .az-header, .az-footer, .az-topbar, .az-sitenav, .az-mnav-scrim, .az-skip, .az-crumbs, .az-jump,
+    .az-sched-tools, .az-sched-export, .az-alert,
     .az-sched-hero .az-week, .az-sched-stats, #blazor-error-ui, #components-reconnect-modal { display: none !important; }
     .az-print-only { display: block; }
     .az-page { padding: 0 !important; max-width: none; }
@@ -1772,186 +1773,421 @@ fieldset:disabled .az-image-drop, fieldset:disabled .az-file-btn { cursor: not-a
     .az-site-actions { width: 100%; justify-content: flex-end; }
 }
 
-/* ==================== TELEFON (≤ 720 px) — design/mobil ====================
- * «İndi gedən dərs» kartı, günlər lenti, cədvəlin bir gün görünüşü, elan lenti və üzən düymə.
+/* ==================== TELEFON (≤ 720 px) — design/mobil-sayt ====================
+ * Səhifələr sənəd kimi yuxarıdan aşağı oxunur: tam enli zolaqlar, başlıqlı bölmələr, «indi gedən dərs» nazik
+ * canlı zolaqdır, cədvəl bütün həftədir və yuxarıda «günə keç» linkləri var, elanlar xəbər siyahısıdır.
  * Çapa qarışmasın deyə qaydalar `screen` üçündür; masaüstündə heç nə dəyişmir.
  * ========================================================================== */
 
 /* Yalnız telefonda olan bloklar */
 .az-now,
-.az-daystrip,
-.az-day-nav { display: none; }
+.az-quicklinks,
+.az-finder,
+.az-jump { display: none; }
 
-/* ===== «indi gedən dərs» kartı ===== */
-.az-now {
-    position: relative;
-    overflow: hidden;
-    padding: 15px 17px 16px;
-    margin-bottom: 14px;
-    border-radius: 22px;
-    background: var(--az-pill-bg);
-    color: #fff;
-    box-shadow: var(--az-pill-shadow);
-}
-
-.az-now-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.az-now-top .az-pill { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .26); color: #fff; }
-.az-now-top .az-pill i { color: var(--az-ok-ink); font-size: 8px; }
-.az-now-left { font-size: 12.5px; font-weight: 700; color: rgba(255, 255, 255, .78); font-variant-numeric: tabular-nums; }
-.az-now-subject { display: block; font-family: var(--kd-display); font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
-
-.az-now-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-    margin-top: 7px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, .8);
-}
-
-.az-now-meta i { margin-right: 5px; opacity: .75; }
-
-.az-now-bar { height: 5px; margin-top: 12px; border-radius: 3px; background: rgba(255, 255, 255, .18); overflow: hidden; }
-.az-now-bar i { display: block; height: 100%; border-radius: 3px; background: var(--az-orange); transition: width var(--motion-base); }
-
-.az-now-next {
-    display: flex;
+/* «Bütün həftənin cədvəli →» — bölmənin sonundakı alt xətli link (bütün ölçülərdə; telefonda tam endə) */
+.az-more {
+    display: inline-flex;
     align-items: center;
-    gap: 9px;
-    margin: 12px -17px -16px;
-    padding: 11px 17px;
-    background: rgba(255, 255, 255, .07);
-    border-top: 1px solid rgba(255, 255, 255, .12);
-    font-size: 13px;
-}
-
-.az-now-next span { color: rgba(255, 255, 255, .66); font-weight: 700; }
-.az-now-next b { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.az-now-next em { font-style: normal; font-weight: 800; color: var(--az-orange); font-variant-numeric: tabular-nums; }
-
-/* Dərs getmirsə kart sakit variantdadır (adi kart rəngləri) */
-.az-now.is-quiet { background: var(--az-surface); color: var(--kd-ink); border: 1px solid var(--kd-line); box-shadow: var(--az-shadow-soft); }
-.az-now.is-quiet .az-now-subject { font-size: 19px; }
-.az-now.is-quiet .az-now-meta { color: var(--kd-body); }
-.az-now.is-quiet .az-now-meta i { color: var(--kd-muted); opacity: 1; }
-.az-now.is-quiet .az-now-left { color: var(--kd-muted); }
-.az-now.is-quiet .az-now-top .az-pill { background: var(--kd-tint-strong); border-color: transparent; color: var(--az-on-tint); }
-.az-now.is-quiet .az-now-top .az-pill i { color: currentColor; }
-.az-now.is-quiet .az-now-next { background: var(--kd-tint); border-top-color: var(--kd-line); }
-.az-now.is-quiet .az-now-next span { color: var(--kd-muted); }
-.az-now.is-quiet .az-now-next em { color: var(--az-accent-display); }
-
-/* ===== günlər lenti ===== */
-.az-daystrip {
-    gap: 6px;
-    margin-bottom: 12px;
-    padding: 2px 2px 4px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-}
-
-.az-daystrip::-webkit-scrollbar { display: none; }
-
-.az-daystrip-day {
-    flex: 1 1 auto;
-    min-width: 46px;
-    scroll-snap-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 8px 4px 7px;
-    border: 1px solid var(--kd-line);
-    border-radius: 14px;
-    background: var(--az-surface);
-    color: var(--kd-body);
-    font-size: 11.5px;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 14.5px;
     font-weight: 700;
+    color: var(--kd-primary-ink);
 }
 
-.az-daystrip-day b { font-family: var(--kd-display); font-size: 17px; font-weight: 700; color: var(--kd-ink); line-height: 1.1; }
-.az-daystrip-day .dots { display: flex; gap: 3px; height: 5px; margin-top: 3px; }
-.az-daystrip-day .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--kd-primary); opacity: .45; }
-.az-daystrip-day.is-today { border-color: color-mix(in srgb, var(--kd-primary) 40%, transparent); }
-.az-daystrip-day.is-today b::after { content: ""; display: block; width: 4px; height: 4px; margin: 2px auto 0; border-radius: 50%; background: var(--az-orange); }
-.az-daystrip-day.is-on { background: var(--kd-primary); border-color: transparent; color: rgba(255, 255, 255, .8); }
-.az-daystrip-day.is-on b { color: #fff; }
-.az-daystrip-day.is-on b::after { background: #fff; }
-.az-daystrip-day.is-on .dots i { background: #fff; opacity: .7; }
-.az-daystrip-day.is-off { opacity: .55; }
+.az-more span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.az-more:hover { color: var(--kd-primary-ink); }
+.az-more:hover span { text-decoration-color: currentColor; }
+.az-more i { font-size: 12px; }
+
+@keyframes azLive {
+    50% { opacity: .35; }
+}
 
 @media screen and (max-width: 720px) {
-    .az-now { display: block; }
-    .az-daystrip { display: flex; }
+    /* Başlıqdan sonra az boşluq; ana səhifədə zolaqlar birbaşa başlığa dayanır */
+    .az-page { padding: 14px 16px 40px; }
+    .az-page.az-home { padding-top: 0; }
 
-    /* ===== ana səhifə ===== */
-    /* Telefonda sıra dəyişir: indiki dərs, günlər lenti və bugünkü dərslər hero karuselindən əvvəl gəlir.
-       Qalan bloklar (karusel, elan lentləri, «Haqqımızda», CTA) sənəddəki sırada qalır — order: 0. */
+    .az-block-h { display: grid; gap: 4px; margin-bottom: 14px; }
+    .az-block-h h2 { font-family: var(--kd-display); font-size: 23px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+    .az-block-h p { font-size: 14px; line-height: 1.55; color: var(--kd-body); }
+
+    /* ===== ana səhifə =====
+       Yalnız «indi» zolağı və xəbərdarlıqlar yuxarı çıxır, qalan bloklar sənəddəki sırasındadır. */
     .az-home { display: flex; flex-direction: column; }
-    .az-home > .az-now { order: -3; }
-    .az-home > .az-daystrip { order: -2; }
-    .az-home > .az-today { order: -1; }
-    .az-home > .az-alert, .az-home > .az-group-missing, .az-home > .az-pending-approval { order: -4; }
+    .az-home > .az-now { order: -5; }
+    .az-home > .az-alert,
+    .az-home > .az-group-missing,
+    .az-home > .az-pending-approval { order: -4; margin-top: 14px; }
 
-    .az-today { margin-bottom: 16px; }
-    .az-today .az-card-h { gap: 6px; }
+    /* Hero tam enli ağ zolaqdır; karusel telefonda dayanır (app.js) — elan slaydları aşağıdakı lentdə onsuz da var.
+       Həftə kartı gizlənir: həftənin növü üst zolaqdadır. */
+    .az-hero-card {
+        margin: 0 -16px;
+        padding: 26px 16px 30px;
+        border-width: 0 0 1px;
+        border-radius: 0;
+        box-shadow: none;
+    }
 
-    /* ===== cədvəl: alətlər yığcam, bir gün görünür ===== */
-    /* Sıra: başlıq → günlər lenti → seçilmiş gün → alətlər → ixrac → izah.
-       Dərsə baxmaq üçün fakültə/qrup seçimindən və PDF düymələrindən yuxarı sürüşmək lazım gəlmir. */
-    .az-sched { display: flex; flex-direction: column; }
-    .az-sched > .az-sched-hero { order: -3; }
-    .az-sched > .az-daystrip { order: -2; }
-    .az-sched > .az-days { order: -1; }
-    .az-sched > .az-alert, .az-sched > .az-group-missing { order: -4; }
+    .az-hero-card .az-hero { display: block; }
+    .az-hero-card .az-hero-side,
+    .az-hero-card .az-carousel-nav,
+    .az-hero-card .az-slide:not(:first-child) { display: none; }
+    .az-hero-card .az-slide:first-child { opacity: 1; visibility: visible; transform: none; }
+    .az-hero-card .az-hero-text h1 { font-size: 30px; margin: 14px 0 10px; }
+    .az-hero-card .az-hero-actions { flex-direction: row; margin-top: 20px; }
+    .az-hero-card .az-hero-actions .az-btn { flex: 1 1 0; min-width: 0; padding-inline: 12px; }
+    .az-hero-mark { width: 220px; height: auto; right: -56px; top: 14px; }
 
-    /* Həftə kartı yığcamdır: həftənin növü başlıqdakı nişanda onsuz da görünür */
-    .az-sched-hero .az-week { padding: 14px 16px; }
-    .az-sched-hero .az-week-main { margin: 10px 0 0; }
-    .az-sched-hero .az-week-glyph { width: 46px; height: 46px; border-radius: 14px; font-size: 19px; }
-    .az-sched-hero .az-week-type { font-size: 24px; }
-    .az-sched-hero .az-week-foot { display: none; }
-    .az-sched-stats { display: none; }
+    /* ===== «indi gedən dərs» — başlığın altında nazik canlı zolaq =====
+       Geri sayım app.js-in initNowCard()-ıdır (serverin verdiyi dəqiqədən). */
+    .az-now {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 12px;
+        margin: 0 -16px;
+        padding: 10px 16px 0;
+        border-bottom: 1px solid color-mix(in srgb, var(--az-ok) 28%, transparent);
+        background: var(--az-ok-tint);
+        color: var(--kd-ink);
+    }
 
-    /* Etiketlər gizlənir — seçimlərin aria-label-i var, telefonda yer qiymətlidir */
-    .az-sched-tools { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; margin-bottom: 12px; }
-    .az-sched-tools .az-label { display: none; }
-    .az-sched-tools .az-field:nth-of-type(3) { grid-column: 1 / -1; }
-    .az-sched-mine { grid-column: 1 / -1; }
-    .az-sched-hero { gap: 12px; }
-    .az-sched-hero .az-eyebrow { display: none; }
-    .az-sched-hero h1 { font-size: 28px; }
-    .az-sched-title p { font-size: 13.5px; }
+    .az-now-top { display: contents; }
 
-    /* Altı kart yerinə lentdən seçilən bir gün (is-on sinfini Blazor verir) */
-    .az-days { display: block; }
-    .az-days > .az-day { display: none; }
-    .az-days > .az-day.is-on { display: block; }
-    .az-day-nav { display: flex; gap: 6px; }
-    .az-day-nav .az-icon-btn { width: 34px; height: 34px; border-radius: 11px; font-size: 12px; }
-    .az-day-b { touch-action: pan-y; }
-    .az-legend { margin-top: 14px; font-size: 12.5px; }
+    .az-now-top .az-pill {
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: start;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--az-ok-ink);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
 
-    /* Dərs sətri: saat sütunu daralır, «para» nişanı gizlənir */
+    .az-now-top .az-pill i { color: var(--az-ok); font-size: 8px; animation: azLive 1.6s ease-in-out infinite; }
+    .az-now-left { grid-column: 2; grid-row: 1; font-size: 12.5px; font-weight: 700; color: var(--az-ok-ink); font-variant-numeric: tabular-nums; }
+
+    .az-now-subject {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin-top: 2px;
+        font-family: var(--kd-display);
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .az-now-meta {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        margin-top: 2px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--kd-body);
+    }
+
+    .az-now-meta i { margin-right: 5px; color: var(--kd-muted); }
+    .az-now-next { display: none; }
+
+    .az-now-bar { grid-column: 1 / -1; grid-row: 4; height: 3px; margin: 10px -16px 0; background: color-mix(in srgb, var(--az-ok) 16%, transparent); overflow: hidden; }
+    .az-now-bar i { display: block; height: 100%; background: var(--az-ok); transition: width var(--motion-base); }
+
+    /* Dərs hələ başlamayıb: eyni zolaq göy tonda, irəliləmə xətti yoxdur */
+    .az-now.is-quiet { padding-bottom: 11px; border-bottom-color: var(--kd-line); background: var(--kd-tint); }
+    .az-now.is-quiet .az-now-top .az-pill,
+    .az-now.is-quiet .az-now-left { color: var(--kd-primary-ink); }
+    .az-now.is-quiet .az-now-top .az-pill i { animation: none; }
+
+    /* ===== «Bu günün dərsləri» — kart yox, başlıqlı bölmə + cədvəl sətirləri ===== */
+    .az-home > .az-today { margin: 0; padding: 28px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .az-today .az-card-h { flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 0 12px; border: 0; }
+    .az-today .az-card-h h2 { font-family: var(--kd-display); font-size: 23px; letter-spacing: -.02em; }
+    .az-today .az-card-h h2 i { display: none; }
+    .az-today .az-card-b { padding: 0; }
+    .az-today .az-state { border: 1px solid var(--kd-line); border-radius: 14px; background: var(--az-surface); }
+    .az-more { display: flex; justify-content: space-between; min-height: 48px; margin-top: 4px; padding: 0 2px; }
+
+    /* ===== tez keçidlər (daxil olmuş) və «qrupunun cədvəlini tap» (qonaq) ===== */
+    .az-quicklinks,
+    .az-finder { display: block; padding-top: 22px; }
+
+    .az-finder-form { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--kd-line); border-radius: 14px; background: var(--az-surface); }
+    .az-finder-form .az-btn { width: 100%; }
+
+    /* ===== elan lentləri — tam enli ağ zolaqlar, başlıq solda, «Hamısı» sağda ===== */
+    .az-home-grid { gap: 10px; margin: 30px -16px 0; }
+    .az-home-grid .az-card { border-width: 1px 0; border-radius: 0; box-shadow: none; }
+    .az-home-grid .az-card-h { flex-wrap: nowrap; padding: 20px 16px 6px; border: 0; }
+    .az-home-grid .az-card-h h2 { font-family: var(--kd-display); font-size: 21px; letter-spacing: -.02em; }
+    .az-home-grid .az-card-h h2 i { display: none; }
+    .az-home-grid .az-card-h .az-link { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+    .az-home-grid .az-card-b { padding: 0 0 6px; }
+    .az-home-grid .az-state { padding: 22px 16px; }
+
+    .az-cta { margin: 30px -16px 0; padding: 28px 16px; border-radius: 0; }
+
+    /* ===== dərs sətri: günün dərsləri bir ağ blokda, aralarında xətt, solda növün rəngli zolağı ===== */
     .az-lesson { grid-template-columns: 54px minmax(0, 1fr); gap: 10px; padding: 11px 12px 11px 13px; }
+
+    .az-today-list,
+    .az-day-b {
+        display: block;
+        padding: 0;
+        border: 1px solid var(--kd-line);
+        border-radius: 14px;
+        background: var(--az-surface);
+        overflow: hidden;
+    }
+
+    .az-today-list > .az-lesson + .az-lesson,
+    .az-day-b > .az-lesson + .az-lesson { border-top: 1px solid var(--kd-line); }
+
+    .az-today-list > .az-lesson,
+    .az-day-b > .az-lesson {
+        grid-template-columns: 54px minmax(0, 1fr);
+        gap: 12px;
+        padding: 13px 14px 13px 16px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .az-lesson::before { top: 0; bottom: 0; border-radius: 0; }
+    .az-lesson.is-now { background: color-mix(in srgb, var(--az-ok) 8%, var(--az-surface)); box-shadow: none; }
+    .az-lesson.is-now::before { width: 4px; background: var(--az-ok); }
+    .az-lesson.is-dim { opacity: 1; }
+    .az-lesson.is-dim .az-lesson-body,
+    .az-lesson.is-dim .az-lesson-time { opacity: .55; }
+
     .az-lesson-time b { font-size: 15.5px; }
     .az-lesson-time em { display: none; }
-    .az-lesson-subject { font-size: 15px; }
-    .az-lesson-meta { font-size: 12.5px; }
+    .az-lesson-subject { font-size: 15.5px; font-weight: 700; }
+    .az-lesson-meta { font-size: 13px; }
+
+    /* Dərsin növü nişan yox, rəngli kiçik başlıqdır */
+    .az-lesson-tags { gap: 4px 8px; margin-bottom: 3px; }
+    .az-lesson-type { padding: 0; border: 0; background: none; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .az-lesson.type-lecture .az-lesson-type { color: var(--kd-primary-ink); }
+    .az-lesson.type-seminar .az-lesson-type { color: var(--az-ok-ink); }
+    .az-lesson.type-laboratory .az-lesson-type { color: var(--kd-accent-ink); }
+    .az-lesson-tags .az-pill:not(.az-lesson-type) { padding: 1px 8px; font-size: 10.5px; }
+
+    /* ===== cədvəl ===== */
+    .az-sched-hero { display: block; margin-bottom: 16px; }
+    .az-sched-hero .az-eyebrow { display: none; }
+    .az-sched-title h1 { font-size: 30px; margin: 0 0 2px; }
+    .az-sched-title p { font-size: 14.5px; }
+
+    /* Rəqəmlər ayrı bloklar yox, bir sətir mətndir */
+    .az-sched-stats { display: flex; gap: 2px 14px; margin-top: 8px; }
+    .az-sched-stats > div { display: inline-flex; align-items: baseline; gap: 5px; padding: 0; border: 0; }
+    .az-sched-stats b { font-family: var(--kd-sans); font-size: 14px; font-weight: 800; }
+    .az-sched-stats span { font-size: 13px; }
+
+    /* Həftə kartı — sayt qeydi (callout): solda rəngli xətt, açıq fon */
+    .az-sched-hero .az-week {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 12px;
+        row-gap: 1px;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 0;
+        border-left: 4px solid var(--tone);
+        border-radius: 4px 12px 12px 4px;
+        background: var(--tone-tint);
+        box-shadow: none;
+    }
+
+    .az-sched-hero .az-week::before { display: none; }
+    .az-sched-hero .az-week-main { display: contents; }
+
+    .az-sched-hero .az-week-glyph {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        align-self: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        font-size: 14px;
+        background: var(--az-surface);
+    }
+
+    .az-sched-hero .az-week-main > div { grid-column: 2; grid-row: 1; }
+    .az-sched-hero .az-week-type { display: inline; font-size: 17px; letter-spacing: -.01em; }
+    .az-sched-hero .az-week-num { display: inline; margin: 0 0 0 6px; font-size: 13px; }
+    .az-sched-hero .az-week-top { grid-column: 2; grid-row: 2; }
+    .az-sched-hero .az-week-holiday { grid-column: 1 / -1; margin: 8px 0 0; }
+    .az-sched-hero .az-week-kicker,
+    .az-sched-hero .az-week-foot { display: none; }
+    .az-sched-hero .az-week-range { font-size: 12.5px; font-weight: 600; color: var(--kd-body); }
+
+    /* Seçim forması: etiketlər görünür. Fakültə və qrup tam endə, etiket solda — yan-yana qoyanda
+       «İnşaat-texnologiya» 16 px-lik seçimə sığmır. Həftə seçimi bütün endədir (sahələr label, label, div). */
+    .az-sched-tools { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; margin-bottom: 12px; border-radius: 14px; }
+    .az-sched-tools label.az-field { grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 10px; }
+    .az-sched-tools > div.az-field { grid-column: 1 / -1; margin-top: 4px; }
+    .az-sched-tools .az-label { display: block; font-size: 13px; }
+    .az-sched-mine { grid-column: 1 / -1; }
+
+    /* İxrac: açılan menyu düymənin altında adi siyahıdır, ekrana sığır */
+    .az-sched-export { margin: 0 0 18px; }
+    .az-sched-export .az-btn { min-height: 40px; }
+    .az-export-menu.az-dropdown { width: min(340px, calc(100vw - 32px)); min-width: 0; }
+
+    /* ===== günə keç: yapışqan lövbər linkləri (başlığın altında) ===== */
+    .az-jump {
+        display: block;
+        position: sticky;
+        top: var(--az-head-h);
+        z-index: 200;
+        margin: 0 -16px 18px;
+        border-bottom: 1px solid var(--kd-line);
+        background: color-mix(in srgb, var(--az-bg) 94%, transparent);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+
+    .az-jump ol { list-style: none; margin: 0; padding: 0 6px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+
+    .az-jump a {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        padding: 8px 0 10px;
+        color: var(--kd-muted);
+        font-size: 11.5px;
+        font-weight: 700;
+    }
+
+    .az-jump a b { font-family: var(--kd-display); font-size: 16px; font-weight: 700; color: var(--kd-ink); line-height: 1.1; }
+    .az-jump a.is-today span { color: var(--kd-accent-ink); }
+    .az-jump a.is-off b { color: var(--kd-muted); }
+    .az-jump a:hover b { color: var(--kd-primary-ink); }
+    .az-jump a:focus-visible { outline: 2px solid var(--kd-primary); outline-offset: -2px; border-radius: 8px; }
+
+    /* Oxunan gün (app.js-in izləyicisi aria-current="location" qoyur) */
+    .az-jump a[aria-current="location"],
+    .az-jump a[aria-current="location"] b { color: var(--kd-primary-ink); }
+
+    .az-jump a[aria-current="location"]::after {
+        content: "";
+        position: absolute;
+        left: 22%;
+        right: 22%;
+        bottom: -1px;
+        height: 3px;
+        border-radius: 3px 3px 0 0;
+        background: var(--az-orange);
+    }
+
+    /* ===== günlər alt-alta: başlıq + dərslər bloku ===== */
+    .az-days { display: grid; gap: 26px; }
+
+    .az-day {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        scroll-margin-top: calc(var(--az-head-h) + 62px);
+    }
+
+    .az-day:focus { outline: none; }
+    .az-day.is-today { box-shadow: none; }
+    .az-day-h { justify-content: flex-start; gap: 10px; padding: 0 2px 10px; border: 0; background: none; }
+    .az-day-h > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+    .az-day-h b { margin: 0; font-size: 19px; }
+    .az-day-h div span { font-size: 13px; }
+    .az-day-h > em,
+    .az-day-h > .az-pill { margin-left: auto; }
+    .az-day.is-today .az-day-b { border-color: color-mix(in srgb, var(--kd-primary) 45%, var(--kd-line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--kd-primary) 10%, transparent); }
+    .az-day.is-empty .az-day-b { background: var(--az-surface); }
+    .az-day-empty { padding: 16px; text-align: left; }
+    .az-day-off { margin: 10px; }
+    .az-legend { margin-top: 22px; font-size: 12.5px; }
 
     /* ===== elanlar ===== */
-    /* Başlıq yığcamdır: «eyebrow» h1-i təkrarlayır, saylar tablardadır, «Elan yarat» üzən düymədədir */
-    .az-list-hero { gap: 10px; margin-bottom: 12px; }
-    .az-list-hero .az-eyebrow, .az-list-hero > div > p { display: none; }
-    .az-list-hero h1 { font-size: 27px; margin: 0; }
-    .az-list-hero-side .az-btn, .az-list-hero-side .az-stats { display: none; }
+    /* Başlıq: h1 + izah + saylar bir sətir mətndə + adi «Elan yarat» düyməsi */
+    .az-list-hero { display: block; margin-bottom: 16px; }
+    .az-list-hero .az-eyebrow { display: none; }
+    .az-list-hero h1 { font-size: 30px; margin: 0 0 6px; }
+    .az-list-hero > div > p { font-size: 15px; line-height: 1.6; }
 
-    /* Tablar və kateqoriya çipləri sətirlərə bölünmür — üfüqi lentdir */
-    .az-list-tools .az-tabs { width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .az-list-hero-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 14px; }
+    .az-list-hero-side .az-stats { gap: 2px 14px; margin: 0; }
+    .az-list-hero-side .az-stats > div { display: inline-flex; align-items: baseline; gap: 5px; padding: 0; border: 0; }
+    .az-list-hero-side .az-stats b { font-family: var(--kd-sans); font-size: 14px; font-weight: 800; }
+    .az-list-hero-side .az-stats span { font-size: 13px; }
+    .az-list-hero-note { font-size: 13.5px; color: var(--kd-body); }
+    .az-list-hero-note a { color: var(--kd-primary-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+    /* Axtarış birinci, sonra alt xətli tablar (saytlardakı kimi), sonra kateqoriya çipləri */
+    .az-list-tools { gap: 12px; }
+    .az-list-tools-row { flex-direction: column; gap: 12px; }
+    .az-list-tools-row .az-search { order: -1; min-width: 0; }
+
+    .az-list-tools .az-tabs {
+        display: flex;
+        gap: 20px;
+        width: calc(100% + 32px);
+        max-width: none;
+        margin: 0 -16px;
+        padding: 0 16px;
+        border: 0;
+        border-bottom: 1px solid var(--kd-line);
+        border-radius: 0;
+        background: none;
+        scrollbar-width: none;
+    }
+
     .az-list-tools .az-tabs::-webkit-scrollbar { display: none; }
 
+    .az-list-tools .az-tab {
+        position: relative;
+        padding: 12px 0 11px;
+        border-radius: 0;
+        background: none;
+        color: var(--kd-body);
+        font-size: 14.5px;
+    }
+
+    .az-list-tools .az-tab i { display: none; }
+    .az-list-tools .az-tab em { padding: 0; background: none; color: var(--kd-muted); font-size: 12.5px; }
+    .az-list-tools .az-tab:hover { background: none; color: var(--kd-ink); }
+
+    :root .az-list-tools .az-tab.is-on,
+    :root[data-theme="dark"] .az-list-tools .az-tab.is-on { background: none; color: var(--kd-ink); }
+    :root .az-list-tools .az-tab.is-on em { background: none; color: var(--kd-primary-ink); }
+
+    .az-list-tools .az-tab.is-on::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 3px;
+        border-radius: 3px 3px 0 0;
+        background: var(--az-orange);
+    }
+
+    /* Kateqoriya çipləri sətirlərə bölünmür — üfüqi lentdir */
     .az-chips {
         flex-wrap: nowrap;
         overflow-x: auto;
@@ -1964,40 +2200,52 @@ fieldset:disabled .az-image-drop, fieldset:disabled .az-file-btn { cursor: not-a
     .az-chips::-webkit-scrollbar { display: none; }
     .az-chips .az-chip { flex: 0 0 auto; scroll-snap-align: start; min-height: 36px; }
 
-    .az-ann { grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 13px 13px 13px 15px; border-radius: 15px; }
-    .az-ann-icon { width: 36px; height: 36px; font-size: 14px; border-radius: 11px; }
-    .az-ann-title { font-size: 15px; }
-    .az-ann-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    /* Şəkil mətnin altında tam enlidir (sağdakı 52 px-lik lövhədə heç nə seçilmirdi) */
-    .az-ann-thumb { grid-column: 2; width: 100%; height: 132px; border-radius: 12px; overflow: hidden; }
-    .az-ann-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    /* ===== elan lenti — xəbər siyahısı: kart yox, tam enli ağ zolaqda sətirlər ===== */
+    .az-feed { gap: 0; }
 
-    /* ===== üzən «Elan yarat» ===== */
-    .az-fab {
-        position: fixed;
-        right: 16px;
-        bottom: calc(var(--az-tabbar-h) + var(--az-safe-b) + 14px);
-        z-index: 470;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 48px;
-        padding: 0 18px;
-        border: 0;
-        border-radius: 999px;
-        background: var(--az-orange);
-        color: var(--kd-deep);
-        font-size: 14.5px;
-        font-weight: 800;
-        box-shadow: 0 12px 26px rgba(14, 42, 87, .28);
-        transition: transform .22s var(--ease-standard), opacity .22s var(--ease-standard);
+    .az-feed:not(.az-card-b) {
+        margin: 0 -16px;
+        border-block: 1px solid var(--kd-line);
+        background: var(--az-surface);
     }
 
-    .az-fab i { font-size: 14px; }
-    /* Aşağı sürüşəndə kiçilib yalnız ikon qalır ki, siyahını örtməsin */
-    html[data-chrome="hidden"] .az-fab span { display: none; }
-    html[data-chrome="hidden"] .az-fab { padding: 0; width: 48px; justify-content: center; }
-    .az-mnav-open .az-fab { opacity: 0; transform: translateY(10px); pointer-events: none; }
+    .az-ann {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 16px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .az-ann.is-compact { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+    .az-ann + .az-ann { border-top: 1px solid var(--kd-line); }
+    .az-ann:hover { transform: none; box-shadow: none; background: var(--kd-tint); }
+    .az-ann-icon,
+    .az-ann-go { display: none; }
+    .az-ann::before { top: 0; bottom: 0; width: 4px; border-radius: 0; }
+
+    /* Nişanlar kiçik böyük hərfli başlıq sətridir: SANCAQLANIB · RƏSMİ · TƏDRİS */
+    .az-ann-tags { gap: 2px 0; }
+    /* Uzun fakültə adı («İnformasiya texnologiyaları və idarəetmə fakültəsi») böyük hərflə ekrandan enlidir — sətrə keçir */
+    .az-ann-tags .az-pill { min-width: 0; padding: 0; border: 0; background: none; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; white-space: normal; }
+    .az-ann-tags .az-pill + .az-pill::before { content: "·"; margin: 0 7px; color: var(--kd-muted); letter-spacing: 0; }
+    .az-ann-tags .az-pill i { font-size: 9px; }
+
+    .az-ann-title { font-family: var(--kd-display); font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; }
+    .az-ann.is-compact .az-ann-title { font-size: 16px; }
+    .az-ann:hover .az-ann-title,
+    .az-ann:focus-visible .az-ann-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+    .az-ann:focus-visible { outline: 2px solid var(--kd-primary); outline-offset: -2px; }
+    .az-ann-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* Şəkil başlığın üstündə, tam endə */
+    .az-ann-thumb { grid-column: 1; grid-row: 1; width: 100%; height: auto; aspect-ratio: 2 / 1; border-radius: 10px; overflow: hidden; }
+    .az-ann-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* Səhifələmə: «‹ Əvvəlki · Səhifə 1 / 9 · Növbəti ›» — kənarlarda */
+    .az-pager { justify-content: space-between; margin-top: 16px; }
 
     /* ===== formalar ===== */
     /* 16 px-dən kiçik input Safari-də səhifəni yaxınlaşdırır (zoom) */
@@ -2005,4 +2253,8 @@ fieldset:disabled .az-image-drop, fieldset:disabled .az-file-btn { cursor: not-a
     .az-textarea { min-height: 120px; }
     .az-btn { min-height: 44px; }
     .az-btn-sm { min-height: 38px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .az-now-top .az-pill i { animation: none; }
 }

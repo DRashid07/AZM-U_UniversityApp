@@ -1,0 +1,292 @@
+/* ==================== KEÇİDLƏR — dizayn prototipi ====================
+ * Səhifələr arası keçid və açılış animasiyalarının dörd versiyası. Məqsəd: klikdən sonra «gözləmə» hissi olmasın.
+ * Hamısında ortaq olan: klikə dərhal cavab — yuxarıda nazik narıncı irəliləmə xətti və basılan elementin yüngülcə
+ * sıxılması (<100 ms-də görünür, beyin bunu «işləyir» kimi qəbul edir).
+ *
+ *   A «Sakit»   — yalnız ortaq hissə: məzmun animasiyasız dəyişir.
+ *   B «Yumşaq»  — köhnə məzmun gözləyərkən solğunlaşır, yenisi bölmə-bölmə yuxarı sürüşərək görünür.
+ *   C «Axıcı»   — View Transitions: başlıq yerində qalır, məzmun istiqamətə görə sürüşür, elan kartının başlığı
+ *                 elan səhifəsinin başlığına «uçur», tema dairə ilə açılır. Dəstəkləməyən brauzerdə B kimi.
+ *   D «Dərhal»  — klikdən dərhal sonra yeni səhifənin skeleti göstərilir, məlumat gələndə məzmun onun yerinə
+ *                 yumşaq çıxır (B-nin girişi ilə). Yavaş şəbəkədə ən «ani» hiss.
+ *
+ * Versiya <html data-variant="A|B|C|D">-dədir. Tətbiqin theme/site/pages.css fayllarının ÜSTÜNDƏN yüklənir.
+ * Hərəkəti azaltmış istifadəçidə (prefers-reduced-motion) theme.css hər animasiyanı onsuz da söndürür —
+ * irəliləmə xətti və skelet qalır (hərəkət yox, məlumatdır).
+ * ================================================================== */
+
+
+/* ============ ortaq: irəliləmə xətti (bütün versiyalar) ============
+ * Klik anında görünür, «trickle» ilə 85 %-ə qədər yavaşlayaraq dolur, səhifə gələndə sona çatıb sönür.
+ * Dolma JS-dədir (Web Animations) — yarıda gələn cavab xətti geri qaytarmadan tamamlasın. */
+
+.az-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 800;
+    height: 3px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .25s var(--ease-standard) .12s;
+}
+
+.az-progress.is-on { opacity: 1; transition: none; }
+
+.az-progress i {
+    display: block;
+    height: 100%;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, var(--az-orange) 0%, #FFC069 100%);
+    box-shadow: 0 0 10px rgba(243, 147, 19, .55);
+}
+
+
+/* ============ ortaq: basılma hissi (bütün versiyalar) ============
+ * Toxunan barmaq altında element bir az sıxılır — klik «qəbul olundu». Keçid siyahıları olduğu kimi saxlanılır,
+ * yalnız transform əlavə olunur. */
+
+.az-btn { transition: background var(--motion-base), box-shadow var(--motion-base), border-color var(--motion-base), color var(--motion-base), transform var(--motion-fast) var(--ease-standard); }
+.az-chip,
+.az-tab,
+.az-linklist a,
+.az-sitenav-link,
+.az-sitenav-sub a,
+.az-jump a,
+.az-burger,
+.az-bell,
+.az-theme-toggle,
+.az-topbar-btn { transition: background var(--motion-base), color var(--motion-base), border-color var(--motion-base), transform var(--motion-fast) var(--ease-standard); }
+
+.az-btn:active:not(:disabled),
+.az-chip:active,
+.az-tab:active,
+.az-burger:active,
+.az-bell:active,
+.az-theme-toggle:active,
+.az-topbar-btn:active { transform: scale(.96); }
+
+.az-ann:active,
+.az-linklist a:active,
+.az-sitenav-link:active,
+.az-sitenav-sub a:active { transform: scale(.985); }
+
+
+/* ============ B, C, D: açılış və keçiddən sonra girişi ============
+ * JS <main>-ə .az-enter qoyur, hər birbaşa uşağa --i (0, 1, 2 …) yazır: bölmələr 40 ms fərqlə, 8 px aşağıdan gəlir.
+ * 6-cı bölmədən sonra gecikmə artmır — uzun səhifə gözlətməsin. */
+
+@keyframes azEnter {
+    from { opacity: 0; transform: translateY(10px); }
+}
+
+html:not([data-variant="A"]) main.az-enter > * {
+    animation: azEnter .28s var(--ease-standard) both;
+    animation-delay: calc(min(var(--i, 0), 6) * 40ms);
+}
+
+/* B: gözləyərkən köhnə məzmun solğunlaşır (150 ms-dən sonra — sürətli cavabda heç görünmür) */
+html[data-variant="B"] main.is-waiting,
+html[data-variant="C"] main.is-waiting { opacity: .55; transition: opacity .2s var(--ease-standard); }
+
+
+/* ============ D: skelet qatı ============
+ * Başlığın altında, səhifənin öz enində — yeni səhifənin quruluşu (başlıq, kartlar, sətirlər) klikdən 80 ms sonra görünür.
+ * Blazor-un idarə etdiyi DOM-a toxunmur: ayrıca qatdır, səhifə gələndə sönür və gizlənir. */
+
+.az-skel-layer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 250;
+    min-height: 100vh;
+    background: var(--az-bg);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .16s var(--ease-standard), visibility 0s linear .16s;
+}
+
+.az-skel-layer.is-on { opacity: 1; visibility: visible; transition: opacity .12s var(--ease-standard); }
+
+.az-skel-layer .az-page { display: grid; gap: 14px; align-content: start; }
+
+/* Skelet bloklarının ölçüləri (parıltı .az-skel-dədir — site.css) */
+.sk { border-radius: 10px; }
+.sk-crumbs { width: 42%; height: 14px; border-radius: 7px; }
+.sk-h1 { width: 58%; height: 36px; border-radius: 12px; }
+.sk-line { height: 14px; border-radius: 7px; }
+.sk-line.w90 { width: 90%; }
+.sk-line.w70 { width: 70%; }
+.sk-line.w40 { width: 40%; }
+.sk-hero { height: 300px; border-radius: 40px; }
+.sk-block { height: 96px; border-radius: 16px; }
+.sk-row { height: 74px; border-radius: 14px; }
+.sk-card { height: 220px; border-radius: 18px; }
+.sk-search { height: 50px; border-radius: 12px; }
+.sk-tabs { height: 42px; width: 80%; border-radius: 12px; }
+.sk-article { height: 460px; border-radius: 18px; }
+.sk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+/* Çörək qırıntısı yalnız telefonda var */
+@media (min-width: 721px) {
+    .sk-crumbs { display: none; }
+}
+
+@media (max-width: 720px) {
+    .sk-hero { height: 300px; margin: 0 -16px; border-radius: 0; border-width: 0 0 1px; }
+    .sk-grid { grid-template-columns: 1fr; }
+    .sk-card { height: 180px; }
+}
+
+
+/* ============ B, C, D: kiçik hərəkətlər ============ */
+
+/* Menyu açılanda sətirlər ardıcıl gəlir */
+html:not([data-variant="A"]).az-mnav-open .az-sitenav-list > li,
+html:not([data-variant="A"]).az-mnav-open .az-sitenav-account,
+html:not([data-variant="A"]).az-mnav-open .az-sitenav-foot {
+    animation: azEnter .24s var(--ease-standard) both;
+    animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+/* <details> (menyu qrupları, FAQ) hündürlüyü ilə açılır — Chrome 131+; köhnə brauzerdə sadəcə açılır */
+@supports selector(::details-content) {
+    html:not([data-variant="A"]) { interpolate-size: allow-keywords; }
+
+    html:not([data-variant="A"]) details::details-content {
+        height: 0;
+        overflow: clip;
+        transition: height .24s var(--ease-standard), content-visibility .24s var(--ease-standard) allow-discrete;
+    }
+
+    html:not([data-variant="A"]) details[open]::details-content { height: auto; }
+}
+
+/* Seçilən tabın xətti mərkəzdən açılır (telefon), masaüstündə fon yumşaq dəyişir */
+@keyframes azGrow {
+    from { transform: scaleX(0); }
+}
+
+html:not([data-variant="A"]) .az-list-tools .az-tab.is-on::after { animation: azGrow .22s var(--ease-standard); }
+
+/* Tema: B və D-də rənglər 300 ms-də keçir (JS qısa müddət .az-theme-fade qoyur); C-də dairə ilə açılır */
+html.az-theme-fade,
+html.az-theme-fade *,
+html.az-theme-fade *::before,
+html.az-theme-fade *::after {
+    transition: background-color .3s var(--ease-standard), color .3s var(--ease-standard), border-color .3s var(--ease-standard), fill .3s var(--ease-standard) !important;
+}
+
+
+/* ============ C: View Transitions ============
+ * Başlıq və üst zolaq öz adı ilə tutulur — yerində qalır, yalnız məzmun (az-main) dəyişir.
+ * İrəli (dərinə) keçiddə yeni məzmun sağdan, geri keçiddə soldan gəlir. Elan başlığı paylaşılan elementdir. */
+
+@keyframes azVtOutFwd { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes azVtInFwd { from { opacity: 0; transform: translateX(28px); } }
+@keyframes azVtOutBack { to { opacity: 0; transform: translateX(28px); } }
+@keyframes azVtInBack { from { opacity: 0; transform: translateX(-28px); } }
+
+html[data-variant="C"] .az-header { view-transition-name: az-header; }
+html[data-variant="C"] .az-topbar { view-transition-name: az-topbar; }
+html[data-variant="C"] main { view-transition-name: az-main; }
+html[data-variant="C"] .vt-title { view-transition-name: az-ann-title; }
+
+::view-transition-group(*) { animation-duration: .32s; animation-timing-function: var(--ease-standard); }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .22s; }
+
+html[data-vt-dir="forward"]::view-transition-old(az-main) { animation: azVtOutFwd .18s var(--ease-standard) both; }
+html[data-vt-dir="forward"]::view-transition-new(az-main) { animation: azVtInFwd .28s var(--ease-standard) both; }
+html[data-vt-dir="back"]::view-transition-old(az-main) { animation: azVtOutBack .18s var(--ease-standard) both; }
+html[data-vt-dir="back"]::view-transition-new(az-main) { animation: azVtInBack .28s var(--ease-standard) both; }
+
+/* Elan başlığı: ölçüsü dəyişən mətn uzanmasın — köhnə və yeni şəkil yerində dəyişir */
+::view-transition-old(az-ann-title),
+::view-transition-new(az-ann-title) { height: 100%; width: auto; object-fit: none; object-position: left top; }
+
+/* Tema dəyişəndə adlı elementlər ayrı animasiya olunmasın — bütün səhifə dairə ilə açılır */
+html.az-vt-theme,
+html.az-vt-theme * { view-transition-name: none !important; }
+html.az-vt-theme::view-transition-old(root),
+html.az-vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+
+/* ============ yalnız prototip — tətbiqə köçürülmür ============ */
+
+/* «Hərəkəti azalt» qutusu sistem ayarını təqlid edir (theme.css-dəki qayda ilə eyni) */
+html.proto-reduce *,
+html.proto-reduce *::before,
+html.proto-reduce *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: .01ms !important;
+}
+
+/* C-də panel keçid zamanı məzmunun üstündə qalsın */
+html[data-variant="C"] .proto-panel { view-transition-name: proto-panel; }
+
+.proto-panel {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 900;
+    width: min(360px, calc(100vw - 24px));
+    border: 1px solid var(--kd-line);
+    border-radius: 18px;
+    background: var(--az-surface);
+    box-shadow: var(--az-shadow-lg);
+    color: var(--kd-ink);
+    font-size: 13px;
+}
+
+.proto-panel > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 700;
+}
+
+.proto-panel > summary::-webkit-details-marker { display: none; }
+.proto-panel > summary .k { font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--kd-muted); }
+.proto-panel > summary .v { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.proto-panel > summary i { color: var(--kd-muted); font-size: 11px; transition: transform .2s; }
+.proto-panel[open] > summary i { transform: rotate(180deg); }
+
+.proto-body { display: grid; gap: 12px; padding: 2px 14px 14px; }
+.proto-row { display: grid; gap: 6px; }
+.proto-row > b { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--kd-muted); }
+
+.proto-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border: 1px solid var(--kd-line); border-radius: 12px; background: var(--az-surface-soft); }
+
+.proto-seg button {
+    padding: 7px 4px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--kd-body);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.proto-seg button small { display: block; font-size: 10.5px; font-weight: 600; color: var(--kd-muted); }
+.proto-seg button[aria-pressed="true"] { background: var(--kd-primary); color: #fff; }
+.proto-seg button[aria-pressed="true"] small { color: rgba(255, 255, 255, .75); }
+
+.proto-desc { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--kd-tint); color: var(--kd-body); line-height: 1.5; }
+.proto-desc b { color: var(--kd-ink); }
+.proto-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.proto-foot label { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--kd-body); }
+.proto-foot input { width: 16px; height: 16px; accent-color: var(--kd-primary); }
+.proto-foot button { padding: 7px 12px; border: 1px solid var(--kd-line-soft); border-radius: 999px; background: var(--az-surface); color: var(--kd-ink); font-size: 12.5px; font-weight: 700; }
+.proto-note { margin: 0; font-size: 11.5px; color: var(--kd-muted); }
+
+@media (max-width: 720px) {
+    .proto-panel { right: 8px; left: 8px; bottom: 8px; width: auto; }
+}

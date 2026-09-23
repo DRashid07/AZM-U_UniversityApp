@@ -70,6 +70,8 @@
     --az-hero-shadow: 0 18px 42px rgba(14, 42, 87, .10);
     --az-hero-mark: .05;
     --az-footer-bg: linear-gradient(135deg, #163670 0%, #1C4385 100%);
+    /* telefonda başlığın üstündəki nazik məlumat zolağı (design/mobil-sayt) */
+    --az-topbar-bg: #0B2350;
 
     --motion-fast: 120ms;
     --motion-base: 180ms;
@@ -133,6 +135,7 @@
     --az-hero-shadow: 0 18px 42px rgba(0, 0, 0, .5);
     --az-hero-mark: .08;
     --az-footer-bg: linear-gradient(135deg, #0A1830 0%, #10264D 100%);
+    --az-topbar-bg: #070F1F;
 
     color-scheme: dark;
 }

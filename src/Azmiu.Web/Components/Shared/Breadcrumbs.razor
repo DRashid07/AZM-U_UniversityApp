@@ -1,0 +1,23 @@
+@* Çörək qırıntısı (design/mobil-sayt): telefonda daxili səhifənin başında «Ana səhifə / Elanlar / …».
+   Harada olduğunu və geri yolu göstərir; bu komponentdən sonra gələn «← geri» linki telefonda gizlənir.
+   Masaüstündə CSS gizlədir — orada naviqasiya başlıqda görünür. *@
+<nav class="az-crumbs" aria-label="Səhifənin yeri">
+    <ol>
+        <li><a href="/">Ana səhifə</a></li>
+        @if (!string.IsNullOrEmpty(Parent) && !string.IsNullOrEmpty(ParentHref))
+        {
+            <li><a href="@ParentHref">@Parent</a></li>
+        }
+        <li aria-current="page">@Current</li>
+    </ol>
+</nav>
+
+@code {
+    /// <summary>Bu səhifənin adı (link deyil).</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+
+    /// <summary>Aralıq bölmə, məs. elan detalında «Elanlar».</summary>
+    [Parameter] public string? Parent { get; set; }
+
+    [Parameter] public string? ParentHref { get; set; }
+}

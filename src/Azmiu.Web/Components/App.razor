@@ -8,6 +8,123 @@
     <ResourcePreloader />
     @* CSP yalnız bu cavabın nonce-u olan inline skriptləri icra edir (Hosting/WebHostingSetup). *@
     <script nonce="@CspNonce">(function(){try{var t=localStorage.getItem("az_theme");var d=t==="dark"||(!t||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");}catch(e){}})();</script>
+    @* Səhifələr arası keçid (design/kecidler, C): brauzer köhnə səhifəni yenisinə animasiya ilə keçirir (@view-transition,
+       site.css). Bu skript yeni səhifə göstərilməzdən ƏVVƏL işləyir (pagereveal): istiqaməti (irəli/geri) və elandan
+       qayıdanda başlığın «uçacağı» kartı seçir. Keçid olmayanda (ilk açılış, yeniləmə, köhnə brauzer) bölmələr yumşaq çıxır.
+       rel="expect": ilk kadr footer-ə qədər hazır olsun — kart və başlıq pagereveal-da artıq DOM-da olsun. *@
+    <link rel="expect" href="#az-footer" blocking="render" />
+    <script nonce="@CspNonce">
+        (function () {
+            var root = document.documentElement;
+
+            // Səhifə tərk ediləndə yarımçıq işlər dayandırılır — məs. interaktiv səhifənin serverə (SignalR) qoşulması —
+            // və Blazor bunu xəta kimi yazır. İndi hər keçid tam səhifə yükləməsidir: tez keçəndə bu tez-tez olur.
+            // Çıxış anından (pagehide) sonra konsola xəta/xəbərdarlıq yazılmır; səhifə keşdən qayıdanda yenə yazılır.
+            var leaving = false;
+            ['error', 'warn'].forEach(function (level) {
+                var original = console[level];
+                console[level] = function () {
+                    if (!leaving) return original.apply(console, arguments);
+                };
+            });
+            window.addEventListener('pagehide', function () { leaving = true; });
+            window.addEventListener('pageshow', function () { leaving = false; });
+
+            // Keçid yeni səhifə göstərilməzdən ƏVVƏL kəsiləndə (səhifə yüklənərkən ikinci klik) brauzer daxili keçid sözünü
+            // rədd edir — obyekt hələ səhifəyə verilmədiyi üçün heç bir kod onu tuta bilmir. Bu xəta deyil: konsola düşməsin.
+            window.addEventListener('unhandledrejection', function (e) {
+                var r = e.reason;
+                if (r && r.name === 'AbortError' && /transition/i.test(r.message || '')) e.preventDefault();
+            });
+
+            // Bölmələrin girişi elementlərə bağlı animasiyadır: Blazor interaktiv səhifəni yenidən çəkəndə təkrarlanmır.
+            window.azEnterPage = function () {
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                var main = document.querySelector('main');
+                if (!main || !main.animate) return;
+                Array.prototype.slice.call(main.children, 0, 8).forEach(function (el, i) {
+                    el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+                        { duration: 280, delay: Math.min(i, 6) * 40, easing: 'cubic-bezier(.2, 0, 0, 1)', fill: 'backwards' });
+                });
+            };
+
+            if (!('onpagereveal' in window)) return;
+
+            var noop = function () { };
+
+            // Keçid yarıda kəsiləndə (tez ikinci klik və s.) brauzer keçid obyektinin sözlərini rədd edir — konsola xəta
+            // düşməsin. <head>-dədir: səhifə hələ yüklənərkən (app.js-dən əvvəl) linkə klik ediləndə də işləsin.
+            var quiet = function (vt) {
+                vt.ready.catch(noop);
+                vt.finished.catch(noop);
+                vt.updateCallbackDone.catch(noop);
+            };
+
+            // Yeni səhifə «haradan gəldiyini» bilsin (pagereveal-da istiqamət və elan başlığı bundan seçilir)
+            var rememberFrom = function () {
+                try { sessionStorage.setItem('az_vt_from', location.pathname); } catch (err) { }
+            };
+
+            window.addEventListener('pageswap', function (e) {
+                leaving = true;
+                if (e.viewTransition) quiet(e.viewTransition);
+                rememberFrom();
+            });
+            window.addEventListener('pagehide', rememberFrom);
+
+            window.addEventListener('pagereveal', function (e) {
+                window.azRevealed = true;
+                var vt = e.viewTransition;
+                if (!vt) { window.azEnterPage(); return; }
+
+                // Hər şeydən ƏVVƏL: aşağıdakı kod xəta atsa belə rədd tutulmuş olsun
+                quiet(vt);
+
+                var from = null;
+                try { from = sessionStorage.getItem('az_vt_from'); } catch (err) { }
+                var to = location.pathname;
+
+                // Geri: brauzerin «geri» düyməsi (Navigation API) və ya valideyn səhifəyə keçid (/announcements/12 → /announcements)
+                var act = window.navigation && window.navigation.activation;
+                var back = act && act.navigationType === 'traverse' && act.from && act.entry
+                    ? act.entry.index < act.from.index
+                    : !!from && (to === '/' ? from !== '/' : from.indexOf(to + '/') === 0);
+                root.setAttribute('data-vt-dir', back ? 'back' : 'forward');
+
+                var title = null;
+                if (from && /^\/announcements\/[^\/]+$/.test(from)) {
+                    var card = document.querySelector('a.az-ann[href="' + from + '"]');
+                    title = card && card.querySelector('.az-ann-title');
+                    if (title) title.style.viewTransitionName = 'az-ann-title';
+                }
+
+                var cleanup = function () {
+                    root.removeAttribute('data-vt-dir');
+                    if (title) title.style.viewTransitionName = '';
+                };
+                vt.finished.then(cleanup, cleanup);
+            });
+        })();
+    </script>
+    @* Linkin üstünə gələndə (telefonda barmaq toxunanda) səhifə əvvəlcədən yüklənir — klikdən sonra gözləmə qalmır.
+       Yalnız Chromium; fayllar, çıxış/giriş və yeni pəncərədə açılan linklər yüklənmir. *@
+    <script type="speculationrules" nonce="@CspNonce">
+        {
+            "prefetch": [{
+                "where": { "and": [
+                    { "href_matches": "/*" },
+                    { "not": { "href_matches": "/account/*" } },
+                    { "not": { "href_matches": "/cloud/*" } },
+                    { "not": { "href_matches": "/calendar/*" } },
+                    { "not": { "href_matches": "/schedule/pdf/*" } },
+                    { "not": { "href_matches": "/media/*" } },
+                    { "not": { "href_matches": "/admin/export/*" } },
+                    { "not": { "selector_matches": "[download], [target=_blank]" } }
+                ] },
+                "eagerness": "moderate"
+            }]
+        }
+    </script>
     @* İkonlar saytın özündən: CDN açılmasa da görünür (wwwroot/lib/fontawesome/README.md). *@
     <link rel="stylesheet" href="@Assets["lib/fontawesome/css/all.min.css"]" />
     <link rel="preload" as="font" type="font/woff2" href="fonts/onest-latin.woff2" crossorigin />
@@ -33,7 +150,11 @@
     <HeadOutlet />
 </head>
 
-<body>
+@* data-enhance-nav="false": linklər adi səhifə keçididir — brauzerin səhifələr arası View Transition-u yalnız belə keçiddə
+   işləyir (Blazor-un enhanced navigation-ında DOM dəyişməzdən əvvəl hadisə yoxdur). Nav.NavigateTo yenə enhanced qalır. *@
+<body data-enhance-nav="false">
+    @* Klikdən dərhal sonra görünən irəliləmə xətti (app.js) *@
+    <div class="az-progress" aria-hidden="true"><i></i></div>
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>

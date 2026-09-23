@@ -26,6 +26,8 @@
 <SiteHeader Section="announcements" />
 
 <main class="az-page">
+    <Breadcrumbs Current="@(_item is null ? "Elan" : Format.Excerpt(_item.Title, 48))" Parent="Elanlar" ParentHref="@BackHref" />
+
     <a class="az-back" href="@BackHref"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Elanlara qayıt</a>
 
     @if (_loading)
@@ -95,7 +97,8 @@
                         }
                     </div>
 
-                    <h1>@_item.Title</h1>
+                    @* Paylaşılan element (design/kecidler): elan kartının başlığı bura «uçur» — site.css, view-transition-name *@
+                    <h1 class="az-vt-title">@_item.Title</h1>
 
                     <div class="az-article-author">
                         <span class="az-av" aria-hidden="true">@Format.Initials(_item.AuthorName)</span>

@@ -17,6 +17,8 @@
 <SiteHeader Section="announcements" />
 
 <main class="az-page">
+    <Breadcrumbs Current="@(IsEdit ? "Redaktə" : "Elan yarat")" Parent="Elanlar" ParentHref="/announcements" />
+
     <a class="az-back" href="@(IsEdit ? $"/announcements/{Id}" : "/announcements")"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> @(IsEdit ? "Elana qayıt" : "Elanlara qayıt")</a>
 
     <header class="az-form-hero">

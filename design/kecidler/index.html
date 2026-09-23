@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<!--
+    Keçidlər — dizayn prototipi: səhifələr arası keçid və açılış animasiyalarının dörd versiyası (A Sakit, B Yumşaq,
+    C Axıcı, D Dərhal). Sağ aşağıdakı paneldə versiya, şəbəkə sürəti (serverin cavab vaxtı) və «hərəkəti azalt» dəyişir.
+    Keçidlər Blazor-un enhanced navigation-ı kimi işləyir: klik → server cavabı (gecikmə) → <main> yenilənir.
+    Tətbiqin öz CSS, şrift və app.js faylları /wwwroot/-dan yüklənir; yeni olan hər şey kecidler.css və kecidler.js-dədir.
+    "proto-" ilə başlayan hissələr və <template>-lərdəki saxta məlumat yalnız baxış üçündür — tətbiqə köçürülmür.
+-->
+<html lang="az" data-variant="D">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>AZMİU Tələbə Portalı</title>
+    <script>(function(){try{var t=localStorage.getItem("az_theme");var d=t==="dark"||(!t||t==="system")&&matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.setAttribute("data-theme",d?"dark":"light");var v=new URLSearchParams(location.search).get("v")||sessionStorage.getItem("az_proto_variant");if(/^[ABCD]$/.test(v||""))document.documentElement.setAttribute("data-variant",v);}catch(e){}})();</script>
+    <link rel="stylesheet" href="/wwwroot/lib/fontawesome/css/all.min.css" />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/onest-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/onest-latin-ext.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/archivo-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/wwwroot/fonts/archivo-latin-ext.woff2" crossorigin />
+    <link rel="stylesheet" href="/wwwroot/css/fonts.css" />
+    <link rel="stylesheet" href="/wwwroot/css/theme.css" />
+    <link rel="stylesheet" href="/wwwroot/css/site.css" />
+    <link rel="stylesheet" href="/wwwroot/css/pages.css" />
+    <link rel="stylesheet" href="kecidler.css" />
+    <link rel="icon" type="image/svg+xml" href="/wwwroot/favicon.svg" />
+    <meta name="theme-color" content="#1C4385" />
+</head>
+
+<body>
+    <!-- Yeni (hamısı): irəliləmə xətti — App.razor-da <body>-nin başında -->
+    <div class="az-progress" aria-hidden="true"><i></i></div>
+
+    <a class="az-skip" href="#main" data-skip>Məzmuna keç</a>
+
+    <div class="az-topbar">
+        <div class="az-topbar-inner">
+            <p class="az-topbar-week">
+                <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+                <span class="tx"><b>Üst həftə</b> · semestrin 5-ci həftəsi</span>
+            </p>
+            <button type="button" class="az-topbar-btn" data-theme-toggle>
+                <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                <span class="az-when-light">Tünd tema</span>
+                <span class="az-when-dark">Açıq tema</span>
+            </button>
+        </div>
+    </div>
+
+    <header class="az-header is-pill">
+        <div class="az-header-inner">
+            <a class="az-logo" href="/" data-go="home" aria-label="AZMİU Tələbə Portalı — ana səhifə">
+                <span class="az-logo-mark" aria-hidden="true"><svg viewBox="-1.7 0 199.4 170" aria-hidden="true" focusable="false"><path fill="currentColor" d="M98 0 163.8 70H126.7L98 39.5 69.3 70H32.2ZM52.25 38.6 106.2 96H69.1L52.25 78.1 35.4 96H-1.7ZM143.75 38.6 197.7 96H160.6L143.75 78.1 126.9 96H89.8ZM86 66h24v75H86ZM41 99h22v54h70V99h22v70H41Z" /></svg></span>
+                <span class="az-logo-text">
+                    <b>AZMİU</b>
+                    <small>Tələbə portalı</small>
+                </span>
+            </a>
+
+            <nav class="az-nav" aria-label="Əsas naviqasiya">
+                <a href="/" data-go="home" data-nav="home">Ana səhifə</a>
+                <a href="/schedule" data-go="schedule" data-nav="schedule">Cədvəl</a>
+                <a href="/announcements" data-go="announcements" data-nav="announcements">Elanlar</a>
+                <a href="/cloud">Bulud</a>
+            </nav>
+
+            <div class="az-header-right">
+                <button type="button" class="az-theme-toggle" data-theme-toggle aria-label="Tema dəyiş">
+                    <i class="fa-solid fa-moon az-when-light" aria-hidden="true"></i>
+                    <i class="fa-solid fa-sun az-when-dark" aria-hidden="true"></i>
+                </button>
+                <a class="az-bell" href="/notifications" aria-label="Bildirişlər: 3 oxunmamış">
+                    <i class="fa-regular fa-bell" aria-hidden="true"></i>
+                    <span class="az-bell-count" aria-hidden="true">3</span>
+                </a>
+                <a class="az-btn az-btn-sm az-header-cta" href="/announcements/new">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Elan yarat</span>
+                </a>
+                <button type="button" class="az-burger" data-mnav-open aria-label="Menyu" aria-expanded="false" aria-controls="azMobileNav">
+                    <span></span><span></span><span></span>
+                    <b class="az-burger-label" aria-hidden="true">Menyu</b>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="az-mnav-scrim" data-mnav-close aria-hidden="true"></div>
+
+    <nav class="az-sitenav" id="azMobileNav" aria-label="Sayt menyusu">
+        <div class="az-sitenav-inner">
+            <form class="az-search az-sitenav-search" role="search" onsubmit="return false">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" name="q" placeholder="Elanlarda axtar…" aria-label="Elanlarda axtar" />
+                <button type="submit" class="az-btn az-btn-sm">Axtar</button>
+            </form>
+            <ul class="az-sitenav-list">
+                <li><a class="az-sitenav-link" href="/" data-go="home" data-nav="home">Ana səhifə <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i></a></li>
+                <li><a class="az-sitenav-link" href="/schedule" data-go="schedule" data-nav="schedule">Dərs cədvəli <span class="n">844A5</span> <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i></a></li>
+                <li>
+                    <details name="az-sitenav">
+                        <summary class="az-sitenav-link">Elanlar <span class="n">82</span><span class="pm" aria-hidden="true"></span></summary>
+                        <ul class="az-sitenav-sub">
+                            <li><a href="/announcements" data-go="announcements">Bütün elanlar <span class="n">82</span></a></li>
+                            <li><a href="/announcements" data-go="announcements">Universitet elanları <span class="n">24</span></a></li>
+                            <li><a href="/announcements" data-go="announcements">Tələbə elanları <span class="n">58</span></a></li>
+                            <li><a class="is-cta" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a></li>
+                        </ul>
+                    </details>
+                </li>
+                <li><a class="az-sitenav-link" href="/cloud">Bulud <i class="fa-solid fa-chevron-right go" aria-hidden="true"></i></a></li>
+                <li>
+                    <details name="az-sitenav">
+                        <summary class="az-sitenav-link">Kömək <span class="pm" aria-hidden="true"></span></summary>
+                        <ul class="az-sitenav-sub">
+                            <li><a href="/faq">Tez-tez verilən suallar</a></li>
+                            <li><a href="/contact">Əlaqə və müraciət</a></li>
+                            <li><a href="/privacy">Məxfilik siyasəti</a></li>
+                            <li><a href="/terms">İstifadə qaydaları</a></li>
+                        </ul>
+                    </details>
+                </li>
+            </ul>
+            <section class="az-sitenav-account" aria-label="Hesabım">
+                <div class="az-sitenav-who">
+                    <span class="az-av">RM</span>
+                    <span class="tx"><b>Rəşid Məmmədov</b><small>844A5 · Tələbə</small></span>
+                </div>
+                <ul>
+                    <li><a href="/profile">Profil</a></li>
+                    <li><a href="/notifications">Bildirişlər <span class="n">3</span></a></li>
+                    <li><a href="/announcements" data-go="announcements">Mənim elanlarım</a></li>
+                    <li><a href="/security">Təhlükəsizlik</a></li>
+                </ul>
+            </section>
+            <div class="az-sitenav-foot">
+                <ul class="az-sitenav-contact">
+                    <li><i class="fa-solid fa-phone" aria-hidden="true"></i> <a href="tel:+994125391045">(+994 12) 539 10 45</a></li>
+                    <li><i class="fa-solid fa-envelope" aria-hidden="true"></i> <a href="mailto:info@azmiu.edu.az">info@azmiu.edu.az</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Yeni (D): skelet qatı — App.razor-da, <main>-dən kənarda (Blazor-un DOM-una toxunmur) -->
+    <div class="az-skel-layer" aria-hidden="true"></div>
+
+    <main class="az-page" id="main" tabindex="-1"></main>
+
+    <footer class="az-footer">
+        <button type="button" class="az-totop" data-totop>Səhifənin əvvəlinə qayıt <i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+        <div class="az-footer-bottom">
+            <p>&copy; 2026 AZMİU Tələbə Portalı</p>
+            <p><a href="/privacy">Məxfilik</a> · <a href="/terms">Qaydalar</a> · <a href="/contact">Əlaqə</a></p>
+        </div>
+    </footer>
+
+    <!-- ===== yalnız prototip: idarə paneli ===== -->
+    <details class="proto-panel" open>
+        <summary><span class="k">Keçidlər</span><span class="v" data-proto-summary></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+        <div class="proto-body">
+            <div class="proto-row">
+                <b>Versiya</b>
+                <div class="proto-seg" role="group" aria-label="Versiya">
+                    <button type="button" data-proto-variant="A">A<small>Sakit</small></button>
+                    <button type="button" data-proto-variant="B">B<small>Yumşaq</small></button>
+                    <button type="button" data-proto-variant="C">C<small>Axıcı</small></button>
+                    <button type="button" data-proto-variant="D">D<small>Dərhal</small></button>
+                </div>
+                <p class="proto-desc" data-proto-desc></p>
+            </div>
+            <div class="proto-row">
+                <b>Serverin cavabı</b>
+                <div class="proto-seg" role="group" aria-label="Şəbəkə">
+                    <button type="button" data-proto-net="120">Sürətli<small>120 ms</small></button>
+                    <button type="button" data-proto-net="450">4G<small>450 ms</small></button>
+                    <button type="button" data-proto-net="1500">Zəif<small>1,5 s</small></button>
+                </div>
+            </div>
+            <div class="proto-foot">
+                <label><input type="checkbox" data-proto-reduce /> Hərəkəti azalt</label>
+                <button type="button" data-proto-reload><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> İlk açılış</button>
+            </div>
+            <p class="proto-note">Keçid üçün: menyu, «Cədvələ bax», elan kartları, «Hamısı», çörək qırıntısı, brauzerin «geri» düyməsi.</p>
+        </div>
+    </details>
+
+    <!-- ===================== SƏHİFƏLƏR (serverin göndərdiyi HTML-in yerini tutur) ===================== -->
+
+    <!-- Home.razor -->
+    <template data-page="home" data-main="az-page az-home" data-title="AZMİU Tələbə Portalı">
+        <section class="az-hero-card" aria-label="Portal">
+            <svg class="az-hero-mark" viewBox="-1.7 0 199.4 170" aria-hidden="true" focusable="false"><path fill="currentColor" d="M98 0 163.8 70H126.7L98 39.5 69.3 70H32.2ZM52.25 38.6 106.2 96H69.1L52.25 78.1 35.4 96H-1.7ZM143.75 38.6 197.7 96H160.6L143.75 78.1 126.9 96H89.8ZM86 66h24v75H86ZM41 99h22v54h70V99h22v70H41Z" /></svg>
+            <div class="az-slides">
+                <div class="az-slide is-active">
+                    <div class="az-hero">
+                        <div class="az-hero-text">
+                            <span class="az-eyebrow"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> AZMİU Tələbə Portalı</span>
+                            <h1>Dərs cədvəlin, üst/alt həftə və <em>elanlar</em> bir yerdə</h1>
+                            <p>Qrupunun cədvəlinə bax, universitetin rəsmi elanlarını izlə, dərs materiallarını buluddan götür.</p>
+                            <div class="az-hero-actions">
+                                <a class="az-btn az-btn-lg" href="/schedule" data-go="schedule"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cədvələ bax</a>
+                                <a class="az-btn az-btn-ghost az-btn-lg" href="/announcements" data-go="announcements"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar</a>
+                            </div>
+                        </div>
+                        <div class="az-hero-side">
+                            <div class="az-week is-upper">
+                                <div class="az-week-top">
+                                    <span class="az-week-kicker"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Bu həftə</span>
+                                    <span class="az-week-range">21 sentyabr – 26 sentyabr</span>
+                                </div>
+                                <div class="az-week-main">
+                                    <span class="az-week-glyph" aria-hidden="true"><i class="fa-solid fa-arrow-up"></i></span>
+                                    <div>
+                                        <b class="az-week-type">Üst həftə</b>
+                                        <span class="az-week-num">Semestrin 5-ci həftəsi · cəmi 15</span>
+                                    </div>
+                                </div>
+                                <div class="az-week-foot">
+                                    <span>2026/2027 payız semestri</span>
+                                    <span>Gələn həftə: Alt həftə</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="az-now" aria-label="İndiki dərs" data-now data-left="42" data-total="80" data-suffix="qalıb">
+            <div class="az-now-top">
+                <span class="az-pill ok"><i class="fa-solid fa-circle" aria-hidden="true"></i> İndi gedir</span>
+                <span class="az-now-left">42 dəqiqə qalıb</span>
+            </div>
+            <b class="az-now-subject">Tikinti materialları</b>
+            <div class="az-now-meta">
+                <span><i class="fa-regular fa-clock" aria-hidden="true"></i> 10:00 – 11:20</span>
+                <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> II korpus, 214</span>
+            </div>
+            <div class="az-now-bar" aria-hidden="true"><i style="width: 48%"></i></div>
+        </section>
+
+        <section class="az-card az-today" id="bu-gun">
+            <div class="az-card-h">
+                <h2><i class="fa-regular fa-clock" aria-hidden="true"></i> Bu günün dərsləri</h2>
+                <span class="az-today-sub"><span class="az-pill pri">844A5</span> Çərşənbə axşamı, 22 sentyabr</span>
+            </div>
+            <div class="az-card-b">
+                <div class="az-today-list" data-lessons="2"></div>
+                <a class="az-more" href="/schedule" data-go="schedule"><span>Bütün həftənin cədvəli</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+        </section>
+
+        <div class="az-home-grid">
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet elanları</h2>
+                    <a class="az-link" href="/announcements" data-go="announcements">Hamısı</a>
+                </div>
+                <div class="az-card-b az-feed" data-feed="university" data-compact></div>
+            </section>
+            <section class="az-card">
+                <div class="az-card-h">
+                    <h2><i class="fa-solid fa-user-group" aria-hidden="true"></i> Tələbə elanları</h2>
+                    <a class="az-link" href="/announcements" data-go="announcements">Hamısı</a>
+                </div>
+                <div class="az-card-b az-feed" data-feed="student" data-compact></div>
+            </section>
+        </div>
+
+        <section class="az-cta">
+            <div>
+                <h2>Satmaq, tapmaq və ya elan etmək istəyirsən?</h2>
+                <p>Tələbə elanı bir dəqiqəyə yerləşdirilir.</p>
+            </div>
+            <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+        </section>
+    </template>
+
+    <!-- Schedule.razor -->
+    <template data-page="schedule" data-main="az-page az-sched" data-title="844A5 — dərs cədvəli | AZMİU">
+        <nav class="az-crumbs" aria-label="Səhifənin yeri">
+            <ol>
+                <li><a href="/" data-go="home">Ana səhifə</a></li>
+                <li><a href="/schedule" data-go="schedule">Dərs cədvəli</a></li>
+                <li aria-current="page">844A5</li>
+            </ol>
+        </nav>
+        <header class="az-sched-hero">
+            <div class="az-sched-title">
+                <span class="az-eyebrow"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Dərs cədvəli</span>
+                <h1>844A5</h1>
+                <p>İnşaat-texnologiya fakültəsi · 4-cü kurs</p>
+                <div class="az-sched-stats">
+                    <div><b>15</b><span>para üst həftədə</span></div>
+                    <div><b>5</b><span>dərs günü</span></div>
+                    <div><b>30</b><span>akademik saat</span></div>
+                </div>
+            </div>
+            <div class="az-week is-upper">
+                <div class="az-week-top">
+                    <span class="az-week-kicker"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Bu həftə</span>
+                    <span class="az-week-range">21 sentyabr – 26 sentyabr</span>
+                </div>
+                <div class="az-week-main">
+                    <span class="az-week-glyph" aria-hidden="true"><i class="fa-solid fa-arrow-up"></i></span>
+                    <div>
+                        <b class="az-week-type">Üst həftə</b>
+                        <span class="az-week-num">Semestrin 5-ci həftəsi · cəmi 15</span>
+                    </div>
+                </div>
+                <div class="az-week-foot">
+                    <span>2026/2027 payız semestri</span>
+                    <span>Gələn həftə: Alt həftə</span>
+                </div>
+            </div>
+        </header>
+        <div class="az-sched-tools az-card">
+            <label class="az-field">
+                <span class="az-label">Fakültə</span>
+                <select class="az-select" aria-label="Fakültə"><option>İnşaat-texnologiya</option><option>Memarlıq</option></select>
+            </label>
+            <label class="az-field">
+                <span class="az-label">Qrup</span>
+                <select class="az-select" aria-label="Qrup"><option>844A5 — 4-cü kurs</option><option>844A6 — 4-cü kurs</option></select>
+            </label>
+            <div class="az-field">
+                <span class="az-label">Həftə</span>
+                <div class="az-tabs az-week-tabs" role="group" aria-label="Həftə seçimi" data-tabs>
+                    <button type="button" class="az-tab is-on" aria-pressed="true">Üst həftə <em>bu həftə</em></button>
+                    <button type="button" class="az-tab" aria-pressed="false">Alt həftə</button>
+                    <button type="button" class="az-tab" aria-pressed="false">Hamısı</button>
+                </div>
+            </div>
+        </div>
+        <nav class="az-jump" aria-label="Günə keç"><ol data-jump></ol></nav>
+        <div class="az-days" data-days></div>
+    </template>
+
+    <!-- Announcements.razor -->
+    <template data-page="announcements" data-main="az-page" data-title="Elanlar | AZMİU">
+        <nav class="az-crumbs" aria-label="Səhifənin yeri">
+            <ol>
+                <li><a href="/" data-go="home">Ana səhifə</a></li>
+                <li aria-current="page">Elanlar</li>
+            </ol>
+        </nav>
+        <header class="az-list-hero">
+            <div>
+                <span class="az-eyebrow"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar lövhəsi</span>
+                <h1>Elanlar</h1>
+                <p>Universitetin rəsmi elanlarını izlə, tələbələrin elanlarına bax və öz elanını paylaş.</p>
+            </div>
+            <div class="az-list-hero-side">
+                <div class="az-stats">
+                    <div><b>24</b><span>universitet elanı</span></div>
+                    <div><b>58</b><span>tələbə elanı</span></div>
+                    <div><b>3</b><span>mənim</span></div>
+                </div>
+                <a class="az-btn az-btn-lg" href="/announcements/new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Elan yarat</a>
+            </div>
+        </header>
+        <div class="az-list-tools">
+            <div class="az-list-tools-row">
+                <div class="az-tabs" role="tablist" aria-label="Elan növü" data-tabs>
+                    <button type="button" role="tab" class="az-tab is-on" aria-selected="true"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Hamısı <em>82</em></button>
+                    <button type="button" role="tab" class="az-tab" aria-selected="false"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Universitet <em>24</em></button>
+                    <button type="button" role="tab" class="az-tab" aria-selected="false"><i class="fa-solid fa-user-group" aria-hidden="true"></i> Tələbələr <em>58</em></button>
+                    <button type="button" role="tab" class="az-tab" aria-selected="false"><i class="fa-regular fa-note-sticky" aria-hidden="true"></i> Mənim elanlarım <em>3</em></button>
+                </div>
+                <form class="az-search" role="search" onsubmit="return false">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" placeholder="Başlıq və ya mətndə axtar…" aria-label="Elanlarda axtar" />
+                    <button type="submit" class="az-btn az-btn-sm">Axtar</button>
+                </form>
+            </div>
+            <div class="az-chips" role="group" aria-label="Kateqoriya" data-tabs>
+                <button type="button" class="az-chip is-on" aria-pressed="true">Bütün kateqoriyalar</button>
+                <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Tədris</button>
+                <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Tədbir</button>
+                <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-book" aria-hidden="true"></i> Kitab</button>
+                <button type="button" class="az-chip" aria-pressed="false"><i class="fa-solid fa-house" aria-hidden="true"></i> Yaşayış</button>
+            </div>
+        </div>
+        <div class="az-feed" data-feed="all"></div>
+        <nav class="az-pager" aria-label="Səhifələr">
+            <button type="button" class="az-btn az-btn-ghost az-btn-sm" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Əvvəlki</button>
+            <span>Səhifə <b>1</b> / 9</span>
+            <button type="button" class="az-btn az-btn-ghost az-btn-sm">Növbəti <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </nav>
+    </template>
+
+    <!-- AnnouncementDetail.razor — başlıq, nişanlar və mətn seçilmiş elandan doldurulur -->
+    <template data-page="detail" data-main="az-page" data-title="Elan | AZMİU">
+        <nav class="az-crumbs" aria-label="Səhifənin yeri">
+            <ol>
+                <li><a href="/" data-go="home">Ana səhifə</a></li>
+                <li><a href="/announcements" data-go="announcements">Elanlar</a></li>
+                <li aria-current="page" data-ann-crumb></li>
+            </ol>
+        </nav>
+        <a class="az-back" href="/announcements" data-go="announcements"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Elanlara qayıt</a>
+        <div class="az-detail">
+            <article class="az-card az-article">
+                <div class="az-article-band" data-ann-band>
+                    <span class="az-article-icon" aria-hidden="true"><i data-ann-icon></i></span>
+                </div>
+                <div class="az-article-body">
+                    <div class="az-ann-tags" data-ann-tags></div>
+                    <!-- C: paylaşılan element — kartdakı başlıq bura «uçur» -->
+                    <h1 class="vt-title" data-ann-title></h1>
+                    <div class="az-article-author">
+                        <span class="az-av" aria-hidden="true" data-ann-av></span>
+                        <div><b data-ann-author></b><span data-ann-when></span></div>
+                    </div>
+                    <div class="az-article-text"><p data-ann-text></p><p>Ətraflı məlumat üçün tədris şöbəsinə (I korpus, 105) müraciət edə bilərsiniz. Dəyişiklik olarsa, bu elan yenilənəcək və bildiriş göndəriləcək.</p></div>
+                </div>
+            </article>
+            <aside class="az-detail-side">
+                <section class="az-card">
+                    <div class="az-card-h"><h2><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Digər elanlar</h2></div>
+                    <div class="az-card-b az-feed" data-feed="others" data-compact></div>
+                </section>
+            </aside>
+        </div>
+    </template>
+
+    <script src="/wwwroot/js/app.js"></script>
+    <script src="kecidler.js"></script>
+</body>
+
+</html>

@@ -14,6 +14,8 @@
 <SiteHeader Section="announcements" />
 
 <main class="az-page">
+    <Breadcrumbs Current="Elanlar" />
+
     <header class="az-list-hero">
         <div>
             <span class="az-eyebrow"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Elanlar lövhəsi</span>
@@ -156,14 +158,6 @@
         }
     }
 
-    @* Telefon: üzən «Elan yarat» — siyahını sürüşdürəndə də əlçatandır, aşağı sürüşəndə ikona yığılır.
-       Başlıqdakı düymə telefonda gizlənir (pages.css), masaüstündə isə bu düymə görünmür. *@
-    @if (_isAuthenticated)
-    {
-        <a class="az-fab" href="/announcements/new">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Elan yarat</span>
-        </a>
-    }
 </main>
 
 <SiteFooter />

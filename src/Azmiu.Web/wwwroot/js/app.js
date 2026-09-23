@@ -10,6 +10,37 @@
         try { localStorage.setItem('az_theme', theme); } catch (e) { }
     }
 
+    // Tema düyməsi: View Transition-u dəstəkləyən brauzerdə yeni tema düymənin yerindən dairə ilə açılır,
+    // qalanlarında rənglər 0,3 s-də keçir (design/kecidler, site.css). «Hərəkəti azalt» ayarında birdən dəyişir.
+    function switchTheme(origin) {
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            applyTheme(next);
+            return;
+        }
+
+        if (typeof document.startViewTransition === 'function') {
+            const r = origin.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const y = r.top + r.height / 2;
+            const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+            root.classList.add('az-vt-theme');
+            const vt = document.startViewTransition(function () { applyTheme(next); });
+            vt.ready.then(function () {
+                root.animate(
+                    { clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
+                    { duration: 480, easing: 'cubic-bezier(.2, 0, 0, 1)', pseudoElement: '::view-transition-new(root)' });
+            }).catch(function () { });
+            const cleanup = function () { root.classList.remove('az-vt-theme'); };
+            vt.finished.then(cleanup, cleanup);
+            return;
+        }
+
+        root.classList.add('az-theme-fade');
+        applyTheme(next);
+        setTimeout(function () { root.classList.remove('az-theme-fade'); }, 360);
+    }
+
     // Enhanced navigation <html> atributlarını serverdəki versiya ilə əvəz edə bilər — seçimi bərpa edirik.
     function ensureThemeAttribute() {
         let stored = null;
@@ -22,20 +53,26 @@
 
     let mnavReturnFocus = null;
 
+    // Telefonda sayt menyusu başlığın altından açılır. Üst məlumat zolağı səhifə ilə yuxarı getdiyi üçün başlığın
+    // yeri dəyişir — menyu açılan an onun alt kənarı --az-menu-top-a yazılır (design/mobil-sayt).
+    function placeMobileNav() {
+        const header = document.querySelector('.az-header');
+        if (!header) return;
+        root.style.setProperty('--az-menu-top', Math.max(0, Math.round(header.getBoundingClientRect().bottom)) + 'px');
+    }
+
     function setMobileNav(open) {
         const nav = document.getElementById('azMobileNav');
         if (!nav) return;
+        if (open) placeMobileNav();
         root.classList.toggle('az-mnav-open', open);
         document.querySelectorAll('[data-mnav-open]').forEach(function (b) {
             b.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
         if (open) {
             mnavReturnFocus = document.activeElement;
-            // Fokus ilk MƏNALI yerə keçir: daxil olmuş istifadəçidə hesab sətri, qonaqda «Daxil ol» lövhəsi.
-            // Qonağın hesab sətri <span>-dır (fokuslanmır), ona görə sıra ilə yoxlanılır.
-            const first = nav.querySelector('.az-mnav-account[href]')
-                || nav.querySelector('.az-mnav-quick a, .az-mnav-row[href]')
-                || nav.querySelector('.az-mnav-close');
+            // Fokus ilk bölmə linkinə keçir — axtarış sahəsinə yox (telefonda klaviatura açılmasın).
+            const first = nav.querySelector('.az-sitenav-link');
             if (first) first.focus();
         } else if (mnavReturnFocus && typeof mnavReturnFocus.focus === 'function') {
             mnavReturnFocus.focus();
@@ -149,20 +186,20 @@
         return validate(value, form);
     }
 
+    // Göndərilən formanın düyməsi: mətn dəyişmir (eni tullanmır) — üstündə fırlanan dairə (site.css, is-busy)
     function setBusy(form, busy) {
         const btn = form.querySelector('button[type=submit]');
         if (busy) {
             form.dataset.busy = '1';
             if (btn) {
-                btn.dataset.html = btn.innerHTML;
+                startBusy(btn);
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Gözləyin...';
             }
         } else {
             delete form.dataset.busy;
-            if (btn && btn.dataset.html) {
+            if (btn) {
                 btn.disabled = false;
-                btn.innerHTML = btn.dataset.html;
+                endBusy(btn, false);
             }
         }
     }
@@ -214,7 +251,7 @@
         setBusy(form, true);
     });
 
-    // Geri düyməsi ilə səhifə keşdən qayıdanda düymə "Gözləyin..." vəziyyətində qalmasın.
+    // Geri düyməsi ilə səhifə keşdən qayıdanda düymə «yüklənir» vəziyyətində (fırlanan dairə) qalmasın.
     window.addEventListener('pageshow', function () {
         document.querySelectorAll('form[data-auth-form][data-busy]').forEach(function (form) { setBusy(form, false); });
     });
@@ -233,8 +270,9 @@
             return;
         }
 
-        if (e.target.closest('[data-theme-toggle]')) {
-            applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+        const themeToggle = e.target.closest('[data-theme-toggle]');
+        if (themeToggle) {
+            switchTheme(themeToggle);
             return;
         }
 
@@ -243,7 +281,7 @@
             return;
         }
 
-        if (e.target.closest('[data-mnav-close]') || e.target.closest('.az-mnav a')) {
+        if (e.target.closest('[data-mnav-close]') || e.target.closest('.az-sitenav a')) {
             setMobileNav(false);
             if (e.target.closest('[data-mnav-close]')) return;
         }
@@ -277,12 +315,21 @@
         if (!copy) return;
         e.preventDefault();
         const value = copy.getAttribute('data-copy');
+        // «Kopyalandı»: mətn dəyişir, ikon ✓ olur və «atılır» (site.css, is-copied)
         const done = function () {
             const label = copy.querySelector('[data-copy-label]');
-            if (!label) return;
+            if (!label || copy.classList.contains('is-copied')) return;
+            const icon = copy.querySelector('i');
+            const originalIcon = icon ? icon.className : null;
             const original = label.textContent;
             label.textContent = 'Kopyalandı';
-            setTimeout(function () { label.textContent = original; }, 2000);
+            copy.classList.add('is-copied');
+            if (icon) icon.className = 'fa-solid fa-check';
+            setTimeout(function () {
+                label.textContent = original;
+                copy.classList.remove('is-copied');
+                if (icon) icon.className = originalIcon;
+            }, 2000);
         };
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(value).then(done, function () { window.prompt('Linki kopyalayın:', value); });
@@ -299,8 +346,310 @@
 
     window.addEventListener('resize', function () {
         // site.css-də burger 1080 px-ə qədər görünür
-        if (window.innerWidth > 1080 && root.classList.contains('az-mnav-open')) setMobileNav(false);
+        if (!root.classList.contains('az-mnav-open')) return;
+        if (window.innerWidth > 1080) setMobileNav(false);
+        else placeMobileNav();
     });
+
+    /* ---------- səhifə daxilində keçidlər: «məzmuna keç», «yuxarı qayıt», «günə keç» ----------
+     * App.razor-da <base href="/"> var: href="#main" başqa səhifədə "/#main" olur və Blazor ana səhifəyə aparardı.
+     * Ona görə bu keçidlər capture fazasında tutulur — preventDefault-dan sonra Blazor klikə toxunmur. */
+    function scrollBehavior() {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    }
+
+    function focusQuietly(el) {
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        el.focus({ preventScroll: true });
+    }
+
+    document.addEventListener('click', function (e) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+
+        if (e.target.closest('[data-skip]')) {
+            const main = document.querySelector('main');
+            if (!main) return;
+            e.preventDefault();
+            focusQuietly(main);
+            main.scrollIntoView({ block: 'start' });
+            return;
+        }
+
+        if (e.target.closest('[data-totop]')) {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: scrollBehavior() });
+            const skip = document.querySelector('[data-skip]');
+            if (skip) skip.focus({ preventScroll: true });
+            return;
+        }
+
+        const jump = e.target.closest('.az-jump a[href*="#"]');
+        if (jump) {
+            const day = document.getElementById(jump.hash.slice(1));
+            if (!day) return;
+            e.preventDefault();
+            day.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+            focusQuietly(day);
+            // Tam yol: təkcə "#gun-2" də <base href="/">-a görə "/#gun-2" olardı
+            try { history.replaceState(history.state, '', location.pathname + location.search + jump.hash); } catch (err) { }
+        }
+    }, true);
+
+    /* ---------- cədvəl: «günə keç» zolağında oxunan günü işarələmək (design/mobil-sayt) ----------
+     * Günlər telefonda alt-alta durur; yapışqan zolaqdakı link başlığı yuxarıya çatmış son günü göstərir. */
+    let jumpFrame = 0;
+
+    function syncJumpNav() {
+        jumpFrame = 0;
+        const nav = document.querySelector('.az-jump');
+        if (!nav || !nav.offsetParent) return;
+
+        const line = nav.getBoundingClientRect().bottom + 12;
+        const links = Array.from(nav.querySelectorAll('a[href*="#"]'));
+        let current = null;
+        links.forEach(function (link) {
+            const day = document.getElementById(link.hash.slice(1));
+            if (day && day.getBoundingClientRect().top <= line) current = link;
+        });
+
+        links.forEach(function (link) {
+            if (link === current) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
+    }
+
+    function scheduleJumpNav() {
+        if (!jumpFrame) jumpFrame = requestAnimationFrame(syncJumpNav);
+    }
+
+    window.addEventListener('scroll', scheduleJumpNav, { passive: true });
+    window.addEventListener('resize', scheduleJumpNav);
+
+    /* ---------- səhifələr arası keçid (design/kecidler, C) ----------
+     * Linklər adi səhifə keçididir (<body data-enhance-nav="false">): brauzer köhnə səhifəni yenisi gələnə qədər saxlayır
+     * və @view-transition ilə keçirir (site.css). Bu hissə klikə DƏRHAL cavab verir — yuxarıda irəliləmə xətti — və yeni
+     * səhifəyə «haradan gəldiyini» deyir (App.razor-dakı pagereveal istiqaməti və elan başlığını bundan seçir).
+     * Dinləyicilər window-da, bubble fazasındadır: başqa dinləyici (Blazor, «günə keç», forma yoxlaması) klikə
+     * preventDefault edibsə, keçid yoxdur və xətt başlamır. */
+    const progress = document.querySelector('.az-progress');
+    const progressBar = progress && progress.querySelector('i');
+    const crossDocTransitions = 'CSSViewTransitionRule' in window;
+    let trickle = null;
+    let settle = null;
+    let progressTimer = 0;
+    let leaveTimer = 0;
+
+    function progressStart() {
+        if (!progressBar || typeof progressBar.animate !== 'function') return;
+        if (trickle) trickle.cancel();
+        if (settle) { settle.cancel(); settle = null; }
+        progress.classList.add('is-on');
+        // Əvvəl tez 30 %-ə, sonra yavaşlayaraq 85 %-ə — «işləyir», amma heç vaxt «bitdi» demir
+        trickle = progressBar.animate(
+            [{ transform: 'scaleX(0)' }, { transform: 'scaleX(.3)', offset: .12 }, { transform: 'scaleX(.85)' }],
+            { duration: 2800, easing: 'cubic-bezier(.1, .6, .2, 1)', fill: 'forwards' });
+        clearTimeout(progressTimer);
+        progressTimer = setTimeout(progressDone, 10000);
+
+        // Keçid animasiyası olmayan brauzerdə köhnə səhifə gözləyərkən solğunlaşır
+        clearTimeout(leaveTimer);
+        if (!crossDocTransitions) leaveTimer = setTimeout(function () { root.classList.add('az-leaving'); }, 150);
+    }
+
+    function progressDone() {
+        clearTimeout(progressTimer);
+        clearTimeout(leaveTimer);
+        root.classList.remove('az-leaving');
+        if (!trickle) return;
+        const from = getComputedStyle(progressBar).transform;
+        trickle.cancel();
+        trickle = null;
+        const finish = progressBar.animate(
+            [{ transform: from === 'none' ? 'scaleX(0)' : from }, { transform: 'scaleX(1)' }],
+            { duration: 180, easing: 'ease-out', fill: 'forwards' });
+        settle = finish;
+        finish.onfinish = function () {
+            progress.classList.remove('is-on');
+            setTimeout(function () { if (settle === finish) { finish.cancel(); settle = null; } }, 450);
+        };
+    }
+
+    function progressReset() {
+        clearTimeout(progressTimer);
+        clearTimeout(leaveTimer);
+        root.classList.remove('az-leaving');
+        if (trickle) { trickle.cancel(); trickle = null; }
+        if (settle) { settle.cancel(); settle = null; }
+        if (progress) progress.classList.remove('is-on');
+    }
+
+    function rememberFrom() {
+        try { sessionStorage.setItem('az_vt_from', location.pathname); } catch (err) { }
+    }
+
+    // Keçid səhifə yükləyirmi: eyni sayt, yeni pəncərə / fayl / eyni səhifədəki lövbər deyil
+    function isPageLink(link) {
+        if (link.target && link.target !== '_self') return false;
+        if (link.hasAttribute('download')) return false;
+        let url;
+        try { url = new URL(link.href, location.href); } catch (err) { return false; }
+        if (url.origin !== location.origin) return false;
+        if (url.pathname === location.pathname && url.search === location.search) return false;
+        return !/^\/(calendar|media|schedule\/pdf|admin\/export|cloud\/(materials|submissions))\//.test(url.pathname);
+    }
+
+    window.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        const link = e.target.closest && e.target.closest('a[href]');
+        if (!link || !isPageLink(link)) return;
+
+        // Elan kartından elan səhifəsinə: kartın başlığı yeni səhifənin başlığına «uçur». Köhnə səhifədə eyni ad
+        // iki yerdə olmasın (elan səhifəsindəki «digər elanlar»dan keçəndə öz başlığı da adlıdır).
+        document.querySelectorAll('.az-ann-title').forEach(function (t) { t.style.viewTransitionName = ''; });
+        const card = link.closest('a.az-ann');
+        const cardTitle = card && card.querySelector('.az-ann-title');
+        if (cardTitle) {
+            document.querySelectorAll('.az-vt-title').forEach(function (t) { t.style.viewTransitionName = 'none'; });
+            cardTitle.style.viewTransitionName = 'az-ann-title';
+        }
+
+        rememberFrom();
+        progressStart();
+    });
+
+    window.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (e.defaultPrevented || !form.hasAttribute('action') || (form.target && form.target !== '_self')) return;
+        rememberFrom();
+        progressStart();
+        // Adi forma (giriş, qrup seçimi, çıxış, axtarış) səhifəni yeniləyənə qədər basılan düymədə dairə
+        if (e.submitter && e.submitter.matches && e.submitter.matches('.az-btn')) startBusy(e.submitter);
+    });
+
+    // Brauzerin «geri/irəli» düyməsi (klik yoxdur) və keçid obyektinin rədd sözləri App.razor-dakı skriptdədir:
+    // pageswap səhifə hələ yüklənərkən də gələ bilər, app.js isə <body>-nin sonundadır.
+
+    // Səhifə keşdən (bfcache) qayıdanda xətt, solğunluq və adlar əvvəlki kliklərdən qalmasın
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        progressReset();
+        document.querySelectorAll('.az-ann-title, .az-vt-title').forEach(function (t) { t.style.viewTransitionName = ''; });
+        document.querySelectorAll('.az-btn.is-busy').forEach(function (b) { endBusy(b, false); });
+    });
+
+    /* ---------- düymələr (design/duymeler, D «Toxunuş» + C-nin parıltısı) ----------
+     * Basılan yerdən dalğa yayılır; yüklənən düymədə fırlanan dairə, uğurda qısa müddət «✓» (site.css «DÜYMƏLƏR»). */
+    const PRESSABLE = '.az-btn, .az-chip, .az-tab, .az-icon-btn, .az-theme-toggle, .az-bell, .az-burger, .az-ann, .az-linklist a, ' +
+        '.az-topbar-btn, .az-mnav-theme, .az-sitenav-link, .az-sitenav-sub a, .az-nav-menu-item, .az-dropdown-item';
+    const motionReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Dalğa elementin içində müvəqqəti qatdadır: animasiya bitən kimi silinir — Blazor-un idarə etdiyi düymədə
+    // yad element uzun qalmasın. Elementin özü kəsilmir (zəngin sayı nişanı çıxıntıdır).
+    function ripple(el, x, y) {
+        if (motionReduced.matches || el.disabled) return;
+        let host = el.querySelector(':scope > .az-ripple-host');
+        if (!host) {
+            host = document.createElement('span');
+            host.className = 'az-ripple-host';
+            host.setAttribute('aria-hidden', 'true');
+            el.appendChild(host);
+        }
+        const r = el.getBoundingClientRect();
+        const size = Math.max(r.width, r.height) * 2.2;
+        const dot = document.createElement('span');
+        dot.className = 'az-ripple';
+        dot.style.width = dot.style.height = size + 'px';
+        dot.style.left = (x - r.left - size / 2) + 'px';
+        dot.style.top = (y - r.top - size / 2) + 'px';
+        host.appendChild(dot);
+        dot.addEventListener('animationend', function () {
+            dot.remove();
+            if (!host.firstChild) host.remove();
+        });
+    }
+
+    document.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0 || !e.isPrimary) return;
+        const el = e.target.closest && e.target.closest(PRESSABLE);
+        if (el) ripple(el, e.clientX, e.clientY);
+    }, { passive: true });
+
+    // Klaviatura: Enter (hamısı), Space (düymələr) — dalğa ortadan
+    document.addEventListener('keydown', function (e) {
+        if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
+        const el = document.activeElement;
+        if (!el || !el.matches || !el.matches(PRESSABLE)) return;
+        if (e.key === ' ' && el.tagName !== 'BUTTON' && el.tagName !== 'SUMMARY') return;
+        const r = el.getBoundingClientRect();
+        ripple(el, r.left + r.width / 2, r.top + r.height / 2);
+    });
+
+    // Yüklənmə: eni sabitlənir, aria-busy; uğurda formada YENİ yaşıl bildiriş varsa düymədə 1,4 s «✓»
+    function busyScope(btn) {
+        return btn.closest('form') || btn.closest('.az-card');
+    }
+
+    function startBusy(btn) {
+        if (btn.classList.contains('is-busy')) return;
+        const scope = busyScope(btn);
+        btn.azOkBefore = scope ? scope.querySelector('.az-alert.ok') : null;
+        btn.style.minWidth = btn.offsetWidth + 'px';
+        btn.classList.add('is-busy');
+        btn.setAttribute('aria-busy', 'true');
+    }
+
+    function endBusy(btn, success) {
+        if (!btn.classList.contains('is-busy')) return;
+        btn.classList.remove('is-busy');
+        btn.removeAttribute('aria-busy');
+        if (!success) {
+            btn.style.minWidth = '';
+            return;
+        }
+        btn.classList.add('is-done');
+        setTimeout(function () {
+            btn.classList.remove('is-done');
+            btn.style.minWidth = '';
+        }, 1400);
+    }
+
+    function succeeded(btn) {
+        const scope = busyScope(btn);
+        if (!scope) return false;
+        const ok = scope.querySelector('.az-alert.ok');
+        const error = scope.querySelector('.az-alert[role="alert"], .validation-message');
+        return !!ok && ok !== btn.azOkBefore && !error;
+    }
+
+    // Blazor formalarında yüklənmə komponent üzrə _busy ilə gəlir (bütün düymələr birdən deaktiv olur).
+    // Yüklənən düymə — son basılan: o, 1,5 s içində deaktiv olursa dairə onda görünür, aktiv olanda götürülür.
+    // Razor-a toxunmadan bütün formalarda işləyir; digər deaktiv düymələr adi solğun görünür.
+    let lastPressed = null;
+    let lastPressedAt = 0;
+
+    function rememberPressed(btn) {
+        if (!btn || !btn.matches('button.az-btn')) return;
+        lastPressed = btn;
+        lastPressedAt = Date.now();
+    }
+
+    document.addEventListener('click', function (e) { rememberPressed(e.target.closest && e.target.closest('button.az-btn')); }, true);
+    document.addEventListener('submit', function (e) { rememberPressed(e.submitter); }, true);
+
+    new MutationObserver(function (records) {
+        records.forEach(function (record) {
+            const btn = record.target;
+            if (!(btn instanceof HTMLButtonElement) || !btn.classList.contains('az-btn')) return;
+            if (btn.disabled) {
+                if (btn === lastPressed && Date.now() - lastPressedAt < 1500) startBusy(btn);
+            } else if (btn.classList.contains('is-busy')) {
+                endBusy(btn, succeeded(btn));
+            }
+        });
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
+
+    // Keçid animasiyası olmayan brauzerdə (pagereveal yoxdur) bölmələr yumşaq çıxır; olanda App.razor-dakı skript edir
+    if (!('onpagereveal' in window) && typeof window.azEnterPage === 'function') window.azEnterPage();
 
     /* ---------- ana səhifənin hero karuseli ----------
      * Enhanced navigation DOM-u serverdəki HTML ilə birləşdirir: element saxlanıla bilər, amma atributları
@@ -308,6 +657,8 @@
      * səhifə yüklənməsində yenidən tətbiq olunur. */
     const AUTOPLAY_MS = 7000;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Telefonda karusel dayanır və yalnız 1-ci slayd görünür (pages.css) — elan slaydları aşağıdakı lentdə onsuz da var.
+    const carouselPhone = window.matchMedia('(max-width: 720px)');
     const carousels = new WeakMap();
 
     function createCarousel(box) {
@@ -326,7 +677,7 @@
         function show(next, focusDot) {
             const all = slides();
             if (all.length === 0) return;
-            index = (next + all.length) % all.length;
+            index = carouselPhone.matches ? 0 : (next + all.length) % all.length;
             all.forEach(function (slide, i) {
                 const active = i === index;
                 slide.classList.toggle('is-active', active);
@@ -346,7 +697,7 @@
             timer = null;
             if (!box.isConnected) return;
 
-            if (!stopped && !holdPaused && !document.hidden && slides().length > 1) {
+            if (!stopped && !holdPaused && !document.hidden && !carouselPhone.matches && slides().length > 1) {
                 timer = setInterval(function () {
                     if (box.isConnected) show(index + 1);
                     else sync();
@@ -417,6 +768,7 @@
     }
 
     document.addEventListener('visibilitychange', initCarousels);
+    carouselPhone.addEventListener('change', initCarousels);
     initCarousels();
 
     /* ---------- ana səhifə: xidmət kartlarının yığını (UniAz «Xidmətlərimiz», design/xidmetler) ----------
@@ -469,99 +821,6 @@
     svcDesktop.addEventListener('change', scheduleServiceStacks);
     svcReducedMotion.addEventListener('change', scheduleServiceStacks);
     initServiceStacks();
-
-    /* ---------- telefon: sürüşəndə başlıq gizlənir (design/mobil) ----------
-     * Telefonda pill + yapışqan alət zolağı ekranın dörddə birini tutur. Aşağı sürüşəndə başlıq yığışır,
-     * yuxarı sürüşən kimi qayıdır; alt naviqasiya zolağı isə həmişə yerindədir. Menyu açıq olanda toxunulmur.
-     * CSS bunu html[data-chrome="hidden"] ilə oxuyur (--az-sub-top da orada dəyişir). */
-    const PHONE_MAX = 720;
-    let lastScrollY = 0;
-    let chromeTicking = false;
-
-    function syncChrome() {
-        chromeTicking = false;
-        if (window.innerWidth > PHONE_MAX) {
-            root.removeAttribute('data-chrome');
-            return;
-        }
-        if (root.classList.contains('az-mnav-open')) return;
-
-        const y = Math.max(0, window.scrollY || window.pageYOffset || 0);
-        if (Math.abs(y - lastScrollY) < 8) return;
-        root.setAttribute('data-chrome', y > lastScrollY && y > 140 ? 'hidden' : 'shown');
-        lastScrollY = y;
-    }
-
-    window.addEventListener('scroll', function () {
-        if (chromeTicking) return;
-        chromeTicking = true;
-        requestAnimationFrame(syncChrome);
-    }, { passive: true });
-
-    window.addEventListener('resize', function () {
-        if (window.innerWidth > PHONE_MAX) root.removeAttribute('data-chrome');
-    });
-
-    /* ---------- telefon: menyu lövhəsini barmaqla aşağı dartıb bağlamaq ----------
-     * Dinləyicilər document-dədir: enhanced navigation başlığı əvəz edəndə də işləyir.
-     * 90 px-dən çox dartılıbsa və ya qısa, sürətli hərəkətdirsə bağlanır, əks halda geri qayıdır. */
-    let dragSheet = null;
-    let dragStartY = 0;
-    let dragStartedAt = 0;
-    let dragMoved = 0;
-
-    document.addEventListener('pointerdown', function (e) {
-        const grab = e.target.closest('[data-mnav-grab]');
-        if (!grab || window.innerWidth > PHONE_MAX) return;
-        dragSheet = grab.closest('.az-mnav');
-        if (!dragSheet) return;
-        dragStartY = e.clientY;
-        dragStartedAt = Date.now();
-        dragMoved = 0;
-        dragSheet.classList.add('is-drag');
-        try { grab.setPointerCapture(e.pointerId); } catch (err) { }
-    });
-
-    document.addEventListener('pointermove', function (e) {
-        if (!dragSheet) return;
-        dragMoved = Math.max(0, e.clientY - dragStartY);
-        dragSheet.style.transform = dragMoved ? 'translateY(' + dragMoved + 'px)' : '';
-    });
-
-    function endSheetDrag() {
-        if (!dragSheet) return;
-        const sheet = dragSheet;
-        dragSheet = null;
-        sheet.classList.remove('is-drag');
-        sheet.style.transform = '';
-        if (dragMoved > 90 || (dragMoved > 40 && Date.now() - dragStartedAt < 260)) setMobileNav(false);
-    }
-
-    document.addEventListener('pointerup', endSheetDrag);
-    document.addEventListener('pointercancel', endSheetDrag);
-
-    /* ---------- telefon: cədvəldə günü sağa-sola sürüşdürmək ----------
-     * Seçilmiş günün kartını sürüşdürmək həmin kartdakı ‹ › düyməsinə klikləyir — günü Blazor saxlayır. */
-    let dayStartX = null;
-    let dayStartY = 0;
-
-    document.addEventListener('pointerdown', function (e) {
-        if (window.innerWidth > PHONE_MAX) return;
-        const day = e.target.closest('.az-days > .az-day.is-on');
-        if (!day || e.target.closest('a, button, input, select')) return;
-        dayStartX = e.clientX;
-        dayStartY = e.clientY;
-    });
-
-    document.addEventListener('pointerup', function (e) {
-        if (dayStartX === null) return;
-        const dx = e.clientX - dayStartX;
-        const dy = e.clientY - dayStartY;
-        dayStartX = null;
-        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-        const button = document.querySelector('.az-days > .az-day.is-on [data-day-' + (dx < 0 ? 'next' : 'prev') + ']');
-        if (button) button.click();
-    });
 
     /* ---------- telefon: «indi gedən dərs» kartının geri sayımı ----------
      * Serverin verdiyi dəqiqədən (data-left) geri sayılır — saat müqayisəsi YOXDUR, ona görə istifadəçinin
@@ -628,12 +887,18 @@
         initServiceStacks();
         initNowCard();
         openHashTarget();
-        lastScrollY = 0;
-        root.setAttribute('data-chrome', 'shown');
+        scheduleJumpNav();
     }
 
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
         window.Blazor.addEventListener('enhancedload', onPageChange);
+        // Linklər adi keçiddir, amma Nav.NavigateTo (elanı yadda saxlayandan sonra və s.) hələ enhanced navigation-dır:
+        // orada View Transition yoxdur — xətt işləyir, yeni məzmun bölmə-bölmə çıxır.
+        window.Blazor.addEventListener('enhancednavigationstart', progressStart);
+        window.Blazor.addEventListener('enhancednavigationend', function () {
+            progressDone();
+            if (typeof window.azEnterPage === 'function') window.azEnterPage();
+        });
     }
 
     window.azmiu = {
