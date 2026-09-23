@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Threading.RateLimiting;
 using Azmiu.Web.Auth;
 using Azmiu.Web.Components;
@@ -8,6 +9,7 @@ using Azmiu.Web.Seo;
 using Azmiu.Web.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.ResponseCompression;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -133,10 +135,11 @@ builder.Services.AddScoped<SiteHeaderData>();
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
     ?? throw new InvalidOperationException("Konfiqurasiyada 'ApiBaseUrl' təyin olunmayıb.");
 
+// 30 s: API sıfırdan ~20 s-də qalxır — 15 s-lik limitdə soyuq açılışda giriş və token yeniləməsi yarıda kəsilirdi.
 builder.Services.AddHttpClient<AuthApiClient>(client =>
 {
     client.BaseAddress = new Uri(apiBaseUrl);
-    client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("ApiClients:AuthTimeoutSeconds") ?? 15);
+    client.Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue<int?>("ApiClients:AuthTimeoutSeconds") ?? 30);
 });
 builder.Services.AddHttpClient<AccountApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
 builder.Services.AddHttpClient<ProfileApiClient>(client => client.BaseAddress = new Uri(apiBaseUrl));
@@ -154,6 +157,23 @@ builder.Services.AddHttpClient<CloudApiClient>(client =>
     client.BaseAddress = new Uri(apiBaseUrl);
     client.Timeout = TimeSpan.FromMinutes(builder.Configuration.GetValue<int?>("ApiClients:CloudTimeoutMinutes") ?? 5);
 });
+builder.Services.AddHttpClient(ApiWarmup.ClientName, client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
+builder.Services.AddHostedService<ApiWarmup>();
+
+// Səhifələrin HTML-i (30–50 KB) Brotli ilə bir neçə dəfə kiçilir — hər keçiddə yüklənir, zəif internetdə ən çox bu hiss olunur.
+// Statik fayllar (MapStaticAssets) əvvəlcədən sıxılmış verilir; bu, dinamik cavablar üçündür. İstisnalar aşağıda (UseWhen).
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -185,6 +205,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 var app = builder.Build();
 
 app.UseForwardedHeadersSupport(app.Configuration, app.Environment);
+
+// Sıxılmır: Blazor əlaqəsi (SignalR), fayllar (onsuz da sıxılmış və ya böyük) və hesab/admin cavabları (BREACH — sıxılmış
+// ölçüdən gizli dəyər təxmin edilməsin). Formalardakı antiforgery tokeni hər cavabda yenidir, ona görə səhifələrdə risk yoxdur.
+app.UseWhen(
+    ctx => !(ctx.Request.Path.StartsWithSegments("/_blazor")
+        || ctx.Request.Path.StartsWithSegments("/cloud")
+        || ctx.Request.Path.StartsWithSegments("/media")
+        || ctx.Request.Path.StartsWithSegments("/account")
+        || ctx.Request.Path.StartsWithSegments("/admin")),
+    branch => branch.UseResponseCompression());
 
 if (!app.Environment.IsDevelopment())
 {

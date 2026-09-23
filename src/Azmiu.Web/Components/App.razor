@@ -125,12 +125,13 @@
             }]
         }
     </script>
-    @* İkonlar saytın özündən: CDN açılmasa da görünür (wwwroot/lib/fontawesome/README.md). *@
+    @* İkonlar saytın özündən: CDN açılmasa da görünür (wwwroot/lib/fontawesome/README.md). subset.css ondan SONRA gəlir:
+       saytın ikonları kiçik şriftlərdən (16 KB), tam şriftlər (280 KB) yalnız başqa ikon göstəriləndə yüklənir. *@
     <link rel="stylesheet" href="@Assets["lib/fontawesome/css/all.min.css"]" />
-    <link rel="preload" as="font" type="font/woff2" href="fonts/onest-latin.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="fonts/onest-latin-ext.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="fonts/archivo-latin.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="fonts/archivo-latin-ext.woff2" crossorigin />
+    <link rel="stylesheet" href="@Assets["lib/fontawesome/css/subset.css"]" />
+    <link rel="preload" as="font" type="font/woff2" href="lib/fontawesome/webfonts/fa-solid-900.subset.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/onest-az.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="fonts/archivo-az.woff2" crossorigin />
     <link rel="stylesheet" href="@Assets["css/fonts.css"]" />
     <link rel="stylesheet" href="@Assets["css/theme.css"]" />
     <link rel="stylesheet" href="@Assets["css/site.css"]" />
@@ -151,7 +152,8 @@
 </head>
 
 @* data-enhance-nav="false": linklər adi səhifə keçididir — brauzerin səhifələr arası View Transition-u yalnız belə keçiddə
-   işləyir (Blazor-un enhanced navigation-ında DOM dəyişməzdən əvvəl hadisə yoxdur). Nav.NavigateTo yenə enhanced qalır. *@
+   işləyir (Blazor-un enhanced navigation-ında DOM dəyişməzdən əvvəl hadisə yoxdur). Enhanced keçidin fetch-i şəbəkə xətasında
+   heç nə etmir (ünvan dəyişir, səhifə köhnə qalır) — zəif internetdə «səhifə açılmır» buradan idi; Nav.NavigateTo da forceLoad ilədir. *@
 <body data-enhance-nav="false">
     @* Klikdən dərhal sonra görünən irəliləmə xətti (app.js) *@
     <div class="az-progress" aria-hidden="true"><i></i></div>

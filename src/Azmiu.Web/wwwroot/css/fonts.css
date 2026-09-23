@@ -6,8 +6,11 @@
 
    Hər iki şriftin cmap cədvəli yoxlanılıb: Ə ə Ğ ğ I ı İ i Ö ö Ş ş Ü ü Ç ç öz qlifləridir — başqa
    şriftdən götürülmür, bir sözün içində şrift qarışmır. (Əvvəlki Manrope-da böyük Ə yox idi.)
-   Azərbaycan hərfləri latin-ext alt dəstindədir; ı (U+0131) isə latin faylındadır —
-   ona görə hər iki fayl App.razor-da preload olunur. */
+
+   *-az.woff2 — Azərbaycan dəsti (scripts/fonts/subset-text.mjs): latın, Azərbaycan hərfləri, durğu işarələri, ₼.
+   Əvvəl Google-un latin + latin-ext bölgüsü idi və Azərbaycan mətni hər ikisini istədiyi üçün dörd fayl (~130 KB)
+   preload olunurdu; indi iki fayl (~70 KB). Digər latın hərfləri (č, ł, ő...) *-latin-ext.woff2-dən gəlir —
+   unicode-range-ləri kəsişmir, ona görə adi səhifədə o fayllar ümumiyyətlə yüklənmir. */
 
 @font-face {
     font-family: 'Archivo';
@@ -15,7 +18,7 @@
     font-weight: 500 800;
     font-display: swap;
     src: url('../fonts/archivo-latin-ext.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    unicode-range: U+0100-011D, U+0120-012F, U+0132-0151, U+0154-015D, U+0160-018E, U+0190-0258, U+025A-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20BB, U+20BD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -23,8 +26,8 @@
     font-style: normal;
     font-weight: 500 800;
     font-display: swap;
-    src: url('../fonts/archivo-latin.woff2') format('woff2');
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    src: url('../fonts/archivo-az.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+011E-011F, U+0130-0131, U+0152-0153, U+015E-015F, U+018F, U+0259, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+20BC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
@@ -33,7 +36,7 @@
     font-weight: 100 900;
     font-display: swap;
     src: url('../fonts/onest-latin-ext.woff2') format('woff2');
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    unicode-range: U+0100-011D, U+0120-012F, U+0132-0151, U+0154-015D, U+0160-018E, U+0190-0258, U+025A-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20BB, U+20BD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
@@ -41,6 +44,6 @@
     font-style: normal;
     font-weight: 100 900;
     font-display: swap;
-    src: url('../fonts/onest-latin.woff2') format('woff2');
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    src: url('../fonts/onest-az.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+011E-011F, U+0130-0131, U+0152-0153, U+015E-015F, U+018F, U+0259, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+20BC, U+2116, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }

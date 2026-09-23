@@ -38,3 +38,6 @@ Thumbs.db
 
 ## Lokal bulud faylları (dərs materialları, sərbəst işlər) — inkişafda diskə yazılır
 uploads/
+
+## Font alətləri (scripts/fonts) — npm paketləri commit olunmur
+node_modules/

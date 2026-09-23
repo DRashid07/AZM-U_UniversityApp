@@ -1,0 +1,13 @@
+{
+  "name": "azmiu-font-tools",
+  "private": true,
+  "description": "Font Awesome ikonlarının subseti (subset-icons.mjs) — yalnız inkişaf aləti, sayta daxil deyil.",
+  "type": "module",
+  "scripts": {
+    "icons": "node subset-icons.mjs"
+  },
+  "devDependencies": {
+    "fontkit": "^2.0.4",
+    "subset-font": "^2.9.0"
+  }
+}

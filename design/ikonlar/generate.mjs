@@ -30,9 +30,9 @@ const mark = (width, color = '#fff') =>
 
 const fontFaces = `
 @font-face { font-family: Archivo; src: url(${fonts}/archivo-latin-ext.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0100-02BA; }
-@font-face { font-family: Archivo; src: url(${fonts}/archivo-latin.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Archivo; src: url(${fonts}/archivo-az.woff2) format('woff2'); font-weight: 100 900; }
 @font-face { font-family: Onest; src: url(${fonts}/onest-latin-ext.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0100-02BA; }
-@font-face { font-family: Onest; src: url(${fonts}/onest-latin.woff2) format('woff2'); font-weight: 100 900; }`;
+@font-face { font-family: Onest; src: url(${fonts}/onest-az.woff2) format('woff2'); font-weight: 100 900; }`;
 
 /** İkon: "any" — dairəvi künclü kvadrat; "maskable" və Apple — tam kvadrat (künclərini sistem kəsir). */
 function icon(size, { rounded, markRatio }) {

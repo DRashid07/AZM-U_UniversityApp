@@ -216,9 +216,14 @@ public partial class PortalFeatureTests : E2ETestBase
         await Expect(footer.Locator("a[href='mailto:info@azmiu.edu.az']")).ToBeVisibleAsync();
         await Expect(footer.Locator("a[href='/privacy']").First).ToBeVisibleAsync();
 
-        // İkonlar saytın özündən gəlir: Font Awesome şrifti yüklənib (xarici sorğular testdə bloklanır).
+        // İkonlar saytın özündən gəlir (xarici sorğular testdə bloklanır) və kiçik subset şriftindəndir: 150 KB-lıq tam
+        // solid şrift (unicode-range-siz ehtiyat) saytın öz ikonları üçün yüklənmir.
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        Assert.True(await page.EvaluateAsync<bool>("() => document.fonts.check('900 16px \"Font Awesome 6 Free\"')"));
+        var solid = await page.EvaluateAsync<string[]>(
+            "() => [...document.fonts].filter(f => f.family.includes('Font Awesome 6 Free') && f.weight === '900')" +
+            ".map(f => (f.unicodeRange === 'U+0-10FFFF' ? 'full:' : 'subset:') + f.status)");
+        Assert.Contains("subset:loaded", solid);
+        Assert.Contains("full:unloaded", solid);
         Assert.True(await page.Locator("footer .fa-phone").EvaluateAsync<double>("e => e.getBoundingClientRect().width") > 0);
 
         var html = await (await page.APIRequest.GetAsync("/")).TextAsync();

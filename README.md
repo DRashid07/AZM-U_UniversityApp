@@ -386,7 +386,28 @@ Məqsəd: klikdən sonra «gözləmə» hissi olmasın.
   «Ana ekrana əlavə et». İkonlar və link önizləməsinin şəkli (`icons/og-image.jpg`, 1200×630) AZMİU nişanından
   `node design/ikonlar/generate.mjs <playwright paketi>` ilə çəkilir.
 - `wwwroot/sw.js` yalnız oflayn səhifə üçündür: internet yoxdursa brauzerin xətası əvəzinə `offline.html` göstərilir. Səhifələr və
-  API cavabları **keşlənmir** — köhnə cədvəl göstərilmir.
+  API cavabları **keşlənmir** — köhnə cədvəl göstərilmir. Navigation preload açıqdır: səhifə sorğusu worker-in oyanmasını gözləmir.
+
+## Sürət və zəif internet
+
+Ölçü (23 sentyabr 2026, Slow 3G — 400 ms, 50 KB/s, telefon, boş keş): ilk açılış ~555 KB idi, yarısı Font Awesome şriftləri.
+
+- **Səhifələr adi keçiddir** (`data-enhance-nav="false"`, `Nav.NavigateTo(..., forceLoad: true)`). Blazor-un enhanced keçidinin
+  fetch-i şəbəkə xətasında heç nə etmir — ünvan dəyişir, səhifə köhnə qalır, göstərici yoxdur. Zəif internetdə «səhifə açılmır»
+  şikayəti buradan idi. İndi brauzerin öz yükləməsi, narıncı xətt və internet yoxdursa oflayn səhifə.
+- **İkonlar** — `lib/fontawesome/css/subset.css` saytda işlənən ~130 ikonu kiçik şriftlərdən verir (276 KB → 16 KB, `solid`
+  preload olunur). Tam şriftlər `all.min.css`-də qalır və yalnız başqa ikon göstəriləndə yüklənir (məs. admin «Sayt məzmunu»nda
+  yeni ikon seçəndə). Koda yeni ikon əlavə edəndə: `cd scripts/fonts && npm install && node subset-icons.mjs`
+  (`WebTests.IconSubset_CoversEveryIconInSource` unudulanı göstərir).
+- **Mətn şriftləri** — `onest-az.woff2`, `archivo-az.woff2`: latın + Azərbaycan hərfləri + ₼ bir faylda
+  (`scripts/fonts/subset-text.mjs`). Əvvəl latin + latin-ext bölgüsünə görə 4 fayl (130 KB) preload olunurdu, indi 2 (70 KB).
+- **HTML Brotli ilə sıxılır** (Web, `CompressionLevel.Fastest`) — `/_blazor`, `/cloud`, `/media`, `/account`, `/admin` istisna
+  (BREACH). Statik fayllar `MapStaticAssets` ilə onsuz da əvvəlcədən sıxılmışdır.
+- **Soyuq açılış** (`minReplicas=0`): Container Apps replikanı ~15 s-də ayırır, .NET 2–3 s-də qalxır. Əvvəl Web qalxıb ilk
+  səhifədə API-ni çağırırdı və API də yalnız onda qalxırdı — ~40–50 s. `Hosting/ApiWarmup` Web qalxan kimi API-nin
+  `/health/live`-ını çağırır, iki açılış üst-üstə düşür. Giriş/token yeniləməsinin limiti 30 s-dir (`ApiClients:AuthTimeoutSeconds`).
+- **Serverlə əlaqə kəsiləndə** interaktiv səhifədə aşağıda kiçik bildiriş çıxır (1 s gecikmə ilə, qısa kəsilmədə görünmür). Səhifəni
+  bağlamır, fokusu çəkmir; internet qayıdanda (`online`) dərhal yenidən qoşulur.
 
 ## Real məlumat
 

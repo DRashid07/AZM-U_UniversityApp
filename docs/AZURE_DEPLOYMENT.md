@@ -30,8 +30,9 @@ V7-dən fərqlər:
   Web → API zənciri ilə axınla gəlir, ona görə hər endirmədə icazə yenidən yoxlanılır.
 - Sessiya tokenləri (Web) PostgreSQL-də, `azmiu_web.session_tokens` cədvəlindədir (şifrələnmiş).
 - `maxReplicas=1`: output cache, 2FA kodlarının təkrar istifadə qoruması və Web-in 30 saniyəlik token keşi yaddaşdadır.
-- `student` profili: `minReplicas=0`. İstifadə olunmayanda compute pulu getmir, ilk sorğu isə 10–30 saniyə gecikir
-  (API də soyuqdursa, iki dəfə).
+- `student` profili: `minReplicas=0`. İstifadə olunmayanda compute pulu getmir, ilk sorğu isə gecikir. Ölçü (Log Analytics,
+  22 sentyabr 2026): replikanın ayrılması ~13–15 s, konteyner ~3 s, .NET 2–3 s — hər tətbiq ~20 s. Web qalxan kimi API-ni
+  oyadır (`Hosting/ApiWarmup`), ona görə iki açılış ardıcıl yox, üst-üstə gedir (əvvəl ~40–50 s idi).
 
 ## Təxmini xərc (student profili)
 

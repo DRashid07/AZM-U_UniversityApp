@@ -357,8 +357,9 @@
         var result = await AnnouncementApi.DeleteAsync(_item.Id);
         _busy = false;
 
+        // forceLoad: adi səhifə keçidi (linklər kimi) — Blazor-un enhanced keçidi şəbəkə xətasında səhifəni dəyişmədən qalır.
         if (result.Succeeded)
-            Nav.NavigateTo(_isAdmin ? "/announcements" : "/announcements?tab=mine");
+            Nav.NavigateTo(_isAdmin ? "/announcements" : "/announcements?tab=mine", forceLoad: true);
         else
             _error = result.Error;
     }

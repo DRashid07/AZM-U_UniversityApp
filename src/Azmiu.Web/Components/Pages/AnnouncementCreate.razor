@@ -533,11 +533,12 @@
                     return;
                 }
 
-                Nav.NavigateTo($"/announcements/{result.Value.Id}/edit?image=failed");
+                Nav.NavigateTo($"/announcements/{result.Value.Id}/edit?image=failed", forceLoad: true);
                 return;
             }
 
-            Nav.NavigateTo($"{SitePaths.Announcement(result.Value)}?{(IsEdit ? "updated" : "created")}=1");
+            // forceLoad: adi səhifə keçidi (linklər kimi) — Blazor-un enhanced keçidi şəbəkə xətasında səhifəni dəyişmədən qalır.
+            Nav.NavigateTo($"{SitePaths.Announcement(result.Value)}?{(IsEdit ? "updated" : "created")}=1", forceLoad: true);
             return;
         }
 
